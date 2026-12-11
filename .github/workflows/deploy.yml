@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm run test
       - run: npm run build
+        env:
+          # Project site https://hum2a.github.io/one-more/. The Worker build uses /.
+          BASE_PATH: /one-more/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

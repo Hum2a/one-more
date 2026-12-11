@@ -7,4 +7,4 @@ Unofficial Persona 5-style battle simulator (fan project, not affiliated with At
 - Data: `src/game/data.ts` — real names/skills/affinity facts, original descriptions only. Never copy wiki/Atlus text.
 - No Atlus art, logos, fonts, music or SFX. Silhouettes are CSS/SVG shapes; audio is synthesized in `src/lib/audio.ts` (music defaults off, mute toggle).
 - Verify: `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build`, preview smoke.
-- Deploy: GitHub Pages workflow on `main`. Mudkip could move it to a humza.website subdomain later.
+- Deploy: GitHub Pages workflow on `main` (`BASE_PATH=/one-more/`). Dispatch-only Cloudflare Worker `one-more` at one-more.humza.website (`BASE_PATH=/`, secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`).
