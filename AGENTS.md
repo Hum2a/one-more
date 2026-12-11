@@ -1,0 +1,10 @@
+# AGENTS.md — One More!
+
+Unofficial Persona 5-style battle simulator (fan project, not affiliated with Atlus).
+
+- Stack: React 19 + TS + Vite, custom CSS, no Tailwind, 430px portrait PWA.
+- Engine: `src/game/engine.ts` is pure and seeded-RNG deterministic; UI animates its events. Keep rules there, not in components.
+- Data: `src/game/data.ts` — real names/skills/affinity facts, original descriptions only. Never copy wiki/Atlus text.
+- No Atlus art, logos, fonts, music or SFX. Silhouettes are CSS/SVG shapes; audio is synthesized in `src/lib/audio.ts` (music defaults off, mute toggle).
+- Verify: `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build`, preview smoke.
+- Deploy: GitHub Pages workflow on `main`. Mudkip could move it to a humza.website subdomain later.
