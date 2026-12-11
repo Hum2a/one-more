@@ -8,7 +8,7 @@ An unofficial Persona 5-style turn-based battle simulator — phone-first PWA, b
 
 - **Quick Battle** — a random team of three shadows.
 - **Wave Mode** — escalating shadow teams; party HP/SP carry over with a partial restore between waves.
-- **Boss: The Reaper** — one beefy shadow whose weakness rotates every round.
+- **Boss fights** — The Reaper (weakness rotates every round) or Alice (summons guests, charges a huge blast, enrages when hurt).
 - Pick any four of the eight Phantom Thieves (Joker, Skull, Panther, Mona, Fox, Queen, Noir, Crow), each with their initial Persona, real skills and affinities.
 - Difficulty (Easy / Normal / Hard) scales shadow stats and how eagerly the AI hunts your weaknesses.
 
@@ -17,10 +17,13 @@ An unofficial Persona 5-style turn-based battle simulator — phone-first PWA, b
 - Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty.
 - Affinities: weak / resist / null / drain / repel.
 - Weakness hits and criticals knock a target down and grant **One More**. During One More you can act again or **Baton Pass** to an ally who hasn't acted — each pass rank adds power and restores SP.
-- Down every shadow for a **Hold Up**, then finish with an **All-Out Attack** (or let them up).
+- Down every shadow for a **Hold Up**, then finish with an **All-Out Attack**, let them up, or **negotiate**: demand yen, demand an item, or recruit the shadow as a Persona card that teaches Joker a skill for the run. Shadow personalities (timid / gloomy / upbeat / irritable) and wounds change the odds; refusal gives the shadows free turns.
 - **Guard** halves damage, blocks knockdown, and restores a little SP.
 - Buffs/debuffs (attack, defence, agility) last three turns. Burn, shock, freeze and dizzy can afflict either side; matching follow-ups deal **Technical** damage and knock down.
-- Items: Medicine, Snuff Soul, Revival Bead (limited stock per battle).
+- **Charge / Concentrate** multiply the next physical / magic attack by 2.5×. Multi-hit skills (Double Fangs, Swift Strike, Rampage, Triple Down and friends) strike repeatedly.
+- Battles and negotiation earn **yen**, persisted on-device with your item stock. Spend it in the **item shop** (home screen and between waves) on Medicine, Snuff Soul, Revival Bead, Amrita Soda, Life Ointment and Soul Food.
+- **Themes**: Persona 5 (default), Persona 3 deep-blue moonlight, and Persona 4 bright-yellow TV — menus, banners, sound voicings and the battle groove follow your pick.
+- After a battle, **share a result card** PNG rendered on-device in your active theme (Web Share API with download fallback).
 
 ## Develop
 
