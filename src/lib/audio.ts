@@ -1,9 +1,11 @@
 // All audio is synthesized live with WebAudio — no audio files, nothing sampled.
+import type { ThemeId } from './theme'
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
 let muted = false
 let musicTimer: number | null = null
 let musicStep = 0
+let audioTheme: ThemeId = 'persona-5'
 
 function ensure(): AudioContext | null {
   try {
@@ -23,18 +25,21 @@ function ensure(): AudioContext | null {
 }
 
 export function setMuted(value: boolean) { muted = value }
+export function setAudioTheme(theme: ThemeId) { audioTheme = theme }
 export function isMuted() { return muted }
 
 function tone(freq: number, dur: number, type: OscillatorType, gain = 0.18, slideTo?: number, delay = 0) {
   const ac = ensure()
   if (!ac || !master || muted) return
+  const pitch = audioTheme === 'persona-3' ? 0.84 : audioTheme === 'persona-4' ? 1.19 : 1
+  const voicedType: OscillatorType = audioTheme === 'persona-3' && (type === 'square' || type === 'sawtooth') ? 'sine' : audioTheme === 'persona-4' && type === 'triangle' ? 'square' : type
   const t = ac.currentTime + delay
   const osc = ac.createOscillator()
   const g = ac.createGain()
-  osc.type = type
-  osc.frequency.setValueAtTime(freq, t)
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur)
-  g.gain.setValueAtTime(gain, t)
+  osc.type = voicedType
+  osc.frequency.setValueAtTime(freq * pitch, t)
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo * pitch), t + dur)
+  g.gain.setValueAtTime(gain * (audioTheme === 'persona-3' ? 0.78 : 1), t)
   g.gain.exponentialRampToValueAtTime(0.001, t + dur)
   osc.connect(g).connect(master)
   osc.start(t)
@@ -79,18 +84,22 @@ export function playSfx(kind: Sfx) {
 }
 
 // Original battle groove: minor-key bass + hats + sparse stabs, looped by step.
-const BASS = [55, 0, 55, 0, 65.4, 0, 55, 0, 49, 0, 49, 0, 73.4, 0, 82.4, 0]
-const STAB = [220, 0, 0, 261.6, 0, 0, 329.6, 0, 196, 0, 0, 246.9, 0, 0, 0, 0]
+const GROOVES: Record<ThemeId, { bpm: number; bass: number[]; stab: number[]; bassType: OscillatorType; stabType: OscillatorType }> = {
+  'persona-5': { bpm: 132, bass: [55, 0, 55, 0, 65.4, 0, 55, 0, 49, 0, 49, 0, 73.4, 0, 82.4, 0], stab: [220, 0, 0, 261.6, 0, 0, 329.6, 0, 196, 0, 0, 246.9, 0, 0, 0, 0], bassType: 'sawtooth', stabType: 'square' },
+  'persona-3': { bpm: 104, bass: [55, 0, 0, 82.4, 0, 0, 65.4, 0, 49, 0, 0, 73.4, 0, 0, 61.7, 0], stab: [220, 0, 261.6, 0, 329.6, 0, 0, 246.9, 196, 0, 246.9, 0, 293.7, 0, 0, 0], bassType: 'sine', stabType: 'triangle' },
+  'persona-4': { bpm: 148, bass: [65.4, 0, 130.8, 0, 73.4, 0, 146.8, 0, 87.3, 0, 174.6, 0, 98, 0, 196, 0], stab: [261.6, 0, 329.6, 0, 392, 0, 329.6, 0, 293.7, 0, 370, 0, 440, 0, 370, 0], bassType: 'triangle', stabType: 'square' },
+}
 
 export function startMusic() {
   if (musicTimer !== null) return
   ensure()
-  const stepMs = 60000 / 132 / 2 // eighth notes at 132bpm
+  const groove = GROOVES[audioTheme]
+  const stepMs = 60000 / groove.bpm / 2 // eighth notes
   musicTimer = window.setInterval(() => {
     if (muted || document.hidden) return
     const i = musicStep % 16
-    if (BASS[i]) tone(BASS[i], 0.22, 'sawtooth', 0.07)
-    if (STAB[i]) tone(STAB[i], 0.14, 'square', 0.035)
+    if (groove.bass[i]) tone(groove.bass[i], 0.22, groove.bassType, 0.07)
+    if (groove.stab[i]) tone(groove.stab[i], 0.14, groove.stabType, 0.035)
     if (i % 2 === 1) noise(0.04, 0.025, 0, 7000)
     if (i % 8 === 4) noise(0.1, 0.06, 0, 1800)
     musicStep++

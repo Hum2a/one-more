@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeCombatant, applyAction, chooseEnemyAction, createBattle, living, performEnemyTurn, type BattleState } from './engine'
+import { activeCombatant, applyAction, buyItem, chooseEnemyAction, createBattle, defaultWallet, living, negotiationChance, normalizeWallet, performEnemyTurn, type BattleState } from './engine'
 import { PARTY, SHADOWS, SKILLS } from './data'
 
 const party = ['joker', 'skull', 'panther', 'mona']
@@ -15,10 +15,11 @@ function battle(enemyIds = ['pixie'], seed = 42): BattleState {
 }
 
 describe('data integrity', () => {
-  it('has eight party members and eleven shadows including the boss', () => {
+  it('has eight party members and twenty shadows including two bosses', () => {
     expect(PARTY).toHaveLength(8)
-    expect(SHADOWS).toHaveLength(11)
-    expect(SHADOWS.some((s) => s.id === 'reaper')).toBe(true)
+    expect(SHADOWS).toHaveLength(20)
+    expect(SHADOWS.filter((s) => s.boss).map((s) => s.id).sort()).toEqual(['alice', 'reaper'])
+    expect(SHADOWS.every((s) => s.personality && s.tier)).toBe(true)
   })
   it('every referenced skill exists', () => {
     for (const unit of [...PARTY, ...SHADOWS]) {
@@ -211,5 +212,125 @@ describe('battle engine', () => {
     const { state: next } = applyAction(state, { type: 'guard' })
     expect(next.round).toBe(2)
     expect(next.bossWeakness).toBe('ice')
+  })
+})
+
+
+describe('expansion systems', () => {
+  it('negotiation odds reflect personality and demand', () => {
+    const timid = battle(['kelpie'], 1)
+    const irritable = battle(['obariyon'], 1)
+    expect(negotiationChance(timid, timid.enemies[0], 'money')).toBeGreaterThan(negotiationChance(irritable, irritable.enemies[0], 'money'))
+    expect(negotiationChance(timid, timid.enemies[0], 'money')).toBeGreaterThan(negotiationChance(timid, timid.enemies[0], 'recruit'))
+  })
+
+  it('successful money negotiation pays yen and the shadow leaves', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const state = battle(['kelpie', 'bicorn'], seed)
+      state.phase = 'holdup'
+      state.enemies.forEach((enemy) => { enemy.down = true })
+      const { state: next, events } = applyAction(state, { type: 'negotiate', demand: 'money', targetUid: state.enemies[0].uid })
+      if (!events.some((e) => e.kind === 'negotiate' && e.text.includes('hands over'))) continue
+      expect(next.enemies[0].fled).toBe(true)
+      expect(next.stats.yenEarned).toBeGreaterThan(0)
+      expect(next.stats.negotiationsWon).toBe(1)
+      return
+    }
+    throw new Error('Negotiation never succeeded')
+  })
+
+  it('failed negotiation gives shadows free turns', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const state = battle(['obariyon', 'bicorn'], seed)
+      state.phase = 'holdup'
+      state.enemies.forEach((enemy) => { enemy.down = true })
+      const { state: next, events } = applyAction(state, { type: 'negotiate', demand: 'recruit', targetUid: state.enemies[0].uid })
+      if (!events.some((e) => e.text.includes('refuses'))) continue
+      expect(next.enemies.every((enemy) => !enemy.down)).toBe(true)
+      expect(next.queue.slice(next.queueIndex, next.queueIndex + 2)).toEqual(next.enemies.map((enemy) => enemy.uid))
+      return
+    }
+    throw new Error('Negotiation never failed')
+  })
+
+  it('recruiting grants Joker a skill card for the run', () => {
+    for (let seed = 1; seed < 100; seed++) {
+      const state = battle(['high-pixie', 'bicorn'], seed)
+      state.phase = 'holdup'
+      state.enemies.forEach((enemy) => { enemy.down = true })
+      const { state: next, events } = applyAction(state, { type: 'negotiate', demand: 'recruit', targetUid: state.enemies[0].uid })
+      if (!events.some((e) => e.text.includes('Persona card'))) continue
+      expect(next.recruited).toHaveLength(1)
+      expect(next.party[0].skills).toContain(next.recruited[0].skillId)
+      const carried = createBattle({ partyIds: party, enemyIds: ['pixie'], seed: 5, recruited: next.recruited })
+      expect(carried.party[0].skills).toContain(next.recruited[0].skillId)
+      return
+    }
+    throw new Error('Recruit never succeeded')
+  })
+
+  it('charge and concentrate multiply the next matching attack and are consumed', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const plain = battle(['bicorn'], seed)
+      const charged = battle(['bicorn'], seed)
+      charged.activeUid = charged.party[1].uid
+      charged.phase = 'player'
+      const setup = applyAction(charged, { type: 'skill', skillId: 'charge' }).state
+      expect(setup.party[1].charge).toBe('phys')
+      setup.activeUid = setup.party[1].uid
+      setup.phase = 'player'
+      plain.activeUid = plain.party[1].uid
+      plain.phase = 'player'
+      const a = applyAction(plain, { type: 'skill', skillId: 'lunge', targetUid: plain.enemies[0].uid })
+      const b = applyAction(setup, { type: 'skill', skillId: 'lunge', targetUid: setup.enemies[0].uid })
+      if (a.events.some((e) => e.kind === 'miss') || b.events.some((e) => e.kind === 'miss')) continue
+      expect(b.state.enemies[0].hp).toBeLessThan(a.state.enemies[0].hp - 40)
+      expect(b.state.party[1].charge).toBeUndefined()
+      return
+    }
+    throw new Error('Charged attack never landed')
+  })
+
+  it('multi-hit skills strike repeatedly but grant at most one One More state', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const state = battle(['bicorn', 'silky'], seed)
+      const { state: next, events } = applyAction(state, { type: 'skill', skillId: 'double-fangs', targetUid: state.enemies[0].uid })
+      const hits = events.filter((e) => e.targetUid === state.enemies[0].uid && ['damage', 'weak', 'crit', 'technical', 'resist'].includes(e.kind))
+      if (hits.length !== 2) continue
+      expect(next.stats.oneMores).toBeLessThanOrEqual(1)
+      return
+    }
+    throw new Error('Double Fangs never landed twice')
+  })
+
+  it('shop wallet normalises, buys and refuses unaffordable items', () => {
+    const wallet = normalizeWallet({ yen: 1000.9, items: { medicine: 2.8, bogus: 99 } })
+    expect(wallet.yen).toBe(1000)
+    expect(wallet.items.medicine).toBe(2)
+    const bought = buyItem(wallet, 'medicine')
+    expect(bought.yen).toBe(300)
+    expect(bought.items.medicine).toBe(3)
+    expect(buyItem(bought, 'revival-bead')).toBe(bought)
+    expect(defaultWallet().yen).toBeGreaterThan(0)
+  })
+
+  it('Alice summons guests and enrages at low HP', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const state = battle(['alice'], seed)
+      state.enemies[0].hp = 900
+      const { state: next, events } = applyAction(state, { type: 'skill', skillId: 'kouha', targetUid: state.enemies[0].uid })
+      if (events.some((e) => e.kind === 'miss')) continue
+      expect(events.some((e) => e.kind === 'summon')).toBe(true)
+      expect(next.enemies).toHaveLength(2)
+      const low = battle(['alice'], seed)
+      low.enemies[0].hp = 350
+      const enraged = applyAction(low, { type: 'skill', skillId: 'kouha', targetUid: low.enemies[0].uid })
+      if (!enraged.events.some((e) => e.kind === 'miss')) {
+        expect(enraged.state.enemies[0].enraged).toBe(true)
+        expect(enraged.state.enemies[0].buffs.atk.stage).toBe(1)
+      }
+      return
+    }
+    throw new Error('Alice test attack never landed')
   })
 })

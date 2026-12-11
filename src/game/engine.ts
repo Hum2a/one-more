@@ -1,10 +1,11 @@
 import {
   AILMENT_ELEMENT, ITEMS, PARTY_BY_ID, SHADOW_BY_ID, SKILLS, TECHNICAL_AGAINST,
-  type Affinity, type Ailment, type BuffStat, type Element, type Skill, type Stats, type UnitDef,
+  type Affinity, type Ailment, type BuffStat, type ChargeKind, type Element, type Personality, type Skill, type Stats, type UnitDef,
 } from './data'
 
 export type Side = 'party' | 'enemy'
 export type Difficulty = 'easy' | 'normal' | 'hard'
+export type DemandKind = 'money' | 'item' | 'recruit'
 export type Phase = 'player' | 'enemy' | 'holdup' | 'won' | 'lost'
 
 export interface Combatant {
@@ -28,10 +29,17 @@ export interface Combatant {
   buffs: Record<BuffStat, { stage: number; turns: number }>
   status?: { kind: Ailment; turns: number }
   boss?: boolean
+  personality?: Personality
+  tier: number
+  fled?: boolean
+  charge?: ChargeKind
+  enraged?: boolean
+  summonedAdds?: number
+  chargingBossAttack?: boolean
 }
 
 export interface BattleEvent {
-  kind: 'damage' | 'heal' | 'miss' | 'weak' | 'crit' | 'resist' | 'null' | 'drain' | 'repel' | 'down' | 'one-more' | 'baton' | 'holdup' | 'all-out' | 'buff' | 'status' | 'guard' | 'item' | 'info' | 'win' | 'lose' | 'technical'
+  kind: 'damage' | 'heal' | 'miss' | 'weak' | 'crit' | 'resist' | 'null' | 'drain' | 'repel' | 'down' | 'one-more' | 'baton' | 'holdup' | 'all-out' | 'buff' | 'status' | 'guard' | 'item' | 'info' | 'win' | 'lose' | 'technical' | 'negotiate' | 'charge' | 'summon'
   text: string
   targetUid?: string
   amount?: number
@@ -52,8 +60,11 @@ export interface BattleState {
   difficulty: Difficulty
   rngState: number
   log: string[]
-  stats: { damageDealt: number; allOuts: number; turnsTaken: number; oneMores: number }
+  stats: { damageDealt: number; allOuts: number; turnsTaken: number; oneMores: number; yenEarned: number; negotiationsWon: number }
   bossWeakness?: Element
+  battleId: string
+  recruited: { shadowId: string; shadowName: string; skillId: string; ownerDefId: string }[]
+  victoryYenAwarded?: boolean
 }
 
 export type Action =
@@ -65,6 +76,7 @@ export type Action =
   | { type: 'baton'; targetUid: string }
   | { type: 'all-out' }
   | { type: 'spare' }
+  | { type: 'negotiate'; demand: DemandKind; targetUid: string }
 
 const DIFF_SCALE: Record<Difficulty, number> = { easy: 0.85, normal: 1, hard: 1.18 }
 const BOSS_WEAKNESSES: Element[] = ['fire', 'ice', 'elec', 'wind', 'psy', 'nuke']
@@ -80,7 +92,7 @@ function makeCombatant(def: UnitDef, side: Side, index: number, difficulty: Diff
     affinities: { ...def.affinities }, skills: [...def.skills], accent: def.accent, glyph: def.glyph,
     down: false, guarding: false,
     buffs: { atk: { stage: 0, turns: 0 }, def: { stage: 0, turns: 0 }, agi: { stage: 0, turns: 0 } },
-    boss: def.id === 'reaper',
+    boss: !!def.boss, personality: def.personality, tier: def.tier ?? 1,
   }
 }
 
@@ -90,6 +102,8 @@ export interface CreateOptions {
   difficulty?: Difficulty
   seed?: number
   carry?: Record<string, { hp: number; sp: number }>
+  items?: Record<string, number>
+  recruited?: BattleState['recruited']
 }
 
 export function createBattle(opts: CreateOptions): BattleState {
@@ -102,13 +116,20 @@ export function createBattle(opts: CreateOptions): BattleState {
       if (saved) { member.hp = Math.max(1, Math.min(member.maxHp, saved.hp)); member.sp = Math.max(0, Math.min(member.maxSp, saved.sp)) }
     }
   }
+  const recruited = structuredClone(opts.recruited ?? [])
+  for (const card of recruited) {
+    const owner = party.find((member) => member.defId === card.ownerDefId) ?? party[0]
+    if (owner && !owner.skills.includes(card.skillId)) owner.skills.push(card.skillId)
+  }
   const state: BattleState = {
     party, enemies, round: 1, queue: [], queueIndex: 0, activeUid: '', phase: 'player',
     pendingOneMore: false, batonRank: 0, actedUids: [],
-    items: Object.fromEntries(ITEMS.map((i) => [i.id, i.stock])),
+    items: { ...Object.fromEntries(ITEMS.map((i) => [i.id, i.stock])), ...opts.items },
     difficulty, rngState: (opts.seed ?? 123456789) >>> 0, log: ['The shadows stir…'],
-    stats: { damageDealt: 0, allOuts: 0, turnsTaken: 0, oneMores: 0 },
-    bossWeakness: enemies.some((e) => e.boss) ? 'fire' : undefined,
+    stats: { damageDealt: 0, allOuts: 0, turnsTaken: 0, oneMores: 0, yenEarned: 0, negotiationsWon: 0 },
+    bossWeakness: enemies.some((e) => e.defId === 'reaper') ? 'fire' : undefined,
+    battleId: `${opts.seed ?? 123456789}-${opts.enemyIds.join('.')}-${Date.now()}`,
+    recruited,
   }
   startRound(state, [])
   return state
@@ -117,7 +138,7 @@ export function createBattle(opts: CreateOptions): BattleState {
 export function allCombatants(state: BattleState): Combatant[] { return [...state.party, ...state.enemies] }
 export function findCombatant(state: BattleState, uid: string): Combatant | undefined { return allCombatants(state).find((c) => c.uid === uid) }
 export function activeCombatant(state: BattleState): Combatant { return findCombatant(state, state.activeUid) ?? state.party[0] }
-export function living(list: Combatant[]): Combatant[] { return list.filter((c) => c.hp > 0) }
+export function living(list: Combatant[]): Combatant[] { return list.filter((c) => c.hp > 0 && !c.fled) }
 
 function rng(state: BattleState): number {
   // mulberry32 — small, deterministic, good enough for a simulator.
@@ -148,6 +169,15 @@ function pushLog(state: BattleState, events: BattleEvent[], event: BattleEvent) 
 
 function checkEnd(state: BattleState, events: BattleEvent[]): boolean {
   if (living(state.enemies).length === 0) {
+    if (!state.victoryYenAwarded) {
+      state.victoryYenAwarded = true
+      const defeated = state.enemies.filter((e) => e.hp <= 0 && !e.fled)
+      const reward = defeated.reduce((sum, e) => sum + battleYenFor(e, state.difficulty), 0)
+      if (reward > 0) {
+        state.stats.yenEarned += reward
+        pushLog(state, events, { kind: 'negotiate', text: `The shadows leave behind ¥${reward.toLocaleString()}.`, amount: reward })
+      }
+    }
     state.phase = 'won'
     pushLog(state, events, { kind: 'win', text: 'The shadows dissolve. Victory!' })
     return true
@@ -164,7 +194,7 @@ function beginTurn(state: BattleState, events: BattleEvent[]) {
   if (checkEnd(state, events)) return
   while (state.queueIndex < state.queue.length) {
     const unit = findCombatant(state, state.queue[state.queueIndex])
-    if (unit && unit.hp > 0) break
+    if (unit && unit.hp > 0 && !unit.fled) break
     state.queueIndex++
   }
   if (state.queueIndex >= state.queue.length) {
@@ -236,7 +266,51 @@ function affinityOf(state: BattleState, target: Combatant, element: Element): Af
 
 interface HitResult { downed: boolean; crit: boolean; weak: boolean; technical: boolean }
 
-function dealDamage(state: BattleState, events: BattleEvent[], attacker: Combatant, target: Combatant, skill: Skill, powerOverride?: number): HitResult {
+export function battleYenFor(enemy: Combatant, difficulty: Difficulty): number {
+  const base = enemy.boss ? 6000 : 260 + enemy.tier * 220
+  return Math.round(base * (difficulty === 'easy' ? 0.85 : difficulty === 'hard' ? 1.3 : 1))
+}
+
+const NEGOTIATION_BASE: Record<Personality, Record<DemandKind, number>> = {
+  timid: { money: 0.85, item: 0.7, recruit: 0.55 },
+  gloomy: { money: 0.55, item: 0.75, recruit: 0.65 },
+  upbeat: { money: 0.7, item: 0.85, recruit: 0.75 },
+  irritable: { money: 0.45, item: 0.5, recruit: 0.35 },
+}
+
+export function negotiationChance(state: BattleState, target: Combatant, demand: DemandKind): number {
+  if (target.boss || target.fled || target.hp <= 0) return 0
+  const personality = target.personality ?? 'gloomy'
+  const woundedBonus = (1 - target.hp / target.maxHp) * 0.15
+  const difficulty = state.difficulty === 'easy' ? 0.1 : state.difficulty === 'hard' ? -0.1 : 0
+  return Math.max(0.15, Math.min(0.95, NEGOTIATION_BASE[personality][demand] + woundedBonus + difficulty))
+}
+
+export function demandYen(state: BattleState, target: Combatant): number {
+  return Math.round(battleYenFor(target, state.difficulty) * 1.6)
+}
+
+function maybeAliceThresholds(state: BattleState, events: BattleEvent[]) {
+  const alice = state.enemies.find((e) => e.defId === 'alice' && e.hp > 0)
+  if (!alice) return
+  const ratio = alice.hp / alice.maxHp
+  const thresholds = [0.66, 0.33]
+  while ((alice.summonedAdds ?? 0) < thresholds.length && ratio <= thresholds[alice.summonedAdds ?? 0]) {
+    const addId = (alice.summonedAdds ?? 0) === 0 ? 'pixie' : 'jack-frost'
+    const add = makeCombatant(SHADOW_BY_ID[addId], 'enemy', state.enemies.length, state.difficulty)
+    state.enemies.push(add)
+    state.queue.splice(state.queueIndex + 1, 0, add.uid)
+    alice.summonedAdds = (alice.summonedAdds ?? 0) + 1
+    pushLog(state, events, { kind: 'summon', text: `Alice claps for another guest — ${add.name} joins the tea party!`, targetUid: add.uid })
+  }
+  if (ratio <= 0.3 && !alice.enraged) {
+    alice.enraged = true
+    alice.buffs.atk = { stage: 1, turns: 99 }
+    pushLog(state, events, { kind: 'buff', text: 'Alice throws a tantrum — her attack rises!', targetUid: alice.uid })
+  }
+}
+
+function dealDamage(state: BattleState, events: BattleEvent[], attacker: Combatant, target: Combatant, skill: Skill, multiplier = 1): HitResult {
   const element = skill.element ?? 'phys'
   const result: HitResult = { downed: false, crit: false, weak: false, technical: false }
   // Accuracy
@@ -253,7 +327,7 @@ function dealDamage(state: BattleState, events: BattleEvent[], attacker: Combata
   }
   const isPhysical = element === 'phys' || element === 'gun'
   const atkStat = isPhysical ? attacker.stats.st : attacker.stats.ma
-  const power = powerOverride ?? skill.power
+  const power = skill.power * multiplier
   let damage = power * (0.75 + atkStat / 60) * (50 / (50 + target.stats.en))
   damage *= 1 + 0.4 * attacker.buffs.atk.stage
   damage *= 1 - 0.3 * target.buffs.def.stage
@@ -293,6 +367,7 @@ function dealDamage(state: BattleState, events: BattleEvent[], attacker: Combata
     targetUid: target.uid, amount,
   })
 
+  maybeAliceThresholds(state, events)
   // Ailment rider (elemental skills can inflict their matching ailment)
   const ailment = skill.ailment ?? (['fire', 'elec', 'ice'].includes(element) ? (Object.keys(AILMENT_ELEMENT) as Ailment[]).find((a) => AILMENT_ELEMENT[a] === element) : undefined)
   const ailmentChance = skill.ailmentChance ?? 0.12
@@ -331,12 +406,28 @@ function executeSkill(state: BattleState, events: BattleEvent[], actor: Combatan
   // Returns true if a One More was earned.
   const targets = targetsFor(state, actor, skill, targetUid)
   if (skill.kind === 'damage') {
+    const element = skill.element ?? 'phys'
+    const chargeKind: ChargeKind = element === 'phys' || element === 'gun' ? 'phys' : 'magic'
+    const boosted = actor.charge === chargeKind
+    if (boosted) {
+      actor.charge = undefined
+      pushLog(state, events, { kind: 'charge', text: `${actor.name}'s ${chargeKind === 'phys' ? 'Charge' : 'Concentrate'} unleashes!`, targetUid: actor.uid })
+    }
     let earned = false
     for (const target of targets) {
-      const hit = dealDamage(state, events, actor, target, skill)
-      if (hit.downed) earned = true
+      const [minHits, maxHits] = skill.hits ?? [1, 1]
+      const hitCount = minHits + Math.floor(rng(state) * (maxHits - minHits + 1))
+      for (let hitIndex = 0; hitIndex < hitCount && target.hp > 0 && !target.fled; hitIndex++) {
+        const hit = dealDamage(state, events, actor, target, skill, boosted ? 2.5 : 1)
+        if (hit.downed) earned = true
+      }
     }
     return earned
+  }
+  if (skill.kind === 'charge' && skill.chargeKind) {
+    actor.charge = skill.chargeKind
+    pushLog(state, events, { kind: 'charge', text: `${actor.name} uses ${skill.name} — next ${skill.chargeKind === 'phys' ? 'physical' : 'magic'} attack deals 2.5× damage.`, targetUid: actor.uid })
+    return false
   }
   for (const target of targets) {
     if (skill.kind === 'heal') {
@@ -408,7 +499,7 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
   if (state.phase === 'won' || state.phase === 'lost') return { state, events }
   const actor = activeCombatant(state)
 
-  if (action.type === 'all-out' || action.type === 'spare') {
+  if (action.type === 'all-out' || action.type === 'spare' || action.type === 'negotiate') {
     if (state.phase !== 'holdup') return { state, events }
     if (action.type === 'all-out') {
       state.stats.allOuts++
@@ -421,6 +512,49 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
         state.stats.damageDealt += amount
         pushLog(state, events, { kind: 'damage', text: `${enemy.name} takes ${amount} from the All-Out Attack.`, targetUid: enemy.uid, amount })
       }
+    } else if (action.type === 'negotiate') {
+      const target = findCombatant(state, action.targetUid)
+      if (!target || target.side !== 'enemy' || target.boss || target.hp <= 0 || target.fled) return { state, events }
+      const chance = negotiationChance(state, target, action.demand)
+      if (rng(state) < chance) {
+        state.stats.negotiationsWon++
+        target.fled = true
+        target.down = false
+        if (action.demand === 'money') {
+          const yen = Math.round(demandYen(state, target) * (0.85 + rng(state) * 0.45))
+          state.stats.yenEarned += yen
+          pushLog(state, events, { kind: 'negotiate', text: `${target.name} hands over ¥${yen.toLocaleString()} and slips away.`, targetUid: target.uid, amount: yen })
+        } else if (action.demand === 'item') {
+          const loot = ['medicine', 'medicine', 'snuff-soul', 'amrita-soda', 'life-ointment', 'soul-food', 'revival-bead']
+          const itemId = loot[Math.floor(rng(state) * loot.length)]
+          state.items[itemId] = (state.items[itemId] ?? 0) + 1
+          const item = ITEMS.find((i) => i.id === itemId)
+          pushLog(state, events, { kind: 'negotiate', text: `${target.name} gives up a ${item?.name ?? 'gift'} and slips away.`, targetUid: target.uid })
+        } else {
+          const owner = state.party.find((member) => member.defId === 'joker' && member.hp > 0) ?? actor
+          const candidates = target.skills.filter((skillId) => !owner.skills.includes(skillId) && SKILLS[skillId]?.kind !== 'charge')
+          if (candidates.length && !state.recruited.some((card) => card.shadowId === target.defId)) {
+            const skillId = candidates[Math.floor(rng(state) * candidates.length)]
+            owner.skills.push(skillId)
+            state.recruited.push({ shadowId: target.defId, shadowName: target.name, skillId, ownerDefId: owner.defId })
+            pushLog(state, events, { kind: 'negotiate', text: `${target.name} becomes a Persona card! ${owner.name} gains ${SKILLS[skillId].name} for this run.`, targetUid: target.uid })
+          } else {
+            const yen = demandYen(state, target)
+            state.stats.yenEarned += yen
+            pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power, so it leaves ¥${yen.toLocaleString()} instead.`, targetUid: target.uid, amount: yen })
+          }
+        }
+        for (const enemy of living(state.enemies)) enemy.down = false
+        advanceTurn(state, events)
+        return { state, events }
+      }
+      pushLog(state, events, { kind: 'negotiate', text: `${target.name} refuses! The shadows scramble up angry.`, targetUid: target.uid })
+      for (const enemy of living(state.enemies)) enemy.down = false
+      if (target.personality === 'irritable') target.buffs.atk = { stage: 1, turns: 3 }
+      const freeTurns = living(state.enemies).map((enemy) => enemy.uid)
+      state.queue.splice(state.queueIndex + 1, 0, ...freeTurns)
+      advanceTurn(state, events)
+      return { state, events }
     } else {
       pushLog(state, events, { kind: 'info', text: 'The party lets the shadows scramble up.' })
     }
@@ -475,6 +609,18 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
       target.down = false
       pushLog(state, events, { kind: 'item', text: `${actor.name} revives ${target.name} with a Revival Bead!`, targetUid: target.uid })
     }
+    else if (action.itemId === 'amrita-soda') {
+      target.status = undefined
+      pushLog(state, events, { kind: 'item', text: `${actor.name} uses Amrita Soda on ${target.name}; the ailment clears.`, targetUid: target.uid })
+    } else if (action.itemId === 'life-ointment') {
+      const amount = target.maxHp - target.hp
+      target.hp = target.maxHp
+      pushLog(state, events, { kind: 'item', text: `${actor.name} uses Life Ointment on ${target.name} (+${amount} HP).`, targetUid: target.uid, amount })
+    } else if (action.itemId === 'soul-food') {
+      const amount = Math.min(target.maxSp - target.sp, 100)
+      target.sp += amount
+      pushLog(state, events, { kind: 'item', text: `${actor.name} uses Soul Food on ${target.name} (+${amount} SP).`, targetUid: target.uid, amount })
+    }
     afterAction(state, events, actor, false)
     return { state, events }
   }
@@ -494,6 +640,13 @@ export function chooseEnemyAction(state: BattleState, enemy: Combatant): Action 
   const foes = living(state.party)
   const allies = living(state.enemies)
   const usable = enemy.skills.map((id) => SKILLS[id]).filter((s) => s && enemy.sp >= s.spCost && (!s.hpCostPct || enemy.hp > enemy.maxHp * s.hpCostPct / 100))
+  if (enemy.defId === 'alice' && enemy.chargingBossAttack) return { type: 'skill', skillId: 'megidolaon' }
+  if (enemy.defId === 'alice' && state.round % 3 === 0 && !enemy.chargingBossAttack && rng(state) < 0.75) {
+    const concentrate = usable.find((s) => s.id === 'concentrate')
+    if (concentrate) return { type: 'skill', skillId: concentrate.id, targetUid: enemy.uid }
+  }
+  const chargeSkill = usable.find((s) => s.kind === 'charge' && enemy.charge !== s.chargeKind)
+  if (chargeSkill && state.round > 1 && rng(state) < 0.22) return { type: 'skill', skillId: chargeSkill.id, targetUid: enemy.uid }
   // Heal a badly hurt ally sometimes.
   const hurt = allies.filter((a) => a.hp < a.maxHp * 0.4).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
   const heal = usable.find((s) => s.kind === 'heal')
@@ -531,6 +684,8 @@ export function performEnemyTurn(input: BattleState): { state: BattleState; even
   if (action.type === 'skill') {
     const skill = SKILLS[action.skillId]
     if (skill && payCost(actor, skill)) {
+      if (actor.defId === 'alice' && skill.id === 'concentrate') { actor.chargingBossAttack = true; pushLog(state, events, { kind: 'charge', text: 'Alice is gathering power — guard through the next blast!', targetUid: actor.uid }) }
+      if (actor.defId === 'alice' && skill.id === 'megidolaon') actor.chargingBossAttack = false
       const earned = executeSkill(state, events, actor, skill, action.targetUid)
       afterAction(state, events, actor, earned)
       return { state, events }
@@ -549,4 +704,28 @@ export function randomEnemyTeam(seed: number, size: number, pool: string[]): str
   let s = seed >>> 0
   const next = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
   return Array.from({ length: size }, () => pool[Math.floor(next() * pool.length)])
+}
+
+
+export interface Wallet { yen: number; items: Record<string, number> }
+export function defaultWallet(): Wallet {
+  return { yen: 2500, items: Object.fromEntries(ITEMS.map((item) => [item.id, item.stock])) }
+}
+export function normalizeWallet(value: unknown): Wallet {
+  const fallback = defaultWallet()
+  if (!value || typeof value !== 'object') return fallback
+  const raw = value as Partial<Wallet>
+  const items = { ...fallback.items }
+  if (raw.items && typeof raw.items === 'object') {
+    for (const item of ITEMS) {
+      const count = (raw.items as Record<string, unknown>)[item.id]
+      if (typeof count === 'number' && Number.isFinite(count)) items[item.id] = Math.max(0, Math.floor(count))
+    }
+  }
+  return { yen: typeof raw.yen === 'number' && Number.isFinite(raw.yen) ? Math.max(0, Math.floor(raw.yen)) : fallback.yen, items }
+}
+export function buyItem(wallet: Wallet, itemId: string): Wallet {
+  const item = ITEMS.find((entry) => entry.id === itemId)
+  if (!item || wallet.yen < item.price) return wallet
+  return { yen: wallet.yen - item.price, items: { ...wallet.items, [itemId]: (wallet.items[itemId] ?? 0) + 1 } }
 }
