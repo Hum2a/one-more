@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ELEMENT_LABEL, ITEMS, PARTY, PERSONALITY_LABEL, SHADOWS, SKILLS } from './game/data'
+import { AILMENT_LABEL, ELEMENT_LABEL, ITEMS, PARTY, PERSONALITY_LABEL, SHADOWS, SKILLS, type Element } from './game/data'
 import {
-  activeCombatant, applyAction, buyItem, createBattle, demandYen, living, negotiationChance, normalizeWallet,
-  performEnemyTurn, randomEnemyTeam,
+  activeCombatant, applyAction, buyItem, createBattle, demandYen, effectiveAffinity, escapeChance, living, negotiationChance, normalizeWallet,
+  performEnemyTurn, randomEnemyTeam, skillCosts,
   type Action, type BattleEvent, type BattleState, type Combatant, type DemandKind, type Difficulty, type Wallet,
 } from './game/engine'
 import { playSfx, setAudioTheme, setMuted, startMusic, stopMusic, type Sfx } from './lib/audio'
 import { loadTheme, saveTheme, THEMES, type ThemeId } from './lib/theme'
 import { shareResultCard } from './lib/shareCard'
+import { PersonaApparition, ShadowSprite, ThiefSprite } from './components/Sprites'
 
 type Mode = 'quick' | 'waves' | 'boss'
 type Menu = 'main' | 'skills' | 'items' | 'baton'
-interface Pending { action: 'attack' | 'gun' | 'skill' | 'item'; skillId?: string; itemId?: string; side: 'party' | 'enemy'; reviveOnly?: boolean }
+interface Pending { action: 'attack' | 'gun' | 'down-shot' | 'skill' | 'item'; skillId?: string; itemId?: string; side: 'party' | 'enemy'; reviveOnly?: boolean }
+interface Anim { actorUid?: string; targetUids: string[]; element?: Element; kind: string; key: number }
 interface Popup { amount?: number; label: string; key: number }
 
 const SHADOW_POOL = SHADOWS.filter((s) => !s.boss).map((s) => s.id)
@@ -26,8 +28,9 @@ const WAVE_TIERS: string[][] = [
 function sfxForEvents(events: BattleEvent[]) {
   const kinds = new Set(events.map((e) => e.kind))
   const pick: Sfx | null = kinds.has('win') ? 'win' : kinds.has('lose') ? 'lose' : kinds.has('all-out') ? 'all-out'
+    : kinds.has('instant') ? 'instant' : kinds.has('gun') ? 'gun' : kinds.has('switch') ? 'switch' : kinds.has('escape') ? 'escape'
     : kinds.has('crit') ? 'crit' : kinds.has('weak') || kinds.has('technical') ? 'weak' : kinds.has('heal') ? 'heal'
-    : kinds.has('negotiate') ? 'heal' : kinds.has('charge') || kinds.has('summon') ? 'buff' : kinds.has('buff') ? 'buff' : kinds.has('down') ? 'down' : kinds.has('damage') ? 'hit' : kinds.has('miss') ? 'miss' : null
+    : kinds.has('negotiate') ? 'heal' : kinds.has('summon') ? 'summon' : kinds.has('charge') ? 'buff' : kinds.has('buff') || kinds.has('barrier') || kinds.has('counter') ? 'buff' : kinds.has('down') ? 'down' : kinds.has('damage') ? 'hit' : kinds.has('miss') ? 'miss' : null
   if (pick) playSfx(pick)
 }
 
@@ -41,39 +44,106 @@ function Bar({ value, max, kind }: { value: number; max: number; kind: 'hp' | 's
   )
 }
 
-function CombatantCard({ unit, active, targetable, onClick, popup }: {
-  unit: Combatant; active: boolean; targetable: boolean; onClick?: () => void; popup?: Popup
-}) {
-  const weak = Object.entries(unit.affinities).filter(([, v]) => v === 'weak').map(([k]) => ELEMENT_LABEL[k as keyof typeof ELEMENT_LABEL])
+const ELEMENT_ICON: Record<Element, string> = {
+  phys: '⚔', gun: '◎', fire: '♨', ice: '❄', elec: 'ϟ', wind: '≋', psy: '◉', nuke: '☢', bless: '✚', curse: '☾', almighty: '✦',
+}
+
+function unitTags(unit: Combatant): string[] {
   const buffs = (['atk', 'def', 'agi'] as const).filter((k) => unit.buffs[k].stage !== 0)
     .map((k) => `${k === 'atk' ? 'ATK' : k === 'def' ? 'DEF' : 'AGI'}${unit.buffs[k].stage > 0 ? '▲' : '▼'}`)
+  return [
+    ...(unit.down && unit.hp > 0 ? ['DOWN'] : []),
+    ...(unit.guarding ? ['GUARD'] : []),
+    ...(unit.charge ? [unit.charge === 'phys' ? 'CHARGE' : 'CONCENTRATE'] : []),
+    ...(unit.barrier ? [unit.barrier === 'phys' ? 'TETRAKARN' : 'MAKARAKARN'] : []),
+    ...(unit.fled ? ['LEFT'] : []),
+    ...(unit.status ? [AILMENT_LABEL[unit.status.kind].toUpperCase()] : []),
+    ...buffs,
+  ]
+}
+
+function ArenaUnit({ unit, active, targetable, onClick, popup, anim }: {
+  unit: Combatant; active: boolean; targetable: boolean; onClick?: () => void; popup?: Popup; anim?: Anim | null
+}) {
+  const isActor = anim?.actorUid === unit.uid
+  const isTarget = !!anim?.targetUids.includes(unit.uid)
+  const showApparition = isActor && unit.side === 'party' && !!unit.persona && ['skill', 'switch', 'charge'].includes(anim?.kind ?? '')
+  const classes = [
+    'arena-unit', unit.side, active ? 'active' : '', unit.down ? 'down' : '', unit.hp <= 0 ? 'dead' : '',
+    unit.fled ? 'fled' : '', targetable ? 'targetable' : '', isActor ? 'lunging' : '', isTarget ? 'hit' : '',
+    unit.boss ? 'boss' : '',
+  ].join(' ')
   return (
     <button
-      type="button"
-      className={`combatant ${unit.side} ${active ? 'active' : ''} ${unit.down ? 'down' : ''} ${unit.hp <= 0 ? 'dead' : ''} ${targetable ? 'targetable' : ''}`}
-      onClick={onClick}
-      disabled={!targetable}
-      aria-label={`${unit.name}${unit.persona ? ` with ${unit.persona}` : ''}, HP ${unit.hp} of ${unit.maxHp}${unit.down ? ', knocked down' : ''}`}
+      type="button" className={classes} onClick={onClick}
+      aria-label={`${unit.name}${unit.persona ? ` with ${unit.persona}` : ''}, HP ${unit.hp} of ${unit.maxHp}${unit.down ? ', knocked down' : ''}. Tap to inspect.`}
     >
       {popup && <span key={popup.key} className="popup">{popup.label}</span>}
-      <span className="silhouette" style={{ background: unit.accent }} aria-hidden="true">
-        <span className="glyph">{unit.glyph}</span>
+      <span className="sprite-wrap">
+        {showApparition && <span className="apparition"><PersonaApparition name={unit.persona!} accent={unit.personaAccent ?? unit.accent} glyph={unit.personaGlyph ?? unit.glyph} /></span>}
+        {isTarget && anim?.element && <span key={anim.key} className={`fx fx-${anim.element}`} aria-hidden="true">{ELEMENT_ICON[anim.element]}</span>}
+        <span className="sprite-bob">
+          {unit.side === 'party'
+            ? <ThiefSprite defId={unit.defId} accent={unit.accent} glyph={unit.glyph} persona={unit.persona} />
+            : <ShadowSprite defId={unit.defId} accent={unit.accent} glyph={unit.glyph} />}
+        </span>
+        {unit.guarding && <span className="guard-shield" aria-hidden="true">⛨</span>}
+        {unit.barrier && <span className="barrier-ring" aria-hidden="true" />}
       </span>
-      <span className="c-name">{unit.name}</span>
-      {unit.persona && <span className="c-persona">{unit.persona}</span>}
-      <Bar value={unit.hp} max={unit.maxHp} kind="hp" />
-      {unit.side === 'party' && <Bar value={unit.sp} max={unit.maxSp} kind="sp" />}
-      <span className="c-tags">
-        {unit.down && unit.hp > 0 && <em className="tag down-tag">DOWN</em>}
-        {unit.guarding && <em className="tag">GUARD</em>}
-        {unit.charge && <em className="tag charge-tag">{unit.charge === 'phys' ? 'CHARGE' : 'CONCENTRATE'}</em>}
-        {unit.fled && <em className="tag">LEFT</em>}
-        {unit.status && <em className="tag status-tag">{unit.status.kind.toUpperCase()}</em>}
-        {buffs.map((b) => <em key={b} className="tag">{b}</em>)}
+      <span className="plate">
+        <span className="c-name">{unit.name}{unit.persona ? <em> · {unit.persona}</em> : ''}</span>
+        <Bar value={unit.hp} max={unit.maxHp} kind="hp" />
+        {unit.side === 'party' && <Bar value={unit.sp} max={unit.maxSp} kind="sp" />}
+        <span className="c-tags">
+          {unitTags(unit).map((tag) => <em key={tag} className={`tag ${tag === 'DOWN' ? 'down-tag' : ''}`}>{tag}</em>)}
+          {unit.side === 'party' && <em className="tag ammo-tag">◎ {unit.ammo}</em>}
+        </span>
       </span>
-      {unit.side === 'enemy' && weak.length > 0 && <span className="c-weak">Weak: {weak.join(' · ')}</span>}
-      {unit.side === 'enemy' && unit.personality && <span className="c-personality">{unit.personality}</span>}
     </button>
+  )
+}
+
+function InspectPanel({ battle, unit, onClose, onAnalyze }: {
+  battle: BattleState; unit: Combatant; onClose: () => void; onAnalyze: () => void
+}) {
+  const elements = Object.keys(ELEMENT_LABEL) as Element[]
+  return (
+    <section className="inspect" aria-label={`${unit.name} details`}>
+      <div className="inspect-head">
+        <div className="inspect-sprite">
+          {unit.side === 'party'
+            ? <ThiefSprite defId={unit.defId} accent={unit.accent} glyph={unit.glyph} />
+            : <ShadowSprite defId={unit.defId} accent={unit.accent} glyph={unit.glyph} />}
+        </div>
+        <div>
+          <h3>{unit.name}{unit.persona ? ` — ${unit.persona}` : ''}</h3>
+          <p>{unit.role}{unit.personality ? ` · ${unit.personality}` : ''}</p>
+          <p>HP {unit.hp}/{unit.maxHp} · SP {unit.sp}/{unit.maxSp}{unit.side === 'party' ? ` · Ammo ${unit.ammo}/${unit.maxAmmo}` : ''}</p>
+          <p>St {unit.stats.st} · Ma {unit.stats.ma} · En {unit.stats.en} · Ag {unit.stats.ag} · Lu {unit.stats.lu}</p>
+          {unitTags(unit).length > 0 && <p>{unitTags(unit).join(' · ')}</p>}
+        </div>
+        <button type="button" className="ghost-btn" onClick={onClose} aria-label="Close details">✕</button>
+      </div>
+      <div className="affinity-grid" aria-label="Affinities">
+        {elements.map((element) => {
+          const known = unit.side === 'party' ? (effectiveAffinity(battle, unit, element) ?? 'neutral') : unit.discovered[element]
+          return (
+            <span key={element} className={`affinity-cell aff-${known ?? 'unknown'}`}>
+              <strong>{ELEMENT_ICON[element]} {ELEMENT_LABEL[element]}</strong>
+              <em>{known ? known.toUpperCase() : '???'}</em>
+            </span>
+          )
+        })}
+      </div>
+      {unit.side === 'enemy' && (
+        <button type="button" className="command analyze-btn" onClick={onAnalyze}>Analyze (Futaba) — reveal affinities</button>
+      )}
+      <p className="inspect-skills"><strong>Skills:</strong> {unit.skills.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>
+      {unit.passives.length > 0 && <p className="inspect-skills"><strong>Passives:</strong> {unit.passives.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>}
+      {unit.defId === 'joker' && unit.personaStock && (
+        <p className="inspect-skills"><strong>Persona stock:</strong> {unit.personaStock.map((persona) => persona.name).join(' · ')}</p>
+      )}
+    </section>
   )
 }
 
@@ -95,7 +165,7 @@ function Shop({ wallet, onBuy }: { wallet: Wallet; onBuy: (itemId: string) => vo
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<'home' | 'battle'>('home')
+  const [screen, setScreen] = useState<'home' | 'preview' | 'battle'>('home')
   const [mode, setMode] = useState<Mode>('quick')
   const [difficulty, setDifficulty] = useState<Difficulty>('normal')
   const [team, setTeam] = useState<string[]>(['joker', 'skull', 'panther', 'mona'])
@@ -114,6 +184,11 @@ export default function App() {
   })
   const [negotiateTargetUid, setNegotiateTargetUid] = useState<string | null>(null)
   const [shareNote, setShareNote] = useState('')
+  const [anim, setAnim] = useState<Anim | null>(null)
+  const [inspectUid, setInspectUid] = useState<string | null>(null)
+  const [pageHidden, setPageHidden] = useState(false)
+  const logRef = useRef<HTMLElement | null>(null)
+  const animKey = useRef(0)
   const creditedRef = useRef<{ battleId: string; yen: number }>({ battleId: '', yen: 0 })
   const popupKey = useRef(0)
 
@@ -128,6 +203,15 @@ export default function App() {
   useEffect(() => { if (musicOn) startMusic(); else stopMusic() }, [musicOn])
   useEffect(() => { try { localStorage.setItem('one-more:wallet', JSON.stringify(wallet)) } catch { /* ignore */ } }, [wallet])
   useEffect(() => () => stopMusic(), [])
+  useEffect(() => {
+    const onVisibility = () => setPageHidden(document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+  useEffect(() => {
+    const el = logRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [battle?.log.length])
 
   const showEvents = useCallback((events: BattleEvent[]) => {
     sfxForEvents(events)
@@ -140,11 +224,24 @@ export default function App() {
         next[e.targetUid] = { amount: e.amount, label: `+${e.amount ?? ''}`, key: ++popupKey.current }
       } else if (e.kind === 'miss' || e.kind === 'null') {
         next[e.targetUid] = { label: e.kind === 'miss' ? 'MISS' : 'NULL', key: ++popupKey.current }
+      } else if (e.kind === 'instant') {
+        next[e.targetUid] = { label: 'INSTANT KILL!', key: ++popupKey.current }
+      } else if (e.kind === 'status') {
+        next[e.targetUid] = { label: e.text.includes('afflicted') ? e.text.split('afflicted with ')[1]?.replace('!', '').toUpperCase() ?? 'STATUS' : 'STATUS', key: ++popupKey.current }
       }
     }
     if (Object.keys(next).length) {
       setPopups(next)
       window.setTimeout(() => setPopups({}), 1300)
+    }
+    const mainEvent = events.find((e) => e.actorUid && ['damage', 'weak', 'crit', 'technical', 'resist', 'heal', 'buff', 'status', 'instant', 'barrier', 'counter', 'gun', 'switch', 'charge', 'all-out'].includes(e.kind))
+    if (mainEvent) {
+      const targets = [...new Set(events.filter((e) => e.targetUid && e.targetUid !== mainEvent.actorUid).map((e) => e.targetUid!))]
+      setAnim({
+        actorUid: mainEvent.actorUid, targetUids: targets, element: mainEvent.element,
+        kind: mainEvent.skillId ? 'skill' : mainEvent.kind, key: ++animKey.current,
+      })
+      window.setTimeout(() => setAnim(null), 950)
     }
     const big = events.find((e) => ['one-more', 'baton', 'holdup', 'all-out', 'negotiate', 'charge', 'summon'].includes(e.kind))
     if (big) {
@@ -153,7 +250,7 @@ export default function App() {
     }
   }, [])
 
-  const startBattle = useCallback((nextMode: Mode, nextWave: number, carry?: Record<string, { hp: number; sp: number }>, recruited: BattleState['recruited'] = []) => {
+  const startBattle = useCallback((nextMode: Mode, nextWave: number, carry?: Record<string, { hp: number; sp: number }>, recruited: BattleState['recruited'] = [], preview = false) => {
     const seed = Math.floor(Math.random() * 2 ** 31)
     let enemyIds: string[]
     if (nextMode === 'boss') enemyIds = [bossId]
@@ -165,7 +262,9 @@ export default function App() {
     setWave(nextWave)
     setMenu('main')
     setPending(null)
-    setScreen('battle')
+    setInspectUid(null)
+    setAnim(null)
+    setScreen(preview ? 'preview' : 'battle')
   }, [team, difficulty, bossId, wallet.items])
 
   const doAction = useCallback((action: Action) => {
@@ -189,7 +288,7 @@ export default function App() {
         showEvents(events)
         return state
       })
-    }, 1000)
+    }, 1250)
     return () => window.clearTimeout(timer)
   }, [battle, showEvents])
 
@@ -228,6 +327,7 @@ export default function App() {
     if (!pending) return
     if (pending.action === 'attack') doAction({ type: 'attack', targetUid: unit.uid })
     else if (pending.action === 'gun') doAction({ type: 'gun', targetUid: unit.uid })
+    else if (pending.action === 'down-shot') doAction({ type: 'down-shot', targetUid: unit.uid })
     else if (pending.action === 'skill' && pending.skillId) doAction({ type: 'skill', skillId: pending.skillId, targetUid: unit.uid })
     else if (pending.action === 'item' && pending.itemId) doAction({ type: 'item', itemId: pending.itemId, targetUid: unit.uid })
   }
@@ -314,7 +414,7 @@ export default function App() {
               const weak = Object.entries(unit.affinities).filter(([, v]) => v === 'weak').map(([k]) => ELEMENT_LABEL[k as keyof typeof ELEMENT_LABEL])
               return (
                 <button key={unit.id} type="button" className={`team-card ${team.includes(unit.id) ? 'selected' : ''}`} onClick={() => toggleTeam(unit.id)} aria-pressed={team.includes(unit.id)}>
-                  <span className="silhouette small" style={{ background: unit.accent }} aria-hidden="true"><span className="glyph">{unit.glyph}</span></span>
+                  <span className="team-sprite" aria-hidden="true"><ThiefSprite defId={unit.id} accent={unit.accent} glyph={unit.glyph} /></span>
                   <strong>{unit.name}</strong>
                   <span>{unit.persona} · {unit.role}</span>
                   <span className="c-weak">Weak: {weak.join(' · ') || '—'}</span>
@@ -324,13 +424,13 @@ export default function App() {
           </div>
         </section>
 
-        <button type="button" className="start-button" disabled={team.length !== 4} onClick={() => startBattle(mode, 1)}>
+        <button type="button" className="start-button" disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, [], true)}>
           {team.length === 4 ? 'Take Your Time — Fight!' : `Pick ${4 - team.length} more`}
         </button>
 
         <section className="howto">
           <h2>How it works</h2>
-          <p>Weakness hits and criticals knock shadows down and grant <strong>One More</strong> — act again, or <strong>Baton Pass</strong> to an ally for bonus power and SP. Down every shadow for a <strong>Hold Up</strong> and an <strong>All-Out Attack</strong>. Guard halves damage and blocks knockdown. Burn, shock, freeze and dizzy set up <strong>Technical</strong> hits. Buffs and debuffs last three turns. In a Hold Up you can also <strong>negotiate</strong>: demand yen or an item, or recruit a shadow as a Persona card that teaches Joker a skill for the run — personalities matter, and refusal gives the shadows free turns. Battles earn yen for the item shop.</p>
+          <p>Units fight on screen in the arena — tap any sprite to inspect stats, skills and affinities (enemy affinities reveal as you hit them, or use Analyze). Joker is a Wild Card: switch his Persona once per turn from the Persona menu. Guns use limited ammo; Down Shot guarantees one knockdown per battle. Weakness hits and criticals knock shadows down and grant <strong>One More</strong> — act again, or <strong>Baton Pass</strong> to an ally for bonus power and SP. Down every shadow for a <strong>Hold Up</strong> and an <strong>All-Out Attack</strong>. Guard halves damage and blocks knockdown. Burn, shock, freeze and dizzy set up <strong>Technical</strong> hits. Buffs and debuffs last three turns. In a Hold Up you can also <strong>negotiate</strong>: demand yen or an item, or recruit a shadow as a Persona card that teaches Joker a skill for the run — personalities matter, and refusal gives the shadows free turns. Battles earn yen for the item shop.</p>
         </section>
         <footer>Unofficial fan project, not affiliated with Atlus. Original presentation and synthesized audio; names and game facts belong to their owners.</footer>
       </main>
@@ -339,7 +439,48 @@ export default function App() {
 
   if (!battle || !active) return null
   const playerTurn = battle.phase === 'player'
-  const ended = battle.phase === 'won' || battle.phase === 'lost'
+  const ended = battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped'
+  const inspectUnit = inspectUid ? [...battle.party, ...battle.enemies].find((c) => c.uid === inspectUid) : undefined
+  const unitClick = (unit: Combatant) => {
+    if (menu === 'baton' && isTargetable(unit)) { doAction({ type: 'baton', targetUid: unit.uid }); return }
+    if (pending && isTargetable(unit)) { pickTarget(unit); return }
+    setInspectUid((current) => current === unit.uid ? null : unit.uid)
+    playSfx('select')
+  }
+
+  if (screen === 'preview') {
+    return (
+      <main className="app battle preview-screen" data-theme={theme}>
+        <header className="battle-head">
+          <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
+          <div className="battle-title"><strong>TEAM PREVIEW</strong><span>{mode} · {difficulty}</span></div>
+          <span />
+        </header>
+        <p className="preview-note">Tap any unit to inspect. Enemy affinities are hidden until you hit them — or analyze mid-battle.</p>
+        <section className={`arena ${pageHidden ? 'paused' : ''}`} aria-label="Enemy team preview">
+          <div className="arena-row enemies-row">
+            {battle.enemies.map((unit) => (
+              <ArenaUnit key={unit.uid} unit={unit} active={false} targetable={false} onClick={() => unitClick(unit)} />
+            ))}
+          </div>
+          <div className="arena-vs" aria-hidden="true">VS</div>
+          <div className="arena-row party-row">
+            {battle.party.map((unit) => (
+              <ArenaUnit key={unit.uid} unit={unit} active={false} targetable={false} onClick={() => unitClick(unit)} />
+            ))}
+          </div>
+        </section>
+        {inspectUnit && (
+          <InspectPanel battle={battle} unit={inspectUnit} onClose={() => setInspectUid(null)}
+            onAnalyze={() => doAction({ type: 'analyze', targetUid: inspectUnit.uid })} />
+        )}
+        <button type="button" className="start-button" onClick={() => { setScreen('battle'); playSfx('summon') }}>
+          Begin Battle!
+        </button>
+        <footer>Unofficial fan project, not affiliated with Atlus.</footer>
+      </main>
+    )
+  }
 
   return (
     <main className="app battle" data-theme={theme}>
@@ -369,21 +510,23 @@ export default function App() {
         <p className="boss-note">Alice summons guests at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
       )}
 
-      <section className="enemies" aria-label="Shadows">
-        {battle.enemies.map((unit) => (
-          <CombatantCard key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={isTargetable(unit)} onClick={() => pickTarget(unit)} popup={popups[unit.uid]} />
-        ))}
+      <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${anim && ['weak', 'crit'].includes(anim.kind) ? 'shake' : ''}`} aria-label="Battle arena">
+        <div className="arena-row enemies-row">
+          {battle.enemies.map((unit) => (
+            <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={isTargetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
+          ))}
+        </div>
+        <div className="arena-row party-row">
+          {battle.party.map((unit) => (
+            <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={isTargetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
+          ))}
+        </div>
       </section>
 
-      <section className="party" aria-label="Party">
-        {battle.party.map((unit) => (
-          <CombatantCard
-            key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={isTargetable(unit)}
-            onClick={() => menu === 'baton' ? doAction({ type: 'baton', targetUid: unit.uid }) : pickTarget(unit)}
-            popup={popups[unit.uid]}
-          />
-        ))}
-      </section>
+      {inspectUnit && (
+        <InspectPanel battle={battle} unit={inspectUnit} onClose={() => setInspectUid(null)}
+          onAnalyze={() => doAction({ type: 'analyze', targetUid: inspectUnit.uid })} />
+      )}
 
       {battle.phase === 'holdup' && (() => {
         const negotiable = living(battle.enemies).filter((enemy) => !enemy.boss)
@@ -426,7 +569,7 @@ export default function App() {
 
       {ended && (
         <section className="results" aria-label="Results">
-          <h2>{battle.phase === 'won' ? 'VICTORY' : 'DEFEAT'}</h2>
+          <h2>{battle.phase === 'won' ? 'VICTORY' : battle.phase === 'escaped' ? 'ESCAPED' : 'DEFEAT'}</h2>
           <dl>
             <div><dt>Rounds</dt><dd>{battle.round}</dd></div>
             <div><dt>Damage dealt</dt><dd>{battle.stats.damageDealt}</dd></div>
@@ -442,7 +585,7 @@ export default function App() {
             <button type="button" className="command" onClick={async () => {
               try {
                 const result = await shareResultCard({
-                  outcome: battle.phase === 'won' ? 'VICTORY' : 'DEFEAT',
+                  outcome: battle.phase === 'won' ? 'VICTORY' : battle.phase === 'escaped' ? 'ESCAPED' : 'DEFEAT',
                   modeLabel: mode === 'boss' ? `Boss: ${bossId === 'alice' ? 'Alice' : 'The Reaper'}` : mode === 'waves' ? `Wave ${wave}` : 'Quick Battle',
                   party: battle.party.map((member) => member.name),
                   rounds: battle.round, damage: battle.stats.damageDealt, oneMores: battle.stats.oneMores,
@@ -468,22 +611,44 @@ export default function App() {
           {menu === 'main' && (
             <div className="command-grid">
               <button type="button" className="command" disabled={!playerTurn} onClick={() => { setPending({ action: 'attack', side: 'enemy' }); playSfx('select') }}>Attack</button>
-              <button type="button" className="command" disabled={!playerTurn} onClick={() => { setPending({ action: 'gun', side: 'enemy' }); playSfx('select') }}>Gun</button>
+              <button type="button" className="command" disabled={!playerTurn || active.ammo <= 0} onClick={() => { setPending({ action: 'gun', side: 'enemy' }); playSfx('select') }}>Gun ◎{active.ammo}</button>
+              <button type="button" className="command" disabled={!playerTurn || active.ammo <= 0 || battle.downShotUsed} onClick={() => { setPending({ action: 'down-shot', side: 'enemy' }); playSfx('select') }}>Down Shot</button>
               <button type="button" className="command primary" disabled={!playerTurn} onClick={() => { setMenu('skills'); setPending(null) }}>Persona</button>
               <button type="button" className="command" disabled={!playerTurn} onClick={() => { setMenu('items'); setPending(null) }}>Item</button>
               <button type="button" className="command" disabled={!playerTurn} onClick={() => doAction({ type: 'guard' })}>Guard</button>
               <button type="button" className="command baton-btn" disabled={!playerTurn || !battle.pendingOneMore} onClick={() => { setMenu('baton'); setPending(null) }}>
                 Baton Pass{battle.batonRank > 0 ? ` (Rank ${battle.batonRank})` : ''}
               </button>
+              <button type="button" className="command" disabled={!playerTurn || escapeChance(battle) <= 0} onClick={() => doAction({ type: 'escape' })}>
+                Escape{escapeChance(battle) > 0 ? ` ${Math.round(escapeChance(battle) * 100)}%` : ''}
+              </button>
             </div>
           )}
 
           {menu === 'skills' && (
             <div className="skill-list">
-              {active.skills.map((skillId) => {
+              {active.defId === 'joker' && active.personaStock && (
+                <div className="persona-stock" aria-label="Joker Persona stock">
+                  <p className="hint-line">Wild Card — switch Persona once per turn{battle.switchedUid === active.uid ? ' (already switched)' : ''}:</p>
+                  <div className="stock-grid">
+                    {active.personaStock.map((persona) => (
+                      <button key={persona.id} type="button" className={`stock-card ${active.activePersonaId === persona.id ? 'selected' : ''}`}
+                        disabled={!playerTurn || battle.switchedUid === active.uid || active.activePersonaId === persona.id}
+                        aria-pressed={active.activePersonaId === persona.id}
+                        onClick={() => { doAction({ type: 'switch', personaId: persona.id }); setMenu('skills') }}>
+                        <strong style={{ color: persona.accent }}>{persona.glyph} {persona.name}</strong>
+                        <span>{persona.role}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {active.skills.filter((skillId) => SKILLS[skillId].kind !== 'passive').map((skillId) => {
                 const skill = SKILLS[skillId]
-                const hpCost = skill.hpCostPct ? Math.max(1, Math.round(active.maxHp * skill.hpCostPct / 100)) : 0
-                const unaffordable = active.sp < skill.spCost || (hpCost > 0 && active.hp <= hpCost)
+                const costs = skillCosts(active, skill)
+                const hpCost = costs.hp
+                const unaffordable = active.sp < costs.sp || (hpCost > 0 && active.hp <= hpCost)
+                const weakHint = skill.element ? living(battle.enemies).some((e) => e.discovered[skill.element!] === 'weak' && !e.down) : false
                 return (
                   <button
                     key={skillId} type="button" className="skill-row" disabled={!playerTurn || unaffordable}
@@ -496,10 +661,10 @@ export default function App() {
                       }
                     }}
                   >
-                    <span className="skill-name">{skill.name}</span>
+                    <span className="skill-name">{skill.element ? `${ELEMENT_ICON[skill.element]} ` : ''}{skill.name}{weakHint ? <em className="weak-hint"> WEAK!</em> : ''}</span>
                     <span className="skill-meta">
-                      {skill.element ? ELEMENT_LABEL[skill.element] : skill.kind} · {skill.spCost > 0 ? `${skill.spCost} SP` : hpCost ? `${hpCost} HP` : 'Free'}
-                      {skill.target.startsWith('all') ? ' · All' : ''}{skill.hits ? ` · ${skill.hits[0]}–${skill.hits[1]} hits` : ''}
+                      {skill.element ? ELEMENT_LABEL[skill.element] : skill.kind} · {costs.sp > 0 ? `${costs.sp} SP` : hpCost ? `${hpCost} HP` : 'Free'}
+                      {skill.target.startsWith('all') ? ' · All' : ''}{skill.hits ? ` · ${skill.hits[0]}–${skill.hits[1]} hits` : ''}{skill.kind === 'instant' ? ' · Instant kill' : ''}
                     </span>
                     <span className="skill-blurb">{skill.blurb}</span>
                   </button>
@@ -534,8 +699,8 @@ export default function App() {
         </section>
       )}
 
-      <section className="log" aria-label="Battle log">
-        {battle.log.slice(-6).map((line, i) => <p key={`${i}-${line}`}>{line}</p>)}
+      <section className="log" aria-label="Battle log" ref={logRef}>
+        {battle.log.map((line, i) => <p key={`${i}-${line}`}>{line}</p>)}
       </section>
       <footer>Unofficial fan project, not affiliated with Atlus.</footer>
       <span className="sr-only">{living(battle.enemies).length} shadows remain.</span>
