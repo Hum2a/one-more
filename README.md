@@ -50,9 +50,7 @@ The battle engine (`src/game/engine.ts`) is pure TypeScript with a seeded RNG: `
 
 ## Deploy
 
-Two hosts, two builds. The URL prefix is `BASE_PATH` in `vite.config.ts`. `npm run build` with no `BASE_PATH` matches GitHub Pages (`/one-more/`). Neither workflow prints secret values, and `wrangler.worker.toml` has no account id.
-
-**GitHub Pages** — `.github/workflows/deploy.yml` runs on every push to `main` and on workflow dispatch. It tests, builds with `BASE_PATH=/one-more/`, and publishes `dist/` to https://hum2a.github.io/one-more/.
+The app is served only by the Cloudflare Worker at https://one-more.humza.website. The URL prefix is `BASE_PATH` in `vite.config.ts` and defaults to `/`. The workflow never prints secret values, and `wrangler.worker.toml` has no account id.
 
 **Cloudflare** — `.github/workflows/deploy-cloudflare.yml` (Actions name **Deploy**) is dispatch-only. A push does not run it. Actions → **Deploy** → **Run workflow**. It tests, builds with `BASE_PATH=/`, and deploys the Worker `one-more` (`wrangler deploy -c wrangler.worker.toml`). That Worker serves `dist/` as static assets, with SPA fallback, at https://one-more.humza.website (custom domain on the zone `humza.website`). `workers.dev` and preview URLs are off.
 
