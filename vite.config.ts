@@ -1,13 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// GitHub Pages serves the app at /one-more/. The Worker on
-// one-more.humza.website serves a separate build at /. Each workflow sets
-// BASE_PATH. An unset value matches the Pages project path so `npm run build`
-// stays a Pages build.
+// The Worker on one-more.humza.website serves the app at /. BASE_PATH can
+// override the prefix; an unset value builds for the site root.
 function basePath(): string {
   const fromEnv = process.env.BASE_PATH?.trim()
-  const base = fromEnv && fromEnv.length > 0 ? fromEnv : '/one-more/'
+  const base = fromEnv && fromEnv.length > 0 ? fromEnv : '/'
   return base.endsWith('/') ? base : `${base}/`
 }
 

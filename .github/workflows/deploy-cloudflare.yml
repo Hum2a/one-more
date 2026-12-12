@@ -5,8 +5,7 @@
 #
 # One Worker (one-more) serves the Vite build as static assets at
 # https://one-more.humza.website. The frontend is built with BASE_PATH=/
-# so asset URLs are at the site root. GitHub Pages is a different workflow
-# and a different base path (/one-more/); this workflow does not deploy Pages.
+# so asset URLs are at the site root.
 
 name: Deploy
 
@@ -41,7 +40,7 @@ jobs:
 
       - name: Build
         env:
-          # Site root on one-more.humza.website. Pages uses /one-more/ instead.
+          # Site root on one-more.humza.website.
           BASE_PATH: /
         run: npm run build
 
