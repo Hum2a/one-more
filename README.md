@@ -14,11 +14,20 @@ An unofficial Persona 5-style turn-based battle simulator — phone-first PWA, b
 
 ## Battle rules
 
+Battles play out on screen in an arena — party below, shadows above, every unit an original SVG sprite with idle motion, attack lunges, Persona apparitions, element effects and damage popups. Before each fight a **team preview** shows both sides; tap any unit, in preview or mid-battle, to inspect stats, skills, passives and affinities. Enemy affinities start hidden (`???`), reveal as you hit them, and can be fully revealed with the free **Analyze** action. The battle log is persistent and scrollable.
+
 - Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty.
-- Affinities: weak / resist / null / drain / repel.
+- Affinities: weak / resist / null / drain / repel. Almighty ignores affinities and barriers.
+- **Joker is a Wild Card**: he carries a stock of Personas (Arsène, Pixie, Jack-o'-Lantern, Silky, Berith, Archangel to start; recruited shadows join the stock) and can switch once per turn before acting — stats, affinities, skills and passives change with the Persona. Other Thieves keep their fixed Persona. Simplification: Joker's HP/SP pools stay his own across switches.
+- **Guns** use limited ammo per battle (reloaded between waves); **Down Shot** guarantees one knockdown, once per battle.
+- **Instant kill** (Hama/Mudo lines) is Luck-based, boosted against weakness, blocked by null/drain, and can be repelled back. **Barriers** Tetrakarn/Makarakarn reflect one physical/gun or magic hit.
+- **Ailments**: burn, shock, freeze, dizzy, sleep, confuse, fear, despair, rage and brainwash, with Technical follow-ups (burn→Wind/Nuke, shock/freeze→Physical/Gun, mental ailments→Psy). Sleep skips turns and invites crits; fear can make shadows flee; despair drains SP and kills if it runs its course; rage auto-attacks; brainwash turns a unit on anyone; confuse may throw yen or waste the turn.
+- **Passives**: Counter/High Counter, Apt Pupil, Regenerate/Invigorate, Dodge/Angelic Grace evasion, Resist/Null passives, Arms/Spell Master cost halves.
+- **Accuracy/evasion** uses skill accuracy, agility buffs/debuffs, stat difference, ailment modifiers and evasion passives.
+- **Escape** is chance-based (agility and difficulty) and impossible against bosses.
 - Weakness hits and criticals knock a target down and grant **One More**. During One More you can act again or **Baton Pass** to an ally who hasn't acted — each pass rank adds power and restores SP.
 - Down every shadow for a **Hold Up**, then finish with an **All-Out Attack**, let them up, or **negotiate**: demand yen, demand an item, or recruit the shadow as a Persona card that teaches Joker a skill for the run. Shadow personalities (timid / gloomy / upbeat / irritable) and wounds change the odds; refusal gives the shadows free turns.
-- **Guard** halves damage, blocks knockdown, and restores a little SP.
+- **Guard** halves damage, blocks knockdown, and restores a little SP (a deliberate simulator choice — it keeps SP economies moving without items).
 - Buffs/debuffs (attack, defence, agility) last three turns. Burn, shock, freeze and dizzy can afflict either side; matching follow-ups deal **Technical** damage and knock down.
 - **Charge / Concentrate** multiply the next physical / magic attack by 2.5×. Multi-hit skills (Double Fangs, Swift Strike, Rampage, Triple Down and friends) strike repeatedly.
 - Battles and negotiation earn **yen**, persisted on-device with your item stock. Spend it in the **item shop** (home screen and between waves) on Medicine, Snuff Soul, Revival Bead, Amrita Soda, Life Ointment and Soul Food.

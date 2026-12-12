@@ -1,7 +1,7 @@
 import type { ThemeId } from './theme'
 
 export interface ResultCardData {
-  outcome: 'VICTORY' | 'DEFEAT'
+  outcome: 'VICTORY' | 'DEFEAT' | 'ESCAPED'
   modeLabel: string
   party: string[]
   rounds: number

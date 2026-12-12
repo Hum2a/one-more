@@ -64,7 +64,7 @@ function noise(dur: number, gain = 0.12, delay = 0, freq = 1800) {
   src.start(t)
 }
 
-export type Sfx = 'select' | 'hit' | 'weak' | 'crit' | 'heal' | 'buff' | 'all-out' | 'down' | 'miss' | 'win' | 'lose'
+export type Sfx = 'select' | 'hit' | 'weak' | 'crit' | 'heal' | 'buff' | 'all-out' | 'down' | 'miss' | 'win' | 'lose' | 'summon' | 'gun' | 'instant' | 'escape' | 'switch'
 
 export function playSfx(kind: Sfx) {
   if (muted) return
@@ -79,6 +79,11 @@ export function playSfx(kind: Sfx) {
     case 'down': tone(392, 0.25, 'triangle', 0.12, 196); break
     case 'miss': noise(0.15, 0.05, 0, 3200); break
     case 'win': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, 'square', 0.08, undefined, i * 0.12)); break
+    case 'summon': tone(196, 0.35, 'sawtooth', 0.1, 392); tone(587, 0.3, 'square', 0.07, undefined, 0.12); noise(0.3, 0.06, 0, 1400); break
+    case 'gun': noise(0.09, 0.22, 0, 2600); tone(120, 0.08, 'square', 0.1, 60); break
+    case 'instant': tone(1568, 0.4, 'sine', 0.12, 2093); tone(784, 0.5, 'triangle', 0.1, 392, 0.08); break
+    case 'escape': tone(660, 0.18, 'triangle', 0.09, 990); noise(0.25, 0.05, 0.05, 2000); break
+    case 'switch': tone(440, 0.12, 'square', 0.08, 880); tone(880, 0.16, 'square', 0.07, undefined, 0.09); break
     case 'lose': [392, 330, 262, 196].forEach((f, i) => tone(f, 0.4, 'triangle', 0.1, undefined, i * 0.18)); break
   }
 }

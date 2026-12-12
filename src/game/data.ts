@@ -1,6 +1,6 @@
 export type Element = 'phys' | 'gun' | 'fire' | 'ice' | 'elec' | 'wind' | 'psy' | 'nuke' | 'bless' | 'curse' | 'almighty'
 export type Affinity = 'weak' | 'resist' | 'null' | 'drain' | 'repel'
-export type Ailment = 'burn' | 'shock' | 'freeze' | 'dizzy'
+export type Ailment = 'burn' | 'shock' | 'freeze' | 'dizzy' | 'sleep' | 'confuse' | 'fear' | 'despair' | 'rage' | 'brainwash'
 export type BuffStat = 'atk' | 'def' | 'agi'
 export type TargetKind = 'enemy' | 'allEnemies' | 'ally' | 'allAllies' | 'self'
 export type Personality = 'timid' | 'gloomy' | 'upbeat' | 'irritable'
@@ -16,7 +16,7 @@ export interface Stats { st: number; ma: number; en: number; ag: number; lu: num
 export interface Skill {
   id: string
   name: string
-  kind: 'damage' | 'heal' | 'buff' | 'debuff' | 'status' | 'revive' | 'charge'
+  kind: 'damage' | 'heal' | 'buff' | 'debuff' | 'status' | 'revive' | 'charge' | 'instant' | 'barrier' | 'passive'
   element?: Element
   power: number
   spCost: number
@@ -29,6 +29,9 @@ export interface Skill {
   buffStat?: BuffStat
   hits?: [number, number]
   chargeKind?: ChargeKind
+  instantChance?: number
+  barrierKind?: 'phys' | 'magic'
+  passive?: string
   blurb: string
 }
 
@@ -56,7 +59,7 @@ export const SKILLS: Record<string, Skill> = Object.fromEntries([
   dmg('agi', 'Agi', 'fire', 46, 4, 'A light fire strike; may burn.'),
   dmg('agilao', 'Agilao', 'fire', 72, 8, 'A heavier fire strike; may burn.'),
   dmg('maragi', 'Maragi', 'fire', 40, 10, 'Fire damage to every foe.', { target: 'allEnemies' }),
-  support('dormina', 'Dormina', 'status', 5, 'enemy', 'A drowsy hex that can leave a foe dizzy.', { ailment: 'dizzy', ailmentChance: 0.65, accuracy: 88 }),
+  support('dormina', 'Dormina', 'status', 5, 'enemy', 'A drowsy hex that can put one foe to sleep.', { ailment: 'sleep', ailmentChance: 0.65, accuracy: 88 }),
   dmg('garu', 'Garu', 'wind', 46, 4, 'A light wind strike on one foe.'),
   dmg('garula', 'Garula', 'wind', 72, 8, 'A heavier wind strike on one foe.'),
   dmg('magaru', 'Magaru', 'wind', 40, 10, 'Wind damage to every foe.', { target: 'allEnemies' }),
@@ -97,12 +100,50 @@ export const SKILLS: Record<string, Skill> = Object.fromEntries([
   dmg('die-for-me', 'Die for Me!', 'curse', 82, 22, 'Severe curse damage to every foe.', { target: 'allEnemies' }),
   dmg('megidolaon', 'Megidolaon', 'almighty', 92, 30, 'Severe almighty damage to every foe.', { target: 'allEnemies' }),
   dmg('one-shot-kill', 'One-shot Kill', 'gun', 78, 14, 'A precise gunshot with a high critical rate.', { critBonus: 0.22, accuracy: 88 }),
+
+  support('hama', 'Hama', 'instant', 8, 'enemy', 'Bless light that can instantly defeat one foe.', { element: 'bless', instantChance: 0.4, accuracy: 100 }),
+  support('hamaon', 'Hamaon', 'instant', 15, 'enemy', 'Bless light with a high instant-defeat chance.', { element: 'bless', instantChance: 0.6, accuracy: 100 }),
+  support('mahama', 'Mahama', 'instant', 18, 'allEnemies', 'Bless light that can instantly defeat every foe.', { element: 'bless', instantChance: 0.35, accuracy: 100 }),
+  support('mudo', 'Mudo', 'instant', 8, 'enemy', 'A curse that can instantly defeat one foe.', { element: 'curse', instantChance: 0.4, accuracy: 100 }),
+  support('mudoon', 'Mudoon', 'instant', 15, 'enemy', 'A curse with a high instant-defeat chance.', { element: 'curse', instantChance: 0.6, accuracy: 100 }),
+  support('mamudo', 'Mamudo', 'instant', 18, 'allEnemies', 'A curse that can instantly defeat every foe.', { element: 'curse', instantChance: 0.35, accuracy: 100 }),
+  dmg('megidola', 'Megidola', 'almighty', 78, 24, 'Heavy almighty damage to one foe; nothing resists it.'),
+  support('tetrakarn', 'Tetrakarn', 'barrier', 24, 'ally', 'Reflects the next physical or gun attack on an ally.', { barrierKind: 'phys' }),
+  support('makarakarn', 'Makarakarn', 'barrier', 24, 'ally', 'Reflects the next magic attack on an ally.', { barrierKind: 'magic' }),
+  support('dekaja', 'Dekaja', 'debuff', 10, 'allEnemies', 'Strips stat boosts from every foe.'),
+  support('dekunda', 'Dekunda', 'buff', 10, 'allAllies', 'Clears stat drops from the whole party.'),
+  support('amrita-drop', 'Amrita Drop', 'status', 6, 'ally', 'Cures one ally of every ailment.'),
+  support('pulina', 'Pulinpa', 'status', 5, 'enemy', 'A bewildering wave that can confuse one foe.', { ailment: 'confuse', ailmentChance: 0.6, accuracy: 88 }),
+  support('evil-touch', 'Evil Touch', 'status', 5, 'enemy', 'A dreadful touch that can inflict fear.', { ailment: 'fear', ailmentChance: 0.6, accuracy: 88 }),
+  support('ghastly-wail', 'Ghastly Wail', 'status', 8, 'allEnemies', 'A hollow wail that can plunge foes into despair.', { ailment: 'despair', ailmentChance: 0.45, accuracy: 82 }),
+  support('taunt', 'Taunt', 'status', 5, 'enemy', 'Provokes one foe into a blind rage.', { ailment: 'rage', ailmentChance: 0.6, accuracy: 88 }),
+  support('brain-jack', 'Brain Jack', 'status', 6, 'enemy', 'Hijacks one foe’s actions for a while.', { ailment: 'brainwash', ailmentChance: 0.5, accuracy: 85 }),
+  support('dormina-all', 'Lullaby', 'status', 9, 'allEnemies', 'A heavy lullaby that can put every foe to sleep.', { ailment: 'sleep', ailmentChance: 0.5, accuracy: 82 }),
+  dmg('riot-gun', 'Riot Gun', 'gun', 82, 16, 'Severe gun damage to one foe.', { accuracy: 90 }),
+  dmg('double-shot', 'Double Shot', 'gun', 34, 8, 'Two gunshots at one foe.', { accuracy: 90, hits: [2, 2] }),
+  dmg('mapsio', 'Mapsio', 'psy', 58, 14, 'Psychic damage to every foe.', { target: 'allEnemies' }),
+  dmg('mafreich', 'Mafreila', 'nuke', 58, 14, 'Nuclear damage to every foe.', { target: 'allEnemies' }),
   // Shadow-flavoured extras
   phys('bash', 'Bash', 52, 5, 'A blunt shadow strike.'),
   phys('sledgehammer', 'Sledgehammer', 66, 8, 'A crushing blow that can leave a target dizzy.', { ailment: 'dizzy', ailmentChance: 0.25 }),
   dmg('snap', 'Snap', 'gun', 58, 0, 'A sharp gunshot from the dark.', { hpCostPct: 4 }),
   dmg('megido', 'Megido', 'almighty', 62, 15, 'Almighty damage to every foe; nothing resists it.', { target: 'allEnemies' }),
   dmg('deathbound', 'Deathbound', 'phys', 72, 14, 'A frenzied physical assault on every foe.', { target: 'allEnemies' }),
+
+  support('counter', 'Counter', 'passive', 0, 'self', 'Sometimes counters physical attacks.', { passive: 'counter' }),
+  support('high-counter', 'High Counter', 'passive', 0, 'self', 'Often counters physical attacks hard.', { passive: 'high-counter' }),
+  support('apt-pupil', 'Apt Pupil', 'passive', 0, 'self', 'Raises critical rate.', { passive: 'apt-pupil' }),
+  support('regenerate-1', 'Regenerate 1', 'passive', 0, 'self', 'Restores a little HP each turn.', { passive: 'regenerate' }),
+  support('invigorate-1', 'Invigorate 1', 'passive', 0, 'self', 'Restores a little SP each turn.', { passive: 'invigorate' }),
+  support('dodge-fire', 'Dodge Fire', 'passive', 0, 'self', 'Greatly raises evasion against fire.', { passive: 'dodge-fire' }),
+  support('dodge-ice', 'Dodge Ice', 'passive', 0, 'self', 'Greatly raises evasion against ice.', { passive: 'dodge-ice' }),
+  support('dodge-elec', 'Dodge Elec', 'passive', 0, 'self', 'Greatly raises evasion against electric attacks.', { passive: 'dodge-elec' }),
+  support('angelic-grace', 'Angelic Grace', 'passive', 0, 'self', 'Raises evasion against magic.', { passive: 'angelic-grace' }),
+  support('resist-fire', 'Resist Fire', 'passive', 0, 'self', 'Reduces fire damage taken.', { passive: 'resist-fire' }),
+  support('resist-ice', 'Resist Ice', 'passive', 0, 'self', 'Reduces ice damage taken.', { passive: 'resist-ice' }),
+  support('null-psy', 'Null Psy', 'passive', 0, 'self', 'Nullifies psychic damage.', { passive: 'null-psy' }),
+  support('arms-master', 'Arms Master', 'passive', 0, 'self', 'Halves HP costs of physical skills.', { passive: 'arms-master' }),
+  support('spell-master', 'Spell Master', 'passive', 0, 'self', 'Halves SP costs.', { passive: 'spell-master' }),
 ].map((s) => [s.id, s]))
 
 export interface UnitDef {
@@ -120,6 +161,9 @@ export interface UnitDef {
   personality?: Personality
   tier?: number
   boss?: boolean
+  passives?: string[]
+  ammo?: number
+  gunPower?: number
 }
 
 export const PARTY: UnitDef[] = [
@@ -132,6 +176,21 @@ export const PARTY: UnitDef[] = [
   { id: 'noir', name: 'Noir', persona: 'Milady', role: 'Psychic / Gun', hp: 320, sp: 90, stats: { st: 30, ma: 32, en: 28, ag: 26, lu: 32 }, affinities: { psy: 'resist', nuke: 'weak' }, skills: ['psi', 'psio', 'mapsi', 'triple-down', 'one-shot-kill', 'rakunda'], accent: '#c77dff', glyph: 'N' },
   { id: 'crow', name: 'Crow', persona: 'Robin Hood', role: 'Bless / Curse', hp: 330, sp: 100, stats: { st: 30, ma: 36, en: 26, ag: 32, lu: 26 }, affinities: { bless: 'resist', curse: 'weak' }, skills: ['kouha', 'kouga', 'makouha', 'eiha', 'kill-rush', 'concentrate', 'rakunda'], accent: '#f2f2f2', glyph: 'C' },
 ]
+
+const PARTY_TRAITS: Record<string, { passives: string[]; ammo: number; gunPower: number; extraSkills: string[] }> = {
+  joker: { passives: ['apt-pupil'], ammo: 8, gunPower: 54, extraSkills: [] },
+  skull: { passives: ['counter', 'regenerate-1'], ammo: 6, gunPower: 58, extraSkills: [] },
+  panther: { passives: ['dodge-fire'], ammo: 10, gunPower: 50, extraSkills: ['pulina'] },
+  mona: { passives: ['invigorate-1', 'dodge-elec'], ammo: 6, gunPower: 46, extraSkills: ['dekunda'] },
+  fox: { passives: ['high-counter', 'dodge-ice'], ammo: 8, gunPower: 52, extraSkills: [] },
+  queen: { passives: ['resist-fire'], ammo: 8, gunPower: 56, extraSkills: ['makarakarn', 'dekaja'] },
+  noir: { passives: ['null-psy'], ammo: 12, gunPower: 62, extraSkills: ['tetrakarn', 'double-shot'] },
+  crow: { passives: ['angelic-grace'], ammo: 8, gunPower: 54, extraSkills: ['hama', 'mudo'] },
+}
+for (const member of PARTY) {
+  const traits = PARTY_TRAITS[member.id]
+  if (traits) { member.passives = traits.passives; member.ammo = traits.ammo; member.gunPower = traits.gunPower; member.skills = [...member.skills, ...traits.extraSkills] }
+}
 
 export const SHADOWS: UnitDef[] = [
   { id: 'pixie', name: 'Pixie', role: 'Fickle trickster', hp: 170, sp: 70, stats: { st: 16, ma: 28, en: 18, ag: 34, lu: 26 }, affinities: { elec: 'weak', gun: 'weak', bless: 'resist', curse: 'weak' }, skills: ['zio', 'dia', 'patra'], accent: '#7ee787', glyph: '✦' },
@@ -165,6 +224,19 @@ const SHADOW_TRAITS: Record<string, { personality: Personality; tier: number }> 
 }
 for (const shadow of SHADOWS) Object.assign(shadow, SHADOW_TRAITS[shadow.id] ?? {})
 
+const SHADOW_EXTRA: Record<string, { passives?: string[]; extraSkills?: string[] }> = {
+  pixie: { passives: ['dodge-elec'] }, silky: { passives: ['resist-ice'] },
+  archangel: { extraSkills: ['hama'] }, succubus: { extraSkills: ['brain-jack', 'evil-touch'] },
+  'jack-frost': { passives: ['dodge-fire'] }, 'high-pixie': { passives: ['angelic-grace'], extraSkills: ['tetrakarn'] },
+  'shiki-ouji': { extraSkills: ['makarakarn'] }, rakshasa: { passives: ['counter'] },
+  alice: { extraSkills: ['mudoon', 'ghastly-wail'] }, reaper: { extraSkills: ['mamudo', 'mahama', 'megidola'] },
+  nue: { extraSkills: ['taunt'] }, 'cait-sith': { passives: ['apt-pupil'] },
+}
+for (const shadow of SHADOWS) {
+  const extra = SHADOW_EXTRA[shadow.id]
+  if (extra) { shadow.passives = extra.passives ?? []; shadow.skills = [...shadow.skills, ...(extra.extraSkills ?? [])] }
+}
+
 export const PERSONALITY_LABEL: Record<Personality, string> = {
   timid: 'Timid — folds easily, especially for yen',
   gloomy: 'Gloomy — responds better to items and recruiting',
@@ -185,10 +257,37 @@ export const ITEMS: ItemDef[] = [
   { id: 'soul-food', name: 'Soul Food', blurb: 'Restores 100 SP to an ally.', stock: 0, price: 2400 },
 ]
 
-export const AILMENT_ELEMENT: Record<Ailment, Element> = { burn: 'fire', shock: 'elec', freeze: 'ice', dizzy: 'psy' }
+export const AILMENT_ELEMENT: Record<Ailment, Element> = { burn: 'fire', shock: 'elec', freeze: 'ice', dizzy: 'psy', sleep: 'psy', confuse: 'psy', fear: 'curse', despair: 'curse', rage: 'phys', brainwash: 'psy' }
 export const TECHNICAL_AGAINST: Record<Ailment, Element[]> = {
   burn: ['wind', 'nuke'],
   shock: ['phys', 'gun'],
   freeze: ['phys', 'gun'],
   dizzy: ['psy'],
+  sleep: ['psy'],
+  confuse: ['psy'],
+  fear: ['psy'],
+  despair: ['psy'],
+  rage: ['psy'],
+  brainwash: ['psy'],
 }
+export const AILMENT_LABEL: Record<Ailment, string> = {
+  burn: 'Burn', shock: 'Shock', freeze: 'Freeze', dizzy: 'Dizzy', sleep: 'Sleep',
+  confuse: 'Confuse', fear: 'Fear', despair: 'Despair', rage: 'Rage', brainwash: 'Brainwash',
+}
+
+// Joker's Wild Card stock. Stats/affinities/skills swap with the active Persona;
+// Joker's HP/SP pools stay his own (documented simplification).
+export interface PersonaDef {
+  id: string; name: string; role: string; stats: Stats
+  affinities: Partial<Record<Element, Affinity>>; skills: string[]; passives: string[]
+  accent: string; glyph: string
+}
+export const JOKER_PERSONAS: PersonaDef[] = [
+  { id: 'arsene', name: 'Arsène', role: 'Curse / Physical', stats: { st: 32, ma: 34, en: 28, ag: 34, lu: 30 }, affinities: { curse: 'null', bless: 'weak' }, skills: ['eiha', 'eiga', 'cleave', 'double-fangs', 'dream-needle', 'sukunda'], passives: ['apt-pupil'], accent: '#e60012', glyph: '♠' },
+  { id: 'pixie-persona', name: 'Pixie', role: 'Electric / Healing', stats: { st: 18, ma: 38, en: 24, ag: 40, lu: 34 }, affinities: { elec: 'resist', gun: 'weak', curse: 'weak', bless: 'resist' }, skills: ['zio', 'zionga', 'dia', 'media', 'patra', 'sukukaja'], passives: ['dodge-elec', 'invigorate-1'], accent: '#7ee787', glyph: '✦' },
+  { id: 'jack-persona', name: "Jack-o'-Lantern", role: 'Fire', stats: { st: 24, ma: 40, en: 28, ag: 28, lu: 28 }, affinities: { fire: 'drain', ice: 'weak', wind: 'weak' }, skills: ['agi', 'agilao', 'maragi', 'rakunda', 'concentrate'], passives: ['resist-fire'], accent: '#ff8c1a', glyph: '◆' },
+  { id: 'silky-persona', name: 'Silky', role: 'Ice / Healing', stats: { st: 20, ma: 40, en: 30, ag: 32, lu: 32 }, affinities: { ice: 'resist', fire: 'weak', elec: 'weak' }, skills: ['bufu', 'bufula', 'mabufu', 'diarama', 'amrita-drop'], passives: ['resist-ice'], accent: '#bfe9ff', glyph: '❄' },
+  { id: 'berith-persona', name: 'Berith', role: 'Physical / Fire', stats: { st: 42, ma: 28, en: 36, ag: 28, lu: 26 }, affinities: { fire: 'resist', ice: 'weak' }, skills: ['cleave', 'assault-dive', 'agi', 'charge', 'tarukaja', 'double-fangs'], passives: ['counter', 'arms-master'], accent: '#c62828', glyph: '♜' },
+  { id: 'archangel-persona', name: 'Archangel', role: 'Bless / Instant', stats: { st: 34, ma: 40, en: 34, ag: 32, lu: 34 }, affinities: { bless: 'null', curse: 'weak', elec: 'weak' }, skills: ['kouha', 'kouga', 'hama', 'hamaon', 'cleave', 'dia'], passives: ['angelic-grace'], accent: '#ffe082', glyph: '✚' },
+]
+export const PERSONA_BY_ID = Object.fromEntries(JOKER_PERSONAS.map((p) => [p.id, p]))

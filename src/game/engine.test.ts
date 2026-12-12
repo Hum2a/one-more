@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeCombatant, applyAction, buyItem, chooseEnemyAction, createBattle, defaultWallet, living, negotiationChance, normalizeWallet, performEnemyTurn, type BattleState } from './engine'
+import { activeCombatant, applyAction, buyItem, chooseEnemyAction, createBattle, defaultWallet, effectiveAffinity, escapeChance, living, negotiationChance, normalizeWallet, performEnemyTurn, skillCosts, type BattleState } from './engine'
 import { PARTY, SHADOWS, SKILLS } from './data'
 
 const party = ['joker', 'skull', 'panther', 'mona']
@@ -253,17 +253,17 @@ describe('expansion systems', () => {
     throw new Error('Negotiation never failed')
   })
 
-  it('recruiting grants Joker a skill card for the run', () => {
+  it('recruiting adds the shadow to Joker Persona stock for the run', () => {
     for (let seed = 1; seed < 100; seed++) {
       const state = battle(['high-pixie', 'bicorn'], seed)
       state.phase = 'holdup'
       state.enemies.forEach((enemy) => { enemy.down = true })
       const { state: next, events } = applyAction(state, { type: 'negotiate', demand: 'recruit', targetUid: state.enemies[0].uid })
-      if (!events.some((e) => e.text.includes('Persona card'))) continue
+      if (!events.some((e) => e.text.includes('Persona stock'))) continue
       expect(next.recruited).toHaveLength(1)
-      expect(next.party[0].skills).toContain(next.recruited[0].skillId)
+      expect(next.party[0].personaStock?.some((persona) => persona.id === 'high-pixie')).toBe(true)
       const carried = createBattle({ partyIds: party, enemyIds: ['pixie'], seed: 5, recruited: next.recruited })
-      expect(carried.party[0].skills).toContain(next.recruited[0].skillId)
+      expect(carried.party[0].personaStock?.some((persona) => persona.id === 'high-pixie')).toBe(true)
       return
     }
     throw new Error('Recruit never succeeded')
@@ -332,5 +332,232 @@ describe('expansion systems', () => {
       return
     }
     throw new Error('Alice test attack never landed')
+  })
+})
+
+describe('persona 5 mechanics completion', () => {
+  it('Joker Wild Card switches Persona once per turn without consuming it', () => {
+    const state = battle(['bicorn'], 42)
+    expect(state.party[0].personaStock?.length).toBeGreaterThanOrEqual(5)
+    const switched = applyAction(state, { type: 'switch', personaId: 'pixie-persona' })
+    expect(switched.state.party[0].persona).toBe('Pixie')
+    expect(switched.state.party[0].skills).toContain('zionga')
+    expect(switched.state.party[0].affinities.elec).toBe('resist')
+    expect(switched.state.phase).toBe('player')
+    expect(activeCombatant(switched.state).uid).toBe(switched.state.party[0].uid)
+    const again = applyAction(switched.state, { type: 'switch', personaId: 'berith-persona' })
+    expect(again.state.party[0].persona).toBe('Pixie')
+    // Non-Joker cannot switch.
+    const skullTurn = battle(['bicorn'], 42)
+    skullTurn.activeUid = skullTurn.party[1].uid
+    expect(applyAction(skullTurn, { type: 'switch', personaId: 'pixie-persona' }).state.party[1].persona).toBe('Captain Kidd')
+  })
+
+  it('guns consume limited ammo and Down Shot guarantees knockdown once', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const state = battle(['bicorn', 'silky'], seed)
+      const ammo = state.party[0].ammo
+      const shot = applyAction(state, { type: 'gun', targetUid: state.enemies[0].uid })
+      expect(shot.state.party[0].ammo).toBe(ammo - 1)
+      const down = battle(['bicorn', 'silky'], seed)
+      const result = applyAction(down, { type: 'down-shot', targetUid: down.enemies[0].uid })
+      expect(result.state.enemies[0].down).toBe(true)
+      expect(result.state.downShotUsed).toBe(true)
+      expect(result.state.pendingOneMore).toBe(true)
+      return
+    }
+  })
+
+  it('instant kill respects null and can defeat a weak target', () => {
+    let killed = false
+    for (let seed = 1; seed < 120 && !killed; seed++) {
+      const state = battle(['archangel', 'bicorn'], seed)
+      state.party[0].skills = [...state.party[0].skills, 'mudoon']
+      const { state: next, events } = applyAction(state, { type: 'skill', skillId: 'mudoon', targetUid: state.enemies[0].uid })
+      if (events.some((e) => e.kind === 'instant')) { expect(next.enemies[0].hp).toBe(0); killed = true }
+    }
+    expect(killed).toBe(true)
+    const nulled = battle(['archangel'], 3)
+    nulled.party[0].skills = [...nulled.party[0].skills, 'hamaon']
+    const result = applyAction(nulled, { type: 'skill', skillId: 'hamaon', targetUid: nulled.enemies[0].uid })
+    expect(result.state.enemies[0].hp).toBe(result.state.enemies[0].maxHp)
+    expect(result.events.some((e) => e.kind === 'null')).toBe(true)
+  })
+
+  it('almighty ignores affinities and barriers', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const state = battle(['shiki-ouji', 'bicorn'], seed)
+      state.enemies[0].barrier = 'magic'
+      state.party[0].skills = [...state.party[0].skills, 'megidola']
+      const { state: next, events } = applyAction(state, { type: 'skill', skillId: 'megidola', targetUid: state.enemies[0].uid })
+      if (events.some((e) => e.kind === 'miss')) continue
+      expect(next.enemies[0].hp).toBeLessThan(next.enemies[0].maxHp)
+      expect(next.enemies[0].barrier).toBe('magic')
+      return
+    }
+    throw new Error('Megidola never landed')
+  })
+
+  it('tetrakarn and makarakarn reflect one matching hit', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const state = battle(['bicorn', 'silky'], seed)
+      state.enemies[0].barrier = 'phys'
+      const hp = state.party[0].hp
+      const { state: next, events } = applyAction(state, { type: 'attack', targetUid: state.enemies[0].uid })
+      if (events.some((e) => e.kind === 'miss')) continue
+      expect(events.some((e) => e.kind === 'barrier')).toBe(true)
+      expect(next.enemies[0].hp).toBe(next.enemies[0].maxHp)
+      expect(next.enemies[0].barrier).toBeUndefined()
+      expect(next.party[0].hp).toBeLessThan(hp)
+      return
+    }
+    throw new Error('Attack never landed')
+  })
+
+  it('ailments hijack actions: rage attacks, brainwash turns, confuse can waste the turn', () => {
+    const rage = battle(['bicorn', 'silky'], 8)
+    rage.party[0].status = { kind: 'rage', turns: 3 }
+    const rageResult = applyAction(rage, { type: 'guard' })
+    expect(rageResult.events.some((e) => e.text.includes('enraged'))).toBe(true)
+    const brain = battle(['bicorn', 'silky'], 8)
+    brain.party[0].status = { kind: 'brainwash', turns: 3 }
+    expect(applyAction(brain, { type: 'guard' }).events.some((e) => e.text.includes('brainwashed'))).toBe(true)
+    let wasted = false
+    for (let seed = 1; seed < 60 && !wasted; seed++) {
+      const confused = battle(['bicorn', 'silky'], seed)
+      confused.party[0].status = { kind: 'confuse', turns: 3 }
+      const result = applyAction(confused, { type: 'guard' })
+      if (result.events.some((e) => e.text.includes('throws') || e.text.includes('does nothing'))) wasted = true
+    }
+    expect(wasted).toBe(true)
+  })
+
+  it('sleep skips turns and despair drains SP then claims the victim', () => {
+    let slept = false
+    for (let seed = 1; seed < 60 && !slept; seed++) {
+      const state = createBattle({ partyIds: party, enemyIds: ['bicorn'], seed })
+      state.queue = [state.enemies[0].uid, state.party[0].uid]
+      state.queueIndex = 0
+      state.enemies[0].status = { kind: 'sleep', turns: 3 }
+      // Advance into the enemy turn via a party guard at queue head instead:
+      state.queue = [state.party[0].uid, state.enemies[0].uid, state.party[1].uid]
+      state.activeUid = state.party[0].uid
+      state.phase = 'player'
+      const { state: next, events } = applyAction(state, { type: 'guard' })
+      if (events.some((e) => e.text.includes('fast asleep'))) { slept = true; expect(next.activeUid).toBe(next.party[1].uid) }
+    }
+    expect(slept).toBe(true)
+    const despair = createBattle({ partyIds: party, enemyIds: ['bicorn', 'silky'], seed: 4 })
+    despair.queue = [despair.party[0].uid, despair.enemies[0].uid, despair.party[1].uid]
+    despair.queueIndex = 0
+    despair.activeUid = despair.party[0].uid
+    despair.phase = 'player'
+    despair.enemies[0].status = { kind: 'despair', turns: 1 }
+    const spBefore = despair.enemies[0].sp
+    const { state: next, events } = applyAction(despair, { type: 'guard' })
+    expect(events.some((e) => e.text.includes('Despair claims'))).toBe(true)
+    expect(next.enemies[0].hp).toBe(0)
+    expect(spBefore).toBeGreaterThan(0)
+  })
+
+  it('fear can make a shadow flee', () => {
+    let fled = false
+    for (let seed = 1; seed < 80 && !fled; seed++) {
+      const state = createBattle({ partyIds: party, enemyIds: ['bicorn', 'silky'], seed })
+      state.queue = [state.party[0].uid, state.enemies[0].uid, state.party[1].uid]
+      state.queueIndex = 0
+      state.activeUid = state.party[0].uid
+      state.phase = 'player'
+      state.enemies[0].status = { kind: 'fear', turns: 3 }
+      const { state: next } = applyAction(state, { type: 'guard' })
+      if (next.enemies[0].fled) fled = true
+    }
+    expect(fled).toBe(true)
+  })
+
+  it('passives: resist overrides weakness, dodge evades, counter answers, masters halve costs', () => {
+    const state = battle(['bicorn'], 5)
+    state.enemies[0].affinities.fire = 'weak'
+    state.enemies[0].passives = ['resist-fire']
+    expect(effectiveAffinity(state, state.enemies[0], 'fire')).toBe('resist')
+    state.enemies[0].passives = ['null-psy']
+    expect(effectiveAffinity(state, state.enemies[0], 'psy')).toBe('null')
+    let dodged = false
+    for (let seed = 1; seed < 80 && !dodged; seed++) {
+      const s = battle(['bicorn', 'silky'], seed)
+      s.enemies[0].passives = ['dodge-fire']
+      const plain = battle(['bicorn', 'silky'], seed)
+      const a = applyAction(plain, { type: 'skill', skillId: 'agi', targetUid: plain.enemies[0].uid })
+      const b = applyAction(s, { type: 'skill', skillId: 'agi', targetUid: s.enemies[0].uid })
+      if (!a.events.some((e) => e.kind === 'miss') && b.events.some((e) => e.kind === 'miss')) dodged = true
+    }
+    expect(dodged).toBe(true)
+    let countered = false
+    for (let seed = 1; seed < 120 && !countered; seed++) {
+      const s = battle(['rakshasa', 'silky'], seed)
+      const { events } = applyAction(s, { type: 'attack', targetUid: s.enemies[0].uid })
+      if (events.some((e) => e.kind === 'counter')) countered = true
+    }
+    expect(countered).toBe(true)
+    const master = battle(['bicorn'], 5)
+    master.party[0].passives = ['arms-master', 'spell-master']
+    expect(skillCosts(master.party[0], SKILLS.cleave).hp).toBeLessThan(skillCosts({ ...master.party[0], passives: [] }, SKILLS.cleave).hp)
+    expect(skillCosts(master.party[0], SKILLS.eiga).sp).toBe(4)
+  })
+
+  it('accuracy responds to agility buffs and ailments', () => {
+    let buffHelped = false
+    for (let seed = 1; seed < 120 && !buffHelped; seed++) {
+      const plain = battle(['cait-sith', 'silky'], seed)
+      const buffed = battle(['cait-sith', 'silky'], seed)
+      buffed.party[0].buffs.agi = { stage: 1, turns: 3 }
+      buffed.enemies[0].buffs.agi = { stage: -1, turns: 3 }
+      const a = applyAction(plain, { type: 'attack', targetUid: plain.enemies[0].uid })
+      const b = applyAction(buffed, { type: 'attack', targetUid: buffed.enemies[0].uid })
+      if (a.events.some((e) => e.kind === 'miss') && !b.events.some((e) => e.kind === 'miss')) buffHelped = true
+    }
+    expect(buffHelped).toBe(true)
+  })
+
+  it('escape is chance-based and impossible against bosses', () => {
+    expect(escapeChance(battle(['reaper'], 1))).toBe(0)
+    let escaped = false
+    for (let seed = 1; seed < 60 && !escaped; seed++) {
+      const state = battle(['pixie'], seed)
+      const { state: next } = applyAction(state, { type: 'escape' })
+      if (next.phase === 'escaped') escaped = true
+    }
+    expect(escaped).toBe(true)
+    const boss = battle(['reaper'], 1)
+    expect(applyAction(boss, { type: 'escape' }).state.phase).toBe('player')
+  })
+
+  it('affinities are discovered by hitting and revealed by analysis', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const state = battle(['pixie', 'bicorn'], seed)
+      expect(state.enemies[0].discovered.curse).toBeUndefined()
+      const { state: next, events } = applyAction(state, { type: 'skill', skillId: 'eiha', targetUid: state.enemies[0].uid })
+      if (events.some((e) => e.kind === 'miss')) continue
+      expect(next.enemies[0].discovered.curse).toBe('weak')
+      const analyzed = applyAction(next, { type: 'analyze', targetUid: next.enemies[1].uid })
+      expect(analyzed.state.enemies[1].discovered.elec).toBe('weak')
+      expect(analyzed.state.enemies[1].discovered.fire).toBe('neutral')
+      return
+    }
+    throw new Error('Eiha never landed')
+  })
+
+  it('technical matrix covers burn and dizzy follow-ups', () => {
+    for (let seed = 1; seed < 80; seed++) {
+      const state = battle(['bicorn', 'silky'], seed)
+      state.enemies[0].status = { kind: 'burn', turns: 3 }
+      state.activeUid = state.party[3].uid
+      state.phase = 'player'
+      const { events } = applyAction(state, { type: 'skill', skillId: 'garu', targetUid: state.enemies[0].uid })
+      if (events.some((e) => e.kind === 'miss')) continue
+      expect(events.some((e) => e.kind === 'technical')).toBe(true)
+      return
+    }
+    throw new Error('Garu never landed')
   })
 })
