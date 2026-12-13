@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { JOKER_PERSONAS, PARTY, SHADOWS } from '../game/data'
 import { MAX_BYTES, PERSONA_NAME_TO_SLOT, SELECTION } from '../../scripts/p5-selection.mjs'
 import { artPullPlan, artPullPlanFromEnv } from '../../scripts/p5-assets-policy.mjs'
-import { indexBlock, missingArtFiles, nullSlotCount, quotedArtPaths, shippedArtStatus } from '../../scripts/require-shipped-art.mjs'
+import { indexBlock, isRegularFile, missingArtFiles, nullSlotCount, quotedArtPaths, shippedArtStatus } from '../../scripts/require-shipped-art.mjs'
 
 describe('licensed art selection', () => {
   it('points every slot at a real art file under the size cap', () => {
@@ -103,5 +103,12 @@ describe('deploy art gate', () => {
 
   it('refuses to scan the whole file when the index markers are missing', () => {
     expect(() => indexBlock('export const PERSONA_NAME_TO_SLOT = { Zorro: null, }\n')).toThrow(/P5_ART_INDEX/)
+  })
+
+  it('accepts a real file and rejects a directory or a missing path', () => {
+    const pathOf = (relative: string) => decodeURIComponent(new URL(relative, import.meta.url).pathname)
+    expect(isRegularFile(pathOf('../../package.json'))).toBe(true)
+    expect(isRegularFile(pathOf('../../scripts'))).toBe(false)
+    expect(isRegularFile(pathOf('../../scripts/no-such-art.webp'))).toBe(false)
   })
 })

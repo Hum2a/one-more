@@ -3,7 +3,7 @@
  * Reads only the generated TypeScript index — never the licence key.
  */
 
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -44,6 +44,15 @@ export function missingArtFiles(paths, fileExists) {
   return paths.filter((relativePath) => !fileExists(relativePath))
 }
 
+/** True only for a regular file. A directory or a missing path does not count. */
+export function isRegularFile(absolutePath) {
+  try {
+    return statSync(absolutePath).isFile()
+  } catch {
+    return false
+  }
+}
+
 function main() {
   const source = readFileSync(INDEX, 'utf8')
   let status
@@ -61,7 +70,7 @@ function main() {
     )
     process.exit(1)
   }
-  const missing = missingArtFiles(quotedArtPaths(source), (relativePath) => existsSync(join(DIST, relativePath)))
+  const missing = missingArtFiles(quotedArtPaths(source), (relativePath) => isRegularFile(join(DIST, relativePath)))
   if (missing.length > 0) {
     console.error(
       `persona5-assets: ${missing.length} art file${missing.length === 1 ? '' : 's'} named by the index ${missing.length === 1 ? 'is' : 'are'} missing from dist/. ` +
