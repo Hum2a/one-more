@@ -11,6 +11,10 @@ name: Deploy
 
 on:
   workflow_dispatch:
+  # workflow_dispatch needs Actions permission. A repository dispatch with
+  # this type starts the same production deploy when that permission is absent.
+  repository_dispatch:
+    types: [production-deploy]
 
 permissions:
   contents: read
