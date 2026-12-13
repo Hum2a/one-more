@@ -38,18 +38,36 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Require licensed art key
+        env:
+          P5_ASSETS_KEY: ${{ secrets.P5_ASSETS_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${P5_ASSETS_KEY:-}" ]; then
+            echo "P5_ASSETS_KEY is not set."
+            echo "Production deploys pull licensed Persona 5 art at build time."
+            echo "Add the P5_ASSETS_KEY repository secret and run this workflow again."
+            exit 1
+          fi
+          echo "P5_ASSETS_KEY is configured."
+
       - name: Pull licensed Persona 5 art
         env:
           P5_ASSETS_KEY: ${{ secrets.P5_ASSETS_KEY }}
+          P5_ASSETS_REQUIRED: "1"
         run: npm run assets
 
       - name: Build
         env:
           # Site root on one-more.humza.website.
           BASE_PATH: /
-          # Ensure prebuild also sees the key if assets were already warm.
+          # prebuild runs the art pull again; the key must be present or the build stops.
           P5_ASSETS_KEY: ${{ secrets.P5_ASSETS_KEY }}
+          P5_ASSETS_REQUIRED: "1"
         run: npm run build
+
+      - name: Refuse an artless build
+        run: node scripts/require-shipped-art.mjs
 
       - name: Check required secrets
         env:

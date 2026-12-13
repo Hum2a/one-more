@@ -35,6 +35,25 @@ function sfxForEvents(events: BattleEvent[]) {
   if (pick) playSfx(pick)
 }
 
+function ArenaBackdrop() {
+  const src = resolveUiArt('battleBg')
+  const [show, setShow] = useState(!!src)
+  useEffect(() => { setShow(!!src) }, [src])
+  if (!src || !show) return null
+  return (
+    <img
+      className="arena-bg"
+      src={src}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      fetchPriority="low"
+      onError={() => setShow(false)}
+    />
+  )
+}
+
 function HomeBackdrop() {
   const src = resolveUiArt('titleBg') ?? resolveUiArt('menuBg')
   const [show, setShow] = useState(!!src)
@@ -106,12 +125,12 @@ function ArenaUnit({ unit, active, targetable, onClick, popup, anim }: {
     >
       {popup && <span key={popup.key} className="popup">{popup.label}</span>}
       <span className="sprite-wrap">
-        {showApparition && <span className="apparition"><PersonaApparition name={unit.persona!} accent={unit.personaAccent ?? unit.accent} glyph={unit.personaGlyph ?? unit.glyph} /></span>}
+        {showApparition && <span className="apparition"><PersonaApparition name={unit.persona!} /></span>}
         {isTarget && anim?.element && <span key={anim.key} className={`fx fx-${anim.element}`} aria-hidden="true">{ELEMENT_ICON[anim.element]}</span>}
         <span className="sprite-bob">
           {unit.side === 'party'
-            ? <ThiefSprite defId={unit.defId} accent={unit.accent} glyph={unit.glyph} persona={unit.persona} />
-            : <ShadowSprite defId={unit.defId} accent={unit.accent} glyph={unit.glyph} />}
+            ? <ThiefSprite defId={unit.defId} />
+            : <ShadowSprite defId={unit.defId} />}
         </span>
         {unit.guarding && <span className="guard-shield" aria-hidden="true">⛨</span>}
         {unit.barrier && <span className="barrier-ring" aria-hidden="true" />}
@@ -138,8 +157,8 @@ function InspectPanel({ battle, unit, onClose, onAnalyze }: {
       <div className="inspect-head">
         <div className="inspect-sprite">
           {unit.side === 'party'
-            ? <ThiefSprite defId={unit.defId} accent={unit.accent} glyph={unit.glyph} />
-            : <ShadowSprite defId={unit.defId} accent={unit.accent} glyph={unit.glyph} />}
+            ? <ThiefSprite defId={unit.defId} variant="portrait" />
+            : <ShadowSprite defId={unit.defId} />}
         </div>
         <div>
           <h3>{unit.name}{unit.persona ? ` — ${unit.persona}` : ''}</h3>
@@ -441,7 +460,7 @@ export default function App() {
               const weak = Object.entries(unit.affinities).filter(([, v]) => v === 'weak').map(([k]) => ELEMENT_LABEL[k as keyof typeof ELEMENT_LABEL])
               return (
                 <button key={unit.id} type="button" className={`team-card ${team.includes(unit.id) ? 'selected' : ''}`} onClick={() => toggleTeam(unit.id)} aria-pressed={team.includes(unit.id)}>
-                  <span className="team-sprite" aria-hidden="true"><ThiefSprite defId={unit.id} accent={unit.accent} glyph={unit.glyph} /></span>
+                  <span className="team-sprite" aria-hidden="true"><ThiefSprite defId={unit.id} variant="portrait" /></span>
                   <strong>{unit.name}</strong>
                   <span>{unit.persona} · {unit.role}</span>
                   <span className="c-weak">Weak: {weak.join(' · ') || '—'}</span>
@@ -547,6 +566,7 @@ export default function App() {
       })()}
 
       <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${anim && ['weak', 'crit'].includes(anim.kind) ? 'shake' : ''}`} aria-label="Battle arena">
+        <ArenaBackdrop />
         <div className="arena-row enemies-row">
           {battle.enemies.map((unit) => (
             <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={isTargetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />

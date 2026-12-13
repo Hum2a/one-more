@@ -291,7 +291,7 @@ h2 { font-size: 1rem; letter-spacing: 0.14em; text-transform: uppercase; margin:
   0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-5px, 2px) rotate(-0.4deg); }
   45% { transform: translate(5px, -2px) rotate(0.4deg); } 70% { transform: translate(-3px, 1px); }
 }
-.arena-row { display: grid; gap: 4px; }
+.arena-row { display: grid; gap: 4px; position: relative; z-index: 1; }
 .enemies-row { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
 .party-row { grid-template-columns: repeat(4, 1fr); margin-top: 18px; }
 .arena-vs {
@@ -311,12 +311,21 @@ h2 { font-size: 1rem; letter-spacing: 0.14em; text-transform: uppercase; margin:
 .arena-unit.dead { opacity: 0.25; filter: grayscale(1); }
 .arena-unit.dead .sprite-bob { transform: translateY(10px) scale(0.92); }
 .arena-unit.fled { opacity: 0.18; }
+.arena-bg {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center;
+  opacity: 0.38; pointer-events: none; z-index: 0;
+}
 .sprite-wrap { position: relative; display: block; width: 100%; max-width: 92px; }
 .arena-unit.boss .sprite-wrap { max-width: 132px; }
-.sprite-svg { width: 100%; height: auto; display: block; }
-.sprite-img {
+.sprite-img, .art-frame.sprite-img {
   width: 100%; height: auto; aspect-ratio: 110 / 130; object-fit: contain; object-position: center bottom;
-  display: block; filter: drop-shadow(0 6px 0 rgba(0,0,0,0.45));
+  display: block;
+}
+.sprite-img:not(.art-frame) { filter: drop-shadow(0 6px 0 rgba(0,0,0,0.45)); }
+.art-frame {
+  background: rgba(255,255,255,0.04);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16);
+  border-radius: 4px;
 }
 .apparition-img {
   width: 100%; height: auto; aspect-ratio: 110 / 130; object-fit: contain; object-position: center;
@@ -342,7 +351,7 @@ h2 { font-size: 1rem; letter-spacing: 0.14em; text-transform: uppercase; margin:
   position: absolute; inset: -46% -18% auto; z-index: 2; pointer-events: none;
   animation: apparition-rise 900ms ease-out forwards;
 }
-.apparition-svg { width: 100%; height: auto; filter: drop-shadow(0 0 16px rgba(255,255,255,0.45)); }
+.apparition .art-frame { background: transparent; box-shadow: none; }
 @keyframes apparition-rise {
   0% { opacity: 0; transform: translateY(36px) scale(0.82); }
   30% { opacity: 1; transform: translateY(0) scale(1.04); }
@@ -409,7 +418,7 @@ h2 { font-size: 1rem; letter-spacing: 0.14em; text-transform: uppercase; margin:
   65% { transform: translateY(-44px) rotate(7deg); } 100% { transform: translateY(0); }
 }
 .team-sprite { width: 52px; display: block; }
-.team-sprite .sprite-svg { width: 100%; }
+.team-sprite .sprite-img, .team-sprite .art-frame { width: 100%; }
 
 /* Inspect panel */
 .inspect {
