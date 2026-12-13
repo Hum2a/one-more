@@ -4,3 +4,6 @@ dist
 .DS_Store
 .wrangler
 .dev.vars
+
+# Licensed Persona 5 art (pulled at build/dev time — never commit)
+public/p5/

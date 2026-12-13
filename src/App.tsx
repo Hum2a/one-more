@@ -9,6 +9,7 @@ import { playSfx, setAudioTheme, setMuted, startMusic, stopMusic, type Sfx } fro
 import { loadTheme, saveTheme, THEMES, type ThemeId } from './lib/theme'
 import { shareResultCard } from './lib/shareCard'
 import { PersonaApparition, ShadowSprite, ThiefSprite } from './components/Sprites'
+import { resolveAllOutArt, resolveUiArt } from './lib/p5Art'
 
 type Mode = 'quick' | 'waves' | 'boss'
 type Menu = 'main' | 'skills' | 'items' | 'baton'
@@ -32,6 +33,31 @@ function sfxForEvents(events: BattleEvent[]) {
     : kinds.has('crit') ? 'crit' : kinds.has('weak') || kinds.has('technical') ? 'weak' : kinds.has('heal') ? 'heal'
     : kinds.has('negotiate') ? 'heal' : kinds.has('summon') ? 'summon' : kinds.has('charge') ? 'buff' : kinds.has('buff') || kinds.has('barrier') || kinds.has('counter') ? 'buff' : kinds.has('down') ? 'down' : kinds.has('damage') ? 'hit' : kinds.has('miss') ? 'miss' : null
   if (pick) playSfx(pick)
+}
+
+function HomeBackdrop() {
+  const src = resolveUiArt('titleBg') ?? resolveUiArt('menuBg')
+  const [show, setShow] = useState(!!src)
+  useEffect(() => { setShow(!!src) }, [src])
+  if (!src || !show) return null
+  return (
+    <div className="home-art" aria-hidden="true">
+      <img className="home-art-img" src={src} alt="" draggable={false} onError={() => setShow(false)} />
+      <div className="home-art-veil" />
+    </div>
+  )
+}
+
+function VictoryArt() {
+  const src = resolveUiArt('victory')
+  const [show, setShow] = useState(!!src)
+  useEffect(() => { setShow(!!src) }, [src])
+  if (!src || !show) return null
+  return (
+    <div className="victory-art" aria-hidden="true">
+      <img className="victory-art-img" src={src} alt="" draggable={false} onError={() => setShow(false)} />
+    </div>
+  )
 }
 
 function Bar({ value, max, kind }: { value: number; max: number; kind: 'hp' | 'sp' }) {
@@ -352,6 +378,7 @@ export default function App() {
   if (screen === 'home') {
     return (
       <main className="app home" data-theme={theme}>
+        <HomeBackdrop />
         <header className="hero">
           <p className="kicker">Unofficial fan battle simulator</p>
           <h1>ONE<br />MORE!</h1>
@@ -510,6 +537,15 @@ export default function App() {
         <p className="boss-note">Alice summons guests at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
       )}
 
+      {anim?.kind === 'all-out' && (() => {
+        const allOutSrc = resolveAllOutArt(battle.party.map((member) => member.defId))
+        return allOutSrc ? (
+          <div className="all-out-art" aria-hidden="true">
+            <img className="all-out-art-img" src={allOutSrc} alt="" draggable={false} />
+          </div>
+        ) : null
+      })()}
+
       <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${anim && ['weak', 'crit'].includes(anim.kind) ? 'shake' : ''}`} aria-label="Battle arena">
         <div className="arena-row enemies-row">
           {battle.enemies.map((unit) => (
@@ -569,6 +605,7 @@ export default function App() {
 
       {ended && (
         <section className="results" aria-label="Results">
+          {battle.phase === 'won' && <VictoryArt />}
           <h2>{battle.phase === 'won' ? 'VICTORY' : battle.phase === 'escaped' ? 'ESCAPED' : 'DEFEAT'}</h2>
           <dl>
             <div><dt>Rounds</dt><dd>{battle.round}</dd></div>

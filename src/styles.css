@@ -23,6 +23,20 @@ button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px;
     var(--bg);
   position: relative; overflow-x: clip;
 }
+.home-art {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+}
+.home-art-img {
+  width: 100%; height: 100%; object-fit: cover; object-position: center top;
+  opacity: 0.42; filter: saturate(0.9) contrast(1.05);
+}
+.home-art-veil {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5,5,8,0.35) 0%, rgba(5,5,8,0.82) 42%, var(--bg) 78%),
+    radial-gradient(90% 50% at 80% 0%, rgba(230,0,18,0.28), transparent 60%);
+}
+.app.home > *:not(.home-art) { position: relative; z-index: 1; }
 footer { color: var(--muted); font-size: 0.72rem; text-align: center; margin-top: 22px; line-height: 1.5; }
 h2 { font-size: 1rem; letter-spacing: 0.14em; text-transform: uppercase; margin: 22px 0 10px; transform: skewX(-6deg); }
 .hint { color: var(--muted); letter-spacing: 0; text-transform: none; font-size: 0.8rem; }
@@ -300,6 +314,14 @@ h2 { font-size: 1rem; letter-spacing: 0.14em; text-transform: uppercase; margin:
 .sprite-wrap { position: relative; display: block; width: 100%; max-width: 92px; }
 .arena-unit.boss .sprite-wrap { max-width: 132px; }
 .sprite-svg { width: 100%; height: auto; display: block; }
+.sprite-img {
+  width: 100%; height: auto; aspect-ratio: 110 / 130; object-fit: contain; object-position: center bottom;
+  display: block; filter: drop-shadow(0 6px 0 rgba(0,0,0,0.45));
+}
+.apparition-img {
+  width: 100%; height: auto; aspect-ratio: 110 / 130; object-fit: contain; object-position: center;
+  display: block; opacity: 0.88; filter: drop-shadow(0 0 12px rgba(255,214,10,0.35));
+}
 .sprite-bob { display: block; animation: idle-bob 2.2s ease-in-out infinite; transition: transform 260ms ease, filter 260ms ease; will-change: transform; }
 .arena-unit:nth-child(2) .sprite-bob { animation-delay: 0.35s; }
 .arena-unit:nth-child(3) .sprite-bob { animation-delay: 0.7s; }
@@ -362,6 +384,25 @@ h2 { font-size: 1rem; letter-spacing: 0.14em; text-transform: uppercase; margin:
 .ammo-tag { background: #3a2c00; color: var(--highlight); }
 .arena.holdup-pose .arena-unit.party .sprite-bob { transform: translateY(-8px) rotate(-2deg); filter: drop-shadow(0 0 10px rgba(230,0,18,0.8)); }
 .arena.holdup-pose .arena-unit.enemy .sprite-bob { transform: rotate(64deg) translateY(14px); }
+.all-out-art {
+  position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+  background: rgba(0,0,0,0.72); pointer-events: none; animation: all-out-flash 820ms ease-in-out both;
+}
+.all-out-art-img {
+  width: min(100%, 430px); max-height: 70dvh; object-fit: contain;
+  filter: drop-shadow(0 0 24px rgba(230,0,18,0.55));
+}
+@keyframes all-out-flash {
+  0% { opacity: 0; transform: scale(1.08); }
+  18% { opacity: 1; transform: scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.victory-art {
+  margin: 0 0 12px; border: 2px solid #fff; border-radius: 8px; overflow: hidden;
+  transform: rotate(-1deg); background: #000;
+}
+.victory-art-img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: cover; object-position: center top; }
 .arena.all-out-rush .arena-unit.party .sprite-bob { animation: all-out-rush 820ms ease-in-out; }
 @keyframes all-out-rush {
   0% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-52px) rotate(-9deg) scale(1.12); }

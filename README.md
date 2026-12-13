@@ -2,7 +2,7 @@
 
 An unofficial Persona 5-style turn-based battle simulator — phone-first PWA, built with React 19 + TypeScript + Vite and custom CSS (no Tailwind).
 
-**Unofficial fan project, not affiliated with Atlus.** Character, Persona, shadow and skill names and game facts belong to their owners; all presentation, writing, silhouettes and audio here are original. No Atlus art, logos, fonts, music or sound effects are used — every sound is synthesized live with WebAudio.
+**Unofficial fan project, not affiliated with Atlus.** Character, Persona, shadow and skill names and game facts belong to their owners. Presentation, writing and audio here are original; battle silhouettes ship as original SVG sprites. Official Persona 5 artwork is **not stored in this repository**. Deployed builds (and local machines with `P5_ASSETS_KEY`) pull Humza’s privately licensed asset set from `@hum2a/persona5-assets` at build/dev time into a gitignored `public/p5/` folder; forks and CI without the key keep the SVG sprites automatically. Logos, fonts, music and sound effects from Atlus are not used — every sound is synthesized live with WebAudio.
 
 ## Play
 
@@ -38,13 +38,16 @@ Battles play out on screen in an arena — party below, shadows above, every uni
 
 ```bash
 npm install
-npm run dev        # local dev server
+npm run dev        # pulls licensed art when P5_ASSETS_KEY is set, then Vite
+npm run assets     # optional: pull + WebP optimise + regenerate art index
 npm run test       # battle-engine tests (seeded RNG)
 npm run typecheck
 npm run lint
 npm run build
 npm run preview
 ```
+
+Set `P5_ASSETS_KEY` in the environment or in a gitignored `.env.local` to download the curated official art set before `dev` / `build`. Without the key the pull exits cleanly and the game uses the original SVG sprites. Pulled files live under `public/p5/` (gitignored) and are resized to WebP for the phone-first PWA; the service worker does not precache them.
 
 The battle engine (`src/game/engine.ts`) is pure TypeScript with a seeded RNG: `state + action → new state + events`. Roster and skill data live in `src/game/data.ts`; all flavour text is written for this project.
 
@@ -58,6 +61,7 @@ Repository secrets for the Worker deploy:
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
+- `P5_ASSETS_KEY` — licence key for `@hum2a/persona5-assets` (build-time only; art is not committed)
 
 From a machine, after `npx wrangler login` or with those variables in the shell (build for the site root first; `npm run deploy` uploads `dist/` as it is):
 

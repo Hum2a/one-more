@@ -1,5 +1,9 @@
 // Original SVG sprite art drawn in code — stylised masked figures and emblem
-// creatures. No Atlus art: shapes, colours and poses only.
+// creatures. Official licensed art (when pulled) replaces these via P5ArtImage;
+// without the art package key the SVGs remain the only presentation.
+import { P5ArtImage } from './P5ArtImage'
+import { resolvePartyPortrait, resolvePersonaArt } from '../lib/p5Art'
+
 interface SpriteProps { defId: string; accent: string; glyph: string; persona?: string }
 
 const HAIR: Record<string, string> = {
@@ -29,36 +33,39 @@ export function ThiefSprite({ defId, accent }: SpriteProps) {
   const hair = HAIR[defId] ?? '#222'
   const coat = COAT[defId] ?? '#22222c'
   const isMona = defId === 'mona'
+  const art = resolvePartyPortrait(defId)
   return (
-    <svg className="sprite-svg" viewBox="0 0 110 130" role="img" aria-hidden="true">
-      <ellipse cx="52" cy="122" rx="30" ry="6" fill="rgba(0,0,0,0.45)" />
-      {isMona && <path d="M78 104 Q104 100 100 76" fill="none" stroke="#15151c" strokeWidth="7" strokeLinecap="round" />}
-      <path d="M38 118 L44 84 L52 84 L50 118 Z" fill="#14141c" />
-      <path d="M58 118 L56 84 L64 84 L72 118 Z" fill="#1d1d28" />
-      <path d="M30 92 L38 44 Q54 34 70 44 L80 92 L64 98 L54 76 L44 98 Z" fill={coat} stroke="#0a0a10" strokeWidth="2.5" />
-      <path d="M44 46 L54 70 L64 46 L58 42 L54 52 L50 42 Z" fill={accent} />
-      <path d="M36 52 L20 78" stroke={coat} strokeWidth="10" strokeLinecap="round" />
-      <path d="M70 52 L82 66" stroke={coat} strokeWidth="10" strokeLinecap="round" />
-      <Weapon defId={defId} accent={accent} />
-      <circle cx="54" cy="30" r="17" fill={isMona ? '#15151c' : '#f0c8a8'} stroke="#0a0a10" strokeWidth="2" />
-      {isMona ? (
-        <>
-          <path d="M40 20 L36 4 L50 14 Z" fill="#15151c" /><path d="M68 20 L72 4 L58 14 Z" fill="#15151c" />
-          <ellipse cx="54" cy="36" rx="10" ry="7" fill="#fff" />
-          <circle cx="47" cy="28" r="3.4" fill="#35c4ff" /><circle cx="61" cy="28" r="3.4" fill="#35c4ff" />
-          <path d="M42 46 Q54 54 66 46 L63 56 Q54 60 45 56 Z" fill="#ffd60a" />
-        </>
-      ) : (
-        <>
-          <path d="M36 30 Q34 8 54 8 Q74 8 72 30 Q66 16 54 18 Q42 16 36 30 Z" fill={hair} />
-          {defId === 'panther' && <><path d="M38 16 Q26 44 34 66" stroke={hair} strokeWidth="9" fill="none" strokeLinecap="round" /><path d="M70 16 Q82 44 74 66" stroke={hair} strokeWidth="9" fill="none" strokeLinecap="round" /></>}
-          {defId === 'noir' && <path d="M38 14 Q54 2 70 14 L66 24 Q54 16 42 24 Z" fill="#2a1a2e" />}
-          <path d="M38 28 Q54 20 70 28 Q68 40 54 41 Q40 40 38 28 Z" fill={defId === 'crow' ? '#c62828' : '#f5f2ea'} stroke="#0a0a10" strokeWidth="1.6" />
-          <ellipse cx="46" cy="31" rx="4.6" ry="2.4" fill="#111" />
-          <ellipse cx="62" cy="31" rx="4.6" ry="2.4" fill="#111" />
-        </>
-      )}
-    </svg>
+    <P5ArtImage src={art} className="sprite-img" alt="">
+      <svg className="sprite-svg" viewBox="0 0 110 130" role="img" aria-hidden="true">
+        <ellipse cx="52" cy="122" rx="30" ry="6" fill="rgba(0,0,0,0.45)" />
+        {isMona && <path d="M78 104 Q104 100 100 76" fill="none" stroke="#15151c" strokeWidth="7" strokeLinecap="round" />}
+        <path d="M38 118 L44 84 L52 84 L50 118 Z" fill="#14141c" />
+        <path d="M58 118 L56 84 L64 84 L72 118 Z" fill="#1d1d28" />
+        <path d="M30 92 L38 44 Q54 34 70 44 L80 92 L64 98 L54 76 L44 98 Z" fill={coat} stroke="#0a0a10" strokeWidth="2.5" />
+        <path d="M44 46 L54 70 L64 46 L58 42 L54 52 L50 42 Z" fill={accent} />
+        <path d="M36 52 L20 78" stroke={coat} strokeWidth="10" strokeLinecap="round" />
+        <path d="M70 52 L82 66" stroke={coat} strokeWidth="10" strokeLinecap="round" />
+        <Weapon defId={defId} accent={accent} />
+        <circle cx="54" cy="30" r="17" fill={isMona ? '#15151c' : '#f0c8a8'} stroke="#0a0a10" strokeWidth="2" />
+        {isMona ? (
+          <>
+            <path d="M40 20 L36 4 L50 14 Z" fill="#15151c" /><path d="M68 20 L72 4 L58 14 Z" fill="#15151c" />
+            <ellipse cx="54" cy="36" rx="10" ry="7" fill="#fff" />
+            <circle cx="47" cy="28" r="3.4" fill="#35c4ff" /><circle cx="61" cy="28" r="3.4" fill="#35c4ff" />
+            <path d="M42 46 Q54 54 66 46 L63 56 Q54 60 45 56 Z" fill="#ffd60a" />
+          </>
+        ) : (
+          <>
+            <path d="M36 30 Q34 8 54 8 Q74 8 72 30 Q66 16 54 18 Q42 16 36 30 Z" fill={hair} />
+            {defId === 'panther' && <><path d="M38 16 Q26 44 34 66" stroke={hair} strokeWidth="9" fill="none" strokeLinecap="round" /><path d="M70 16 Q82 44 74 66" stroke={hair} strokeWidth="9" fill="none" strokeLinecap="round" /></>}
+            {defId === 'noir' && <path d="M38 14 Q54 2 70 14 L66 24 Q54 16 42 24 Z" fill="#2a1a2e" />}
+            <path d="M38 28 Q54 20 70 28 Q68 40 54 41 Q40 40 38 28 Z" fill={defId === 'crow' ? '#c62828' : '#f5f2ea'} stroke="#0a0a10" strokeWidth="1.6" />
+            <ellipse cx="46" cy="31" rx="4.6" ry="2.4" fill="#111" />
+            <ellipse cx="62" cy="31" rx="4.6" ry="2.4" fill="#111" />
+          </>
+        )}
+      </svg>
+    </P5ArtImage>
   )
 }
 
@@ -200,17 +207,20 @@ export function ShadowSprite({ defId, accent }: SpriteProps) {
   )
 }
 
-/** Persona apparition: a large translucent emblem figure rising behind a Thief. */
+/** Persona apparition: official art when pulled, else a translucent emblem figure. */
 export function PersonaApparition({ name, accent, glyph }: { name: string; accent: string; glyph: string }) {
+  const art = resolvePersonaArt(name)
   return (
-    <svg className="apparition-svg" viewBox="0 0 110 130" aria-hidden="true">
-      <path d="M55 6 Q92 26 86 68 L96 122 Q74 108 55 122 Q36 108 14 122 L24 68 Q18 26 55 6Z" fill={accent} opacity="0.5" />
-      <path d="M30 52 Q6 34 10 66 Q22 62 30 76Z M80 52 Q104 34 100 66 Q88 62 80 76Z" fill={accent} opacity="0.65" />
-      <circle cx="55" cy="38" r="17" fill="#0d0d14" opacity="0.85" />
-      <path d="M40 30 L32 12 M70 30 L78 12" stroke={accent} strokeWidth="6" strokeLinecap="round" opacity="0.9" />
-      <circle cx="48" cy="38" r="3" fill="#ffd60a" /><circle cx="62" cy="38" r="3" fill="#ffd60a" />
-      <text x="55" y="96" textAnchor="middle" fontSize="30" fontWeight="900" fill="#fff" opacity="0.9">{glyph}</text>
-      <title>{name}</title>
-    </svg>
+    <P5ArtImage src={art} className="apparition-img" alt="">
+      <svg className="apparition-svg" viewBox="0 0 110 130" aria-hidden="true">
+        <path d="M55 6 Q92 26 86 68 L96 122 Q74 108 55 122 Q36 108 14 122 L24 68 Q18 26 55 6Z" fill={accent} opacity="0.5" />
+        <path d="M30 52 Q6 34 10 66 Q22 62 30 76Z M80 52 Q104 34 100 66 Q88 62 80 76Z" fill={accent} opacity="0.65" />
+        <circle cx="55" cy="38" r="17" fill="#0d0d14" opacity="0.85" />
+        <path d="M40 30 L32 12 M70 30 L78 12" stroke={accent} strokeWidth="6" strokeLinecap="round" opacity="0.9" />
+        <circle cx="48" cy="38" r="3" fill="#ffd60a" /><circle cx="62" cy="38" r="3" fill="#ffd60a" />
+        <text x="55" y="96" textAnchor="middle" fontSize="30" fontWeight="900" fill="#fff" opacity="0.9">{glyph}</text>
+        <title>{name}</title>
+      </svg>
+    </P5ArtImage>
   )
 }
