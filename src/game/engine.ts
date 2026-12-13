@@ -168,7 +168,7 @@ export function createBattle(opts: CreateOptions): BattleState {
     items: { ...Object.fromEntries(ITEMS.map((i) => [i.id, i.stock])), ...opts.items },
     difficulty, rngState: (opts.seed ?? 123456789) >>> 0, log: ['The shadows stir…'],
     stats: { damageDealt: 0, allOuts: 0, turnsTaken: 0, oneMores: 0, yenEarned: 0, negotiationsWon: 0 },
-    bossWeakness: enemies.some((e) => e.defId === 'reaper') ? 'fire' : undefined,
+    bossWeakness: enemies.some((e) => e.defId === 'satan') ? 'fire' : undefined,
     battleId: `${opts.seed ?? 123456789}-${opts.enemyIds.join('.')}-${Date.now()}`,
     recruited, downShotUsed: false,
   }
@@ -252,7 +252,7 @@ function beginTurn(state: BattleState, events: BattleEvent[]) {
     if (state.bossWeakness) {
       const idx = BOSS_WEAKNESSES.indexOf(state.bossWeakness)
       state.bossWeakness = BOSS_WEAKNESSES[(idx + 1) % BOSS_WEAKNESSES.length]
-      pushLog(state, events, { kind: 'info', text: 'The Reaper’s aura shifts…' })
+      pushLog(state, events, { kind: 'info', text: 'Satan’s aura shifts…' })
     }
     startRound(state, events)
     return
@@ -401,23 +401,23 @@ export function demandYen(state: BattleState, target: Combatant): number {
   return Math.round(battleYenFor(target, state.difficulty) * 1.6)
 }
 
-function maybeAliceThresholds(state: BattleState, events: BattleEvent[]) {
-  const alice = state.enemies.find((e) => e.defId === 'alice' && e.hp > 0)
-  if (!alice) return
-  const ratio = alice.hp / alice.maxHp
+function maybeSatanaelThresholds(state: BattleState, events: BattleEvent[]) {
+  const boss = state.enemies.find((e) => e.defId === 'satanael' && e.hp > 0)
+  if (!boss) return
+  const ratio = boss.hp / boss.maxHp
   const thresholds = [0.66, 0.33]
-  while ((alice.summonedAdds ?? 0) < thresholds.length && ratio <= thresholds[alice.summonedAdds ?? 0]) {
-    const addId = (alice.summonedAdds ?? 0) === 0 ? 'pixie' : 'jack-frost'
+  while ((boss.summonedAdds ?? 0) < thresholds.length && ratio <= thresholds[boss.summonedAdds ?? 0]) {
+    const addId = (boss.summonedAdds ?? 0) === 0 ? 'slime' : 'jack-frost'
     const add = makeCombatant(SHADOW_BY_ID[addId], 'enemy', state.enemies.length, state.difficulty)
     state.enemies.push(add)
     state.queue.splice(state.queueIndex + 1, 0, add.uid)
-    alice.summonedAdds = (alice.summonedAdds ?? 0) + 1
-    pushLog(state, events, { kind: 'summon', text: `Alice claps for another guest — ${add.name} joins the tea party!`, targetUid: add.uid })
+    boss.summonedAdds = (boss.summonedAdds ?? 0) + 1
+    pushLog(state, events, { kind: 'summon', text: `Satanael calls another rebel — ${add.name} takes the field!`, targetUid: add.uid })
   }
-  if (ratio <= 0.3 && !alice.enraged) {
-    alice.enraged = true
-    alice.buffs.atk = { stage: 1, turns: 99 }
-    pushLog(state, events, { kind: 'buff', text: 'Alice throws a tantrum — her attack rises!', targetUid: alice.uid })
+  if (ratio <= 0.3 && !boss.enraged) {
+    boss.enraged = true
+    boss.buffs.atk = { stage: 1, turns: 99 }
+    pushLog(state, events, { kind: 'buff', text: 'Satanael’s rebellion peaks — attack rises!', targetUid: boss.uid })
   }
 }
 
@@ -506,7 +506,7 @@ function dealDamage(state: BattleState, events: BattleEvent[], attacker: Combata
     pushLog(state, events, { kind: 'info', text: `${target.name} wakes up!`, targetUid: target.uid })
   }
 
-  maybeAliceThresholds(state, events)
+  maybeSatanaelThresholds(state, events)
   // Ailment rider (elemental skills can inflict their matching ailment)
   const ailment = skill.ailment ?? (['fire', 'elec', 'ice'].includes(element) ? (Object.keys(AILMENT_ELEMENT) as Ailment[]).find((a) => AILMENT_ELEMENT[a] === element) : undefined)
   const ailmentChance = skill.ailmentChance ?? 0.12
@@ -608,7 +608,7 @@ function executeSkill(state: BattleState, events: BattleEvent[], actor: Combatan
         target.down = false
         if (actor.side === 'party') state.stats.damageDealt += 0
         pushLog(state, events, { kind: 'instant', text: `${skill.name} instantly defeats ${target.name}!`, targetUid: target.uid, actorUid: actor.uid, element, skillId: skill.id })
-        maybeAliceThresholds(state, events)
+        maybeSatanaelThresholds(state, events)
       } else {
         pushLog(state, events, { kind: 'miss', text: `${skill.name} fails to claim ${target.name}.`, targetUid: target.uid, actorUid: actor.uid, element, skillId: skill.id })
       }
@@ -974,8 +974,8 @@ export function chooseEnemyAction(state: BattleState, enemy: Combatant): Action 
   const foes = living(state.party)
   const allies = living(state.enemies)
   const usable = enemy.skills.map((id) => SKILLS[id]).filter((s) => s && enemy.sp >= s.spCost && (!s.hpCostPct || enemy.hp > enemy.maxHp * s.hpCostPct / 100))
-  if (enemy.defId === 'alice' && enemy.chargingBossAttack) return { type: 'skill', skillId: 'megidolaon' }
-  if (enemy.defId === 'alice' && state.round % 3 === 0 && !enemy.chargingBossAttack && rng(state) < 0.75) {
+  if (enemy.defId === 'satanael' && enemy.chargingBossAttack) return { type: 'skill', skillId: 'megidolaon' }
+  if (enemy.defId === 'satanael' && state.round % 3 === 0 && !enemy.chargingBossAttack && rng(state) < 0.75) {
     const concentrate = usable.find((s) => s.id === 'concentrate')
     if (concentrate) return { type: 'skill', skillId: concentrate.id, targetUid: enemy.uid }
   }
@@ -1021,8 +1021,8 @@ export function performEnemyTurn(input: BattleState): { state: BattleState; even
   if (action.type === 'skill') {
     const skill = SKILLS[action.skillId]
     if (skill && payCost(actor, skill)) {
-      if (actor.defId === 'alice' && skill.id === 'concentrate') { actor.chargingBossAttack = true; pushLog(state, events, { kind: 'charge', text: 'Alice is gathering power — guard through the next blast!', targetUid: actor.uid }) }
-      if (actor.defId === 'alice' && skill.id === 'megidolaon') actor.chargingBossAttack = false
+      if (actor.defId === 'satanael' && skill.id === 'concentrate') { actor.chargingBossAttack = true; pushLog(state, events, { kind: 'charge', text: 'Satanael is gathering power — guard through the next blast!', targetUid: actor.uid }) }
+      if (actor.defId === 'satanael' && skill.id === 'megidolaon') actor.chargingBossAttack = false
       const earned = executeSkill(state, events, actor, skill, action.targetUid)
       afterAction(state, events, actor, earned)
       return { state, events }

@@ -19,11 +19,11 @@ interface Popup { amount?: number; label: string; key: number }
 
 const SHADOW_POOL = SHADOWS.filter((s) => !s.boss).map((s) => s.id)
 const WAVE_TIERS: string[][] = [
-  ['pixie', 'jack-o-lantern', 'bicorn', 'silky'],
-  ['bicorn', 'silky', 'berith', 'jack-frost', 'pyro-jack', 'kelpie', 'obariyon'],
-  ['berith', 'eligor', 'archangel', 'nue', 'cait-sith', 'high-pixie', 'kelpie'],
-  ['eligor', 'archangel', 'nue', 'rakshasa', 'succubus', 'shiki-ouji', 'high-pixie'],
-  ['rakshasa', 'succubus', 'nue', 'archangel', 'eligor', 'kin-ki', 'shiki-ouji'],
+  ['slime', 'jack-frost', 'mothman', 'diego'],
+  ['mothman', 'diego', 'black-frost', 'jack-frost', 'lucy', 'slime', 'pandora'],
+  ['black-frost', 'quetzalcoatl', 'cendrillon', 'gorokichi', 'necronomicon', 'celestine', 'ella'],
+  ['quetzalcoatl', 'cendrillon', 'gorokichi', 'valjean', 'lucy', 'fafnir', 'celestine'],
+  ['valjean', 'lucy', 'gorokichi', 'cendrillon', 'quetzalcoatl', 'hereward', 'fafnir'],
 ]
 
 function sfxForEvents(events: BattleEvent[]) {
@@ -222,7 +222,7 @@ export default function App() {
   const [banner, setBanner] = useState<string | null>(null)
   const [mutedUi, setMutedUi] = useState(() => localStorage.getItem('one-more:muted') === '1')
   const [musicOn, setMusicOn] = useState(false)
-  const [bossId, setBossId] = useState<'reaper' | 'alice'>('reaper')
+  const [bossId, setBossId] = useState<'satan' | 'satanael'>('satan')
   const [theme, setTheme] = useState<ThemeId>(() => loadTheme())
   const [wallet, setWallet] = useState<Wallet>(() => {
     try { return normalizeWallet(JSON.parse(localStorage.getItem('one-more:wallet') ?? 'null')) } catch { return normalizeWallet(null) }
@@ -410,7 +410,7 @@ export default function App() {
             {([
               ['quick', 'Quick Battle', 'A random team of three shadows.'],
               ['waves', 'Wave Mode', 'Escalating teams; HP/SP carry over with a breather between waves.'],
-              ['boss', 'Boss Fight', 'The Reaper’s shifting weakness, or Alice’s tea-party reinforcements.'],
+              ['boss', 'Boss Fight', 'Satan’s shifting weakness, or Satanael’s summoned rebels.'],
             ] as [Mode, string, string][]).map(([id, name, blurb]) => (
               <button key={id} type="button" className={`mode-card ${mode === id ? 'selected' : ''}`} onClick={() => { setMode(id); playSfx('select') }} aria-pressed={mode === id}>
                 <strong>{name}</strong><span>{blurb}</span>
@@ -430,11 +430,11 @@ export default function App() {
           <section aria-label="Boss select">
             <h2>Boss</h2>
             <div className="mode-grid">
-              <button type="button" className={`mode-card ${bossId === 'reaper' ? 'selected' : ''}`} aria-pressed={bossId === 'reaper'} onClick={() => setBossId('reaper')}>
-                <strong>The Reaper</strong><span>Weakness rotates every round. Megido and Deathbound.</span>
+              <button type="button" className={`mode-card ${bossId === 'satan' ? 'selected' : ''}`} aria-pressed={bossId === 'satan'} onClick={() => setBossId('satan')}>
+                <strong>Satan</strong><span>Weakness rotates every round. Megido and Deathbound.</span>
               </button>
-              <button type="button" className={`mode-card ${bossId === 'alice' ? 'selected' : ''}`} aria-pressed={bossId === 'alice'} onClick={() => setBossId('alice')}>
-                <strong>Alice</strong><span>Summons guests, charges a huge blast, and enrages when hurt.</span>
+              <button type="button" className={`mode-card ${bossId === 'satanael' ? 'selected' : ''}`} aria-pressed={bossId === 'satanael'} onClick={() => setBossId('satanael')}>
+                <strong>Satanael</strong><span>Summons rebels, charges a huge blast, and enrages when hurt.</span>
               </button>
             </div>
           </section>
@@ -533,7 +533,7 @@ export default function App() {
       <header className="battle-head">
         <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
         <div className="battle-title">
-          <strong>{mode === 'boss' ? (bossId === 'alice' ? 'BOSS: ALICE' : 'BOSS: THE REAPER') : mode === 'waves' ? `WAVE ${wave}` : 'QUICK BATTLE'}</strong>
+          <strong>{mode === 'boss' ? (bossId === 'satanael' ? 'BOSS: SATANAEL' : 'BOSS: SATAN') : mode === 'waves' ? `WAVE ${wave}` : 'QUICK BATTLE'}</strong>
           <span>Round {battle.round} · {difficulty} · ¥{wallet.yen.toLocaleString()}</span>
         </div>
         <div className="head-toggles">
@@ -550,10 +550,10 @@ export default function App() {
 
       {banner && <div className="banner" role="status">{banner}</div>}
       {battle.bossWeakness && battle.phase !== 'won' && (
-        <p className="boss-note">The Reaper’s aura: weak to <strong>{ELEMENT_LABEL[battle.bossWeakness]}</strong> this round.</p>
+        <p className="boss-note">Satan’s aura: weak to <strong>{ELEMENT_LABEL[battle.bossWeakness]}</strong> this round.</p>
       )}
-      {battle.enemies.some((e) => e.defId === 'alice' && e.hp > 0) && battle.phase !== 'won' && (
-        <p className="boss-note">Alice summons guests at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
+      {battle.enemies.some((e) => e.defId === 'satanael' && e.hp > 0) && battle.phase !== 'won' && (
+        <p className="boss-note">Satanael summons rebels at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
       )}
 
       {anim?.kind === 'all-out' && (() => {
@@ -643,7 +643,7 @@ export default function App() {
               try {
                 const result = await shareResultCard({
                   outcome: battle.phase === 'won' ? 'VICTORY' : battle.phase === 'escaped' ? 'ESCAPED' : 'DEFEAT',
-                  modeLabel: mode === 'boss' ? `Boss: ${bossId === 'alice' ? 'Alice' : 'The Reaper'}` : mode === 'waves' ? `Wave ${wave}` : 'Quick Battle',
+                  modeLabel: mode === 'boss' ? `Boss: ${bossId === 'satanael' ? 'Satanael' : 'Satan'}` : mode === 'waves' ? `Wave ${wave}` : 'Quick Battle',
                   party: battle.party.map((member) => member.name),
                   rounds: battle.round, damage: battle.stats.damageDealt, oneMores: battle.stats.oneMores,
                   allOuts: battle.stats.allOuts, yenEarned: battle.stats.yenEarned, theme,

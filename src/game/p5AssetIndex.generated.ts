@@ -32,11 +32,31 @@ export type P5ArtSlot =
   | 'persona.johanna'
   | 'persona.milady'
   | 'persona.robin-hood'
+  | 'persona.mercurius'
+  | 'shadow.cendrillon'
+  | 'shadow.diego'
+  | 'shadow.gorokichi'
+  | 'shadow.lucy'
+  | 'shadow.loki'
+  | 'shadow.necronomicon'
+  | 'shadow.fafnir'
+  | 'shadow.hereward'
+  | 'shadow.lucifer'
+  | 'shadow.celestine'
+  | 'shadow.pandora'
+  | 'shadow.valjean'
+  | 'shadow.ella'
+  | 'shadow.satanael'
   | 'ui.titleBg'
   | 'ui.menuBg'
   | 'ui.victory'
   | 'ui.battleBg'
+  | 'shadow.slime'
   | 'shadow.jack-frost'
+  | 'shadow.mothman'
+  | 'shadow.black-frost'
+  | 'shadow.quetzalcoatl'
+  | 'shadow.satan'
 
 export const P5_ART_INDEX: Record<P5ArtSlot, string | null> = {
   'party.joker.sprite': null,
@@ -70,11 +90,31 @@ export const P5_ART_INDEX: Record<P5ArtSlot, string | null> = {
   'persona.johanna': null,
   'persona.milady': null,
   'persona.robin-hood': null,
+  'persona.mercurius': null,
+  'shadow.cendrillon': null,
+  'shadow.diego': null,
+  'shadow.gorokichi': null,
+  'shadow.lucy': null,
+  'shadow.loki': null,
+  'shadow.necronomicon': null,
+  'shadow.fafnir': null,
+  'shadow.hereward': null,
+  'shadow.lucifer': null,
+  'shadow.celestine': null,
+  'shadow.pandora': null,
+  'shadow.valjean': null,
+  'shadow.ella': null,
+  'shadow.satanael': null,
   'ui.titleBg': null,
   'ui.menuBg': null,
   'ui.victory': null,
   'ui.battleBg': null,
+  'shadow.slime': null,
   'shadow.jack-frost': null,
+  'shadow.mothman': null,
+  'shadow.black-frost': null,
+  'shadow.quetzalcoatl': null,
+  'shadow.satan': null,
 }
 
 export const P5_ART_AVAILABLE = Object.values(P5_ART_INDEX).some((path) => path != null)
@@ -85,15 +125,29 @@ export const PERSONA_NAME_TO_SLOT: Partial<Record<string, P5ArtSlot | null>> = {
   "Arsene": 'persona.arsene',
   "Captain Kidd": 'persona.captain-kidd',
   "Carmen": 'persona.carmen',
-  "Zorro": null,
+  "Mercurius": 'persona.mercurius',
   "Goemon": 'persona.goemon',
   "Johanna": 'persona.johanna',
   "Milady": 'persona.milady',
   "Robin Hood": 'persona.robin-hood',
-  "Pixie": null,
-  "Jack-o'-Lantern": null,
-  "Silky": null,
-  "Berith": null,
-  "Archangel": null,
+  "Cendrillon": 'shadow.cendrillon',
+  "Diego": 'shadow.diego',
+  "Gorokichi": 'shadow.gorokichi',
+  "Lucy": 'shadow.lucy',
+  "Loki": 'shadow.loki',
+  "Necronomicon": 'shadow.necronomicon',
+  "Fafnir": 'shadow.fafnir',
+  "Hereward": 'shadow.hereward',
+  "Lucifer": 'shadow.lucifer',
+  "Celestine": 'shadow.celestine',
+  "Pandora": 'shadow.pandora',
+  "Valjean": 'shadow.valjean',
+  "Ella": 'shadow.ella',
+  "Satanael": 'shadow.satanael',
+  "Slime": 'shadow.slime',
   "Jack Frost": 'shadow.jack-frost',
+  "Mothman": 'shadow.mothman',
+  "Black Frost": 'shadow.black-frost',
+  "Quetzalcoatl": 'shadow.quetzalcoatl',
+  "Satan": 'shadow.satan',
 }
