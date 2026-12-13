@@ -7,13 +7,13 @@
 [![Live](https://img.shields.io/badge/live-one--more.humza.website-e60012?style=flat-square)](https://one-more.humza.website)
 [![Deploy](https://github.com/Hum2a/one-more/actions/workflows/deploy-cloudflare.yml/badge.svg)](https://github.com/Hum2a/one-more/actions/workflows/deploy-cloudflare.yml)
 [![React](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=black)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-8-646cff?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
 
 **Hit a weakness. Take One More. Pass the baton. Finish with an All-Out Attack.**
 
-Phone-first turn-based battle simulator in the spirit of Persona 5 — a portrait PWA you can install, with a pure seeded engine underneath and theatrical UI on top.
+Phone-first turn-based battle simulator in the spirit of Persona 5 — a portrait PWA you can install, with a seeded combat engine underneath and theatrical UI on top.
 
 **Play now → [one-more.humza.website](https://one-more.humza.website)**
 
@@ -52,7 +52,7 @@ Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psych
 | --- | --- |
 | UI | React 19 + TypeScript, custom CSS (no Tailwind), 430px portrait PWA |
 | Build | Vite 8, optional Sharp WebP pipeline |
-| Engine | Pure `src/game/engine.ts` — `state + action → new state + events`, seeded RNG |
+| Engine | Seeded `src/game/engine.ts` combat engine — `state + action → new state + events` |
 | Data | `src/game/data.ts` — real names/skills/affinities, original flavour text only |
 | Art | SVG fallbacks + optional `@hum2a/persona5-assets` pull (`scripts/p5-assets.mjs`) |
 | Audio | Synthesized Web Audio in `src/lib/audio.ts` (music off by default, mute toggle) |
@@ -94,7 +94,7 @@ Pulled files are gitignored. The service worker does **not** precache `/p5/` (ke
 
 | Script | Purpose |
 | --- | --- |
-| `npm run assets` | Pull + WebP optimise + regenerate art index (no-op without key) |
+| `npm run assets` | Pull + WebP optimise + regenerate art index (SVG-fallback index without a key) |
 | `npm run dev` | `predev` assets, then Vite |
 | `npm run build` | `prebuild` assets, then `tsc -b` + Vite production build |
 | `npm run preview` | Serve the production build locally |
