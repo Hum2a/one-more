@@ -38,10 +38,17 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Pull licensed Persona 5 art
+        env:
+          P5_ASSETS_KEY: ${{ secrets.P5_ASSETS_KEY }}
+        run: npm run assets
+
       - name: Build
         env:
           # Site root on one-more.humza.website.
           BASE_PATH: /
+          # Ensure prebuild also sees the key if assets were already warm.
+          P5_ASSETS_KEY: ${{ secrets.P5_ASSETS_KEY }}
         run: npm run build
 
       - name: Check required secrets
