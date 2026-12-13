@@ -10,7 +10,6 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-8-646cff?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
-[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](./LICENSE)
 
 **Hit a weakness. Take One More. Pass the baton. Finish with an All-Out Attack.**
 
@@ -139,6 +138,4 @@ npm run deploy
 
 ## Licence
 
-[MIT](./LICENSE), copyright Humza Butt, 2026.
-
-Franchise names, character names and game mechanics identify inspirations and factual references. They do not grant rights to Atlus / SEGA material. Official Persona 5 artwork is **not** part of this repository; it is pulled only with a private licence key via `@hum2a/persona5-assets` and must not be redistributed from forks or CI caches.
+Unofficial fan project, **not affiliated with Atlus**. Character, Persona, shadow and skill names and game facts belong to their owners. Presentation, writing and audio in this repository are original; battle silhouettes ship as original SVG sprites. Official Persona 5 artwork is **not stored here** — it is pulled only with a private licence key via `@hum2a/persona5-assets` and must not be redistributed from forks or CI caches. Atlus logos, fonts, music and sound effects are not used.
