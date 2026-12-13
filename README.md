@@ -1,71 +1,141 @@
+<p align="center">
+  <img src="public/icons/icon.svg" alt="One More!" width="96" height="96" />
+</p>
+
 # One More!
 
-An unofficial Persona 5-style turn-based battle simulator — phone-first PWA, built with React 19 + TypeScript + Vite and custom CSS (no Tailwind).
+[![Live](https://img.shields.io/badge/live-one--more.humza.website-e60012?style=flat-square)](https://one-more.humza.website)
+[![Deploy](https://github.com/Hum2a/one-more/actions/workflows/deploy-cloudflare.yml/badge.svg)](https://github.com/Hum2a/one-more/actions/workflows/deploy-cloudflare.yml)
+[![React](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=black)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Vite](https://img.shields.io/badge/Vite-8-646cff?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020?style=flat-square&logo=cloudflare&logoColor=white)](https://workers.cloudflare.com)
 
-**Unofficial fan project, not affiliated with Atlus.** Character, Persona, shadow and skill names and game facts belong to their owners. Presentation, writing and audio here are original; battle silhouettes ship as original SVG sprites. Official Persona 5 artwork is **not stored in this repository**. Deployed builds (and local machines with `P5_ASSETS_KEY`) pull Humza’s privately licensed asset set from `@hum2a/persona5-assets` at build/dev time into a gitignored `public/p5/` folder; forks and CI without the key keep the SVG sprites automatically. Logos, fonts, music and sound effects from Atlus are not used — every sound is synthesized live with WebAudio.
+**Hit a weakness. Take One More. Pass the baton. Finish with an All-Out Attack.**
 
-## Play
+Phone-first turn-based battle simulator in the spirit of Persona 5 — a portrait PWA you can install, with a seeded combat engine underneath and theatrical UI on top.
 
-- **Quick Battle** — a random team of three shadows.
-- **Wave Mode** — escalating shadow teams; party HP/SP carry over with a partial restore between waves.
-- **Boss fights** — The Reaper (weakness rotates every round) or Alice (summons guests, charges a huge blast, enrages when hurt).
-- Pick any four of the eight Phantom Thieves (Joker, Skull, Panther, Mona, Fox, Queen, Noir, Crow), each with their initial Persona, real skills and affinities.
-- Difficulty (Easy / Normal / Hard) scales shadow stats and how eagerly the AI hunts your weaknesses.
+**Play now → [one-more.humza.website](https://one-more.humza.website)**
 
-## Battle rules
+---
 
-Battles play out on screen in an arena — party below, shadows above, every unit an original SVG sprite with idle motion, attack lunges, Persona apparitions, element effects and damage popups. Before each fight a **team preview** shows both sides; tap any unit, in preview or mid-battle, to inspect stats, skills, passives and affinities. Enemy affinities start hidden (`???`), reveal as you hit them, and can be fully revealed with the free **Analyze** action. The battle log is persistent and scrollable.
+## What it is
 
-- Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty.
-- Affinities: weak / resist / null / drain / repel. Almighty ignores affinities and barriers.
-- **Joker is a Wild Card**: he carries a stock of Personas (Arsène, Pixie, Jack-o'-Lantern, Silky, Berith, Archangel to start; recruited shadows join the stock) and can switch once per turn before acting — stats, affinities, skills and passives change with the Persona. Other Thieves keep their fixed Persona. Simplification: Joker's HP/SP pools stay his own across switches.
-- **Guns** use limited ammo per battle (reloaded between waves); **Down Shot** guarantees one knockdown, once per battle.
-- **Instant kill** (Hama/Mudo lines) is Luck-based, boosted against weakness, blocked by null/drain, and can be repelled back. **Barriers** Tetrakarn/Makarakarn reflect one physical/gun or magic hit.
-- **Ailments**: burn, shock, freeze, dizzy, sleep, confuse, fear, despair, rage and brainwash, with Technical follow-ups (burn→Wind/Nuke, shock/freeze→Physical/Gun, mental ailments→Psy). Sleep skips turns and invites crits; fear can make shadows flee; despair drains SP and kills if it runs its course; rage auto-attacks; brainwash turns a unit on anyone; confuse may throw yen or waste the turn.
-- **Passives**: Counter/High Counter, Apt Pupil, Regenerate/Invigorate, Dodge/Angelic Grace evasion, Resist/Null passives, Arms/Spell Master cost halves.
-- **Accuracy/evasion** uses skill accuracy, agility buffs/debuffs, stat difference, ailment modifiers and evasion passives.
-- **Escape** is chance-based (agility and difficulty) and impossible against bosses.
-- Weakness hits and criticals knock a target down and grant **One More**. During One More you can act again or **Baton Pass** to an ally who hasn't acted — each pass rank adds power and restores SP.
-- Down every shadow for a **Hold Up**, then finish with an **All-Out Attack**, let them up, or **negotiate**: demand yen, demand an item, or recruit the shadow as a Persona card that teaches Joker a skill for the run. Shadow personalities (timid / gloomy / upbeat / irritable) and wounds change the odds; refusal gives the shadows free turns.
-- **Guard** halves damage, blocks knockdown, and restores a little SP (a deliberate simulator choice — it keeps SP economies moving without items).
-- Buffs/debuffs (attack, defence, agility) last three turns. Burn, shock, freeze and dizzy can afflict either side; matching follow-ups deal **Technical** damage and knock down.
-- **Charge / Concentrate** multiply the next physical / magic attack by 2.5×. Multi-hit skills (Double Fangs, Swift Strike, Rampage, Triple Down and friends) strike repeatedly.
-- Battles and negotiation earn **yen**, persisted on-device with your item stock. Spend it in the **item shop** (home screen and between waves) on Medicine, Snuff Soul, Revival Bead, Amrita Soda, Life Ointment and Soul Food.
-- **Themes**: Persona 5 (default), Persona 3 deep-blue moonlight, and Persona 4 bright-yellow TV — menus, banners, sound voicings and the battle groove follow your pick.
-- After a battle, **share a result card** PNG rendered on-device in your active theme (Web Share API with download fallback).
+Unofficial fan project, **not affiliated with Atlus**. Character, Persona, shadow and skill names and game facts belong to their owners. Presentation, writing and audio in this repo are original.
 
-## Develop
+Battle silhouettes ship as original SVG sprites in `src/components/Sprites.tsx`. Official Persona 5 artwork is **never committed**. Deployed builds (and local machines with `P5_ASSETS_KEY`) pull Humza’s privately licensed set from [`@hum2a/persona5-assets`](https://www.npmjs.com/package/@hum2a/persona5-assets) at build/dev time into a gitignored `public/p5/` folder. Forks, CI and agents without the key keep the SVG sprites automatically. Atlus logos, fonts, music and SFX are not used — every sound is synthesized live with Web Audio.
+
+## Features
+
+- **Quick Battle** — a random team of three shadows
+- **Wave Mode** — escalating teams; party HP/SP carry over with a partial restore between waves
+- **Boss fights** — The Reaper (weakness rotates every round) or Alice (summons, charges, enrages)
+- **Party of four** from eight Phantom Thieves (Joker, Skull, Panther, Mona, Fox, Queen, Noir, Crow), each with their initial Persona, real skills and affinities
+- **Difficulty** Easy / Normal / Hard — scales shadow stats and how eagerly the AI hunts weaknesses
+- **Arena UI** — team preview, inspect panels, affinity discovery (`???` → revealed), persistent battle log, idle motion, attack lunges, Persona apparitions, element FX and damage popups
+- **One More / Baton Pass / Hold Up / All-Out Attack** — knockdown chains, pass ranks, and finishers
+- **Negotiation** — demand yen, demand an item, or recruit a shadow as a Persona card for Joker; personalities and wounds change the odds
+- **Joker Wild Card** — switch Personas once per turn (stock grows from recruits); other Thieves keep a fixed Persona
+- **Guns & ammo**, **Down Shot**, **instant kill** (Hama/Mudo), **barriers**, **ailments** + Technicals, **passives**, accuracy/evasion, and chance-based escape (blocked on bosses)
+- **Yen wallet + item shop** persisted on-device (Medicine, Snuff Soul, Revival Bead, Amrita Soda, Life Ointment, Soul Food)
+- **Themes** — Persona 5 (default), Persona 3 moonlight, Persona 4 TV yellow — menus, banners, sound voicings and battle groove follow your pick
+- **Share card** — on-device PNG result card via Web Share (download fallback)
+- **Licensed art pull** — optional curated WebP set (portraits, All-Out cards, Persona apparitions, title/menu/victory art) when `P5_ASSETS_KEY` is present
+
+### Battle rules (short)
+
+Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty. Affinities: weak / resist / null / drain / repel (Almighty ignores affinities and barriers). Weakness hits and criticals knock down and grant **One More**; down every shadow for a **Hold Up**. Guard halves damage, blocks knockdown, and restores a little SP. Buffs/debuffs last three turns. Charge / Concentrate multiply the next physical / magic hit by 2.5×. Multi-hit skills strike repeatedly.
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| UI | React 19 + TypeScript, custom CSS (no Tailwind), 430px portrait PWA |
+| Build | Vite 8, optional Sharp WebP pipeline |
+| Engine | Seeded `src/game/engine.ts` combat engine — `state + action → new state + events` |
+| Data | `src/game/data.ts` — real names/skills/affinities, original flavour text only |
+| Art | SVG fallbacks + optional `@hum2a/persona5-assets` pull (`scripts/p5-assets.mjs`) |
+| Audio | Synthesized Web Audio in `src/lib/audio.ts` (music off by default, mute toggle) |
+| Host | Cloudflare Worker `one-more` serving `dist/` as static assets (SPA fallback) |
+
+## Setup
+
+Node 22+ recommended (matches the Deploy workflow).
 
 ```bash
-npm install
-npm run dev        # pulls licensed art when P5_ASSETS_KEY is set, then Vite
-npm run assets     # optional: pull + WebP optimise + regenerate art index
-npm run test       # battle-engine tests (seeded RNG)
-npm run typecheck
-npm run lint
-npm run build
-npm run preview
+git clone https://github.com/Hum2a/one-more.git
+cd one-more
+npm ci
+npm run dev
 ```
 
-Set `P5_ASSETS_KEY` in the environment or in a gitignored `.env.local` to download the curated official art set before `dev` / `build`. Without the key the pull exits cleanly and the game uses the original SVG sprites. Pulled files live under `public/p5/` (gitignored) and are resized to WebP for the phone-first PWA; the service worker does not precache them.
+Open the URL Vite prints.
 
-The battle engine (`src/game/engine.ts`) is pure TypeScript with a seeded RNG: `state + action → new state + events`. Roster and skill data live in `src/game/data.ts`; all flavour text is written for this project.
+### Licensed art (optional)
+
+Set `P5_ASSETS_KEY` in the environment or in a gitignored `.env.local`:
+
+```bash
+# .env.local — never commit this file
+P5_ASSETS_KEY=your-licence-key
+```
+
+Then `npm run assets` (also runs automatically as `predev` / `prebuild`):
+
+| Key state | Behaviour |
+| --- | --- |
+| Missing | Exit 0, null art index → original SVG sprites |
+| Present & valid | Download curated set → WebP under `public/p5/` → regenerate `src/game/p5AssetIndex.generated.ts` |
+| Present & rejected | Exit 1 (fail the build) |
+
+Pulled files are gitignored. The service worker does **not** precache `/p5/` (keeps the PWA cache small). Never commit asset images, models or zips; never print the key.
+
+## Scripts
+
+| Script | Purpose |
+| --- | --- |
+| `npm run assets` | Pull + WebP optimise + regenerate art index (SVG-fallback index without a key) |
+| `npm run dev` | `predev` assets, then Vite |
+| `npm run build` | `prebuild` assets, then `tsc -b` + Vite production build |
+| `npm run preview` | Serve the production build locally |
+| `npm run test` | Vitest — engine + art helpers (seeded RNG) |
+| `npm run test:watch` | Vitest watch mode |
+| `npm run typecheck` | `tsc -b` |
+| `npm run lint` | oxlint |
+| `npm run deploy` | `wrangler deploy -c wrangler.worker.toml` (uploads current `dist/`) |
+
+Verify before shipping: `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build`, then `npm run preview`.
 
 ## Deploy
 
-The app is served only by the Cloudflare Worker at https://one-more.humza.website. The URL prefix is `BASE_PATH` in `vite.config.ts` and defaults to `/`. The workflow never prints secret values, and `wrangler.worker.toml` has no account id.
+Live only at **[https://one-more.humza.website](https://one-more.humza.website)**. `BASE_PATH` in `vite.config.ts` defaults to `/`. `workers.dev` and preview URLs are off. The workflow never prints secret values; `wrangler.worker.toml` has no account id.
 
-**Cloudflare** — `.github/workflows/deploy-cloudflare.yml` (Actions name **Deploy**) is dispatch-only. A push does not run it. Actions → **Deploy** → **Run workflow**. It tests, builds with `BASE_PATH=/`, and deploys the Worker `one-more` (`wrangler deploy -c wrangler.worker.toml`). That Worker serves `dist/` as static assets, with SPA fallback, at https://one-more.humza.website (custom domain on the zone `humza.website`). `workers.dev` and preview URLs are off.
+**Cloudflare** — [`.github/workflows/deploy-cloudflare.yml`](./.github/workflows/deploy-cloudflare.yml) (Actions name **Deploy**) is **dispatch-only**. A push does not publish. Actions → **Deploy** → **Run workflow**. It tests, pulls art with `secrets.P5_ASSETS_KEY` when set, builds with `BASE_PATH=/`, and deploys Worker `one-more`.
 
-Repository secrets for the Worker deploy:
+Repository secrets:
 
-- `CLOUDFLARE_API_TOKEN`
-- `CLOUDFLARE_ACCOUNT_ID`
-- `P5_ASSETS_KEY` — licence key for `@hum2a/persona5-assets` (build-time only; art is not committed)
+| Secret | Used for |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Wrangler deploy |
+| `CLOUDFLARE_ACCOUNT_ID` | Wrangler deploy |
+| `P5_ASSETS_KEY` | Build-time `@hum2a/persona5-assets` pull (optional locally; set in Actions for licensed production art) |
 
-From a machine, after `npx wrangler login` or with those variables in the shell (build for the site root first; `npm run deploy` uploads `dist/` as it is):
+From a logged-in machine:
 
 ```bash
 BASE_PATH=/ npm run build
 npm run deploy
 ```
+
+## Related projects
+
+| Project | URL |
+| --- | --- |
+| **One More!** (this game) | [one-more.humza.website](https://one-more.humza.website) |
+| Persona 5 asset / reference site | [p5.humza.website](https://p5.humza.website) |
+| Specimen Archive (motion playground) | [playground.humza.website](https://playground.humza.website) |
+| Humza’s site | [humza.website](https://humza.website) |
+
+## Licence
+
+Unofficial fan project, **not affiliated with Atlus**. Character, Persona, shadow and skill names and game facts belong to their owners. Presentation, writing and audio in this repository are original; battle silhouettes ship as original SVG sprites. Official Persona 5 artwork is **not stored here** — it is pulled only with a private licence key via `@hum2a/persona5-assets` and must not be redistributed from forks or CI caches. Atlus logos, fonts, music and sound effects are not used.
