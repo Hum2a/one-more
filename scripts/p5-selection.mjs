@@ -2,9 +2,10 @@
  * One More! slots → @hum2a/persona5-assets manifest ids.
  *
  * 2D stills first. Roster characters with no still but a model zip are pulled
- * at build time; a real image inside the zip becomes the WebP still. Characters
- * with neither a still nor a zip stay empty frames — never a stand-in (Alice
- * Hiiragi is not Alice the demon; Joker/Pixie showtime is not Pixie).
+ * at build time; a real image inside the zip becomes the WebP still. The
+ * in-game roster only includes Personas that have a still or a usable zip —
+ * never a stand-in (Alice Hiiragi is not a Persona; Joker/Pixie showtime is
+ * not Pixie). Zorro has no still or zip; Mona uses Mercurius concept art.
  */
 
 import { list } from '@hum2a/persona5-assets'
@@ -55,6 +56,23 @@ export const ART_SELECTION = [
   { slot: 'persona.johanna', assetId: 'art-persona-5-personas-p5-johanna', maxEdge: 720, note: 'Johanna' },
   { slot: 'persona.milady', assetId: 'art-persona-5-personas-p5milady', maxEdge: 720, note: 'Milady' },
   { slot: 'persona.robin-hood', assetId: 'art-persona-5-personas-robin-hood-official-art', maxEdge: 720, note: 'Robin Hood' },
+  { slot: 'persona.mercurius', assetId: 'art-persona-5-personas-mecurius-concept-art-p5', maxEdge: 720, note: 'Mercurius (Zorro’s Magician evolution; closest licensed still)' },
+
+  // —— Roster Personas with 2D stills (battle + recruit use shadow.* slots) ——
+  { slot: 'shadow.cendrillon', assetId: 'art-persona-5-royal-personas-p5rcendrillon', maxEdge: 720, note: 'Cendrillon' },
+  { slot: 'shadow.diego', assetId: 'art-persona-5-royal-personas-diego', maxEdge: 640, note: 'Diego' },
+  { slot: 'shadow.gorokichi', assetId: 'art-persona-5-royal-personas-p5rgorokichi', maxEdge: 720, note: 'Gorokichi' },
+  { slot: 'shadow.lucy', assetId: 'art-persona-5-royal-personas-lucyp5r', maxEdge: 720, note: 'Lucy' },
+  { slot: 'shadow.loki', assetId: 'art-persona-5-personas-loki-p5', maxEdge: 720, note: 'Loki' },
+  { slot: 'shadow.necronomicon', assetId: 'art-persona-5-personas-p5-necronomicon', maxEdge: 720, note: 'Necronomicon' },
+  { slot: 'shadow.fafnir', assetId: 'art-persona-5-royal-personas-fafnir', maxEdge: 720, note: 'Fafnir' },
+  { slot: 'shadow.hereward', assetId: 'art-persona-5-royal-personas-hereward-awakened', maxEdge: 720, note: 'Hereward' },
+  { slot: 'shadow.lucifer', assetId: 'art-spin-offs-persona-5-strikers-other-official-images-lucifer-p5s', maxEdge: 720, note: 'Lucifer' },
+  { slot: 'shadow.celestine', assetId: 'art-persona-5-royal-personas-p5rcelestine', maxEdge: 720, note: 'Celestine' },
+  { slot: 'shadow.pandora', assetId: 'art-spin-offs-persona-5-strikers-other-official-images-p5s-pandora', maxEdge: 720, note: 'Pandora' },
+  { slot: 'shadow.valjean', assetId: 'art-spin-offs-persona-5-strikers-other-official-images-p5s-valjean', maxEdge: 720, note: 'Valjean' },
+  { slot: 'shadow.ella', assetId: 'art-persona-5-royal-personas-p5r-ella', maxEdge: 720, note: 'Ella' },
+  { slot: 'shadow.satanael', assetId: 'art-persona-5-personas-satanael', maxEdge: 720, note: 'Satanael' },
 
   // —— UI moments ——
   { slot: 'ui.titleBg', assetId: 'art-spin-offs-persona-5-strikers-wallpapers-p5s-wallpaper-joker-sp', maxEdge: 1280, note: 'Portrait phone wallpaper for title' },
@@ -64,31 +82,15 @@ export const ART_SELECTION = [
 ]
 
 /**
- * Shadow / recruited-Persona / Zorro slots that have no 2D still.
- * `names` are matched exactly against a model entry's character field.
+ * Roster characters with no 2D still. `names` match a model entry's character field exactly.
  */
 export const MODEL_TARGETS = [
-  { slot: 'shadow.pixie', names: ['Pixie'], personaNames: ['Pixie'] },
-  { slot: 'shadow.jack-o-lantern', names: ["Jack-o'-Lantern", 'Jack-o-Lantern'], personaNames: ["Jack-o'-Lantern"] },
-  { slot: 'shadow.bicorn', names: ['Bicorn'] },
-  { slot: 'shadow.silky', names: ['Silky'], personaNames: ['Silky'] },
-  { slot: 'shadow.berith', names: ['Berith'], personaNames: ['Berith'] },
-  { slot: 'shadow.eligor', names: ['Eligor'] },
-  { slot: 'shadow.archangel', names: ['Archangel'], personaNames: ['Archangel'] },
-  { slot: 'shadow.nue', names: ['Nue'] },
-  { slot: 'shadow.rakshasa', names: ['Rakshasa'] },
-  { slot: 'shadow.succubus', names: ['Succubus'] },
+  { slot: 'shadow.slime', names: ['Slime'], personaNames: ['Slime'] },
   { slot: 'shadow.jack-frost', names: ['Jack Frost'], personaNames: ['Jack Frost'] },
-  { slot: 'shadow.pyro-jack', names: ['Pyro Jack'] },
-  { slot: 'shadow.kelpie', names: ['Kelpie'] },
-  { slot: 'shadow.obariyon', names: ['Obariyon'] },
-  { slot: 'shadow.cait-sith', names: ['Cait Sith'] },
-  { slot: 'shadow.high-pixie', names: ['High Pixie'] },
-  { slot: 'shadow.shiki-ouji', names: ['Shiki-Ouji', 'Shiki Ouji'] },
-  { slot: 'shadow.kin-ki', names: ['Kin-Ki', 'Kin Ki'] },
-  { slot: 'shadow.alice', names: ['Alice'] },
-  { slot: 'shadow.reaper', names: ['The Reaper', 'Reaper'] },
-  { slot: 'persona.zorro', names: ['Zorro'], personaNames: ['Zorro'] },
+  { slot: 'shadow.mothman', names: ['Mothman'], personaNames: ['Mothman'] },
+  { slot: 'shadow.black-frost', names: ['Black Frost'], personaNames: ['Black Frost'] },
+  { slot: 'shadow.quetzalcoatl', names: ['Quetzalcoatl'], personaNames: ['Quetzalcoatl'] },
+  { slot: 'shadow.satan', names: ['Satan'], personaNames: ['Satan'] },
 ]
 
 function modelHitsForName(name) {
@@ -150,16 +152,25 @@ const personaSlots = {
   Arsene: 'persona.arsene',
   'Captain Kidd': 'persona.captain-kidd',
   Carmen: 'persona.carmen',
-  Zorro: null,
+  Mercurius: 'persona.mercurius',
   Goemon: 'persona.goemon',
   Johanna: 'persona.johanna',
   Milady: 'persona.milady',
   'Robin Hood': 'persona.robin-hood',
-  Pixie: null,
-  "Jack-o'-Lantern": null,
-  Silky: null,
-  Berith: null,
-  Archangel: null,
+  Cendrillon: 'shadow.cendrillon',
+  Diego: 'shadow.diego',
+  Gorokichi: 'shadow.gorokichi',
+  Lucy: 'shadow.lucy',
+  Loki: 'shadow.loki',
+  Necronomicon: 'shadow.necronomicon',
+  Fafnir: 'shadow.fafnir',
+  Hereward: 'shadow.hereward',
+  Lucifer: 'shadow.lucifer',
+  Celestine: 'shadow.celestine',
+  Pandora: 'shadow.pandora',
+  Valjean: 'shadow.valjean',
+  Ella: 'shadow.ella',
+  Satanael: 'shadow.satanael',
 }
 
 const selectedSlots = new Set(SELECTION.map((pick) => pick.slot))
@@ -168,5 +179,5 @@ for (const target of MODEL_TARGETS) {
   for (const name of target.personaNames ?? []) personaSlots[name] = target.slot
 }
 
-/** Persona display name → slot. null means no still and no model zip. */
+/** Persona display name → slot. Every in-game Persona maps to a real still or zip. */
 export const PERSONA_NAME_TO_SLOT = personaSlots

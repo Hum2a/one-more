@@ -9,7 +9,9 @@ vi.mock('../game/p5AssetIndex.generated', () => ({
     'party.joker.allOut': 'p5/opt/party-joker-allOut.webp',
     'party.skull.allOut': null,
     'persona.arsene': 'p5/opt/persona-arsene.webp',
+    'persona.mercurius': 'p5/opt/persona-mercurius.webp',
     'persona.carmen': null,
+    'shadow.cendrillon': 'p5/opt/shadow-cendrillon.webp',
     'ui.titleBg': 'p5/opt/ui-titleBg.webp',
     'ui.menuBg': null,
     'ui.victory': null,
@@ -20,8 +22,8 @@ vi.mock('../game/p5AssetIndex.generated', () => ({
   PERSONA_NAME_TO_SLOT: {
     'Arsène': 'persona.arsene',
     Carmen: 'persona.carmen',
-    Zorro: null,
-    Pixie: null,
+    Mercurius: 'persona.mercurius',
+    Cendrillon: 'shadow.cendrillon',
     'Jack Frost': 'shadow.jack-frost',
   },
 }))
@@ -58,17 +60,17 @@ describe('p5Art resolution', () => {
   it('maps Persona names to art slots and leaves manifest gaps empty', () => {
     expect(personaArtSlot('Arsène')).toBe('persona.arsene')
     expect(resolvePersonaArt('Arsène')).toMatch(/persona-arsene\.webp$/)
-    expect(personaArtSlot('Zorro')).toBeNull()
-    expect(resolvePersonaArt('Zorro')).toBeNull()
-    expect(personaArtSlot('Pixie')).toBeNull()
+    expect(personaArtSlot('Mercurius')).toBe('persona.mercurius')
+    expect(resolvePersonaArt('Mercurius')).toMatch(/persona-mercurius\.webp$/)
+    expect(personaArtSlot('Cendrillon')).toBe('shadow.cendrillon')
     expect(resolvePersonaArt('Carmen')).toBeNull()
     expect(resolvePersonaArt(undefined)).toBeNull()
   })
 
   it('resolves Shadow art only when the index lists that id', () => {
     expect(resolveShadowArt('jack-frost')).toMatch(/shadow-jack-frost\.webp$/)
+    expect(resolveShadowArt('cendrillon')).toMatch(/shadow-cendrillon\.webp$/)
     expect(resolveShadowArt('pixie')).toBeNull()
-    expect(resolveShadowArt('reaper')).toBeNull()
   })
 
   it('maps Jack Frost persona names onto the Shadow still from the model zip', () => {

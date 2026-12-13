@@ -41,29 +41,36 @@ describe('licensed art selection', () => {
     }
   })
 
-  it('maps a model zip when the roster character has one, and leaves true gaps empty', () => {
+  it('covers every in-game Shadow and Persona with a still or a model zip', () => {
     expect(findModelForName('Jack Frost')?.id).toBeTruthy()
-    expect(findModelForName('Berith')).toBeNull()
-    expect(findModelForName('Archangel')).toBeNull()
-    expect(findModelForName('Kelpie')).toBeNull()
-    expect(findModelForName('Pixie')).toBeNull()
+    expect(findModelForName('Slime')?.id).toBeTruthy()
+    expect(findModelForName('Satan')?.id).toBeTruthy()
     expect(findModelForName('Zorro')).toBeNull()
-    expect(findModelForName('Alice')).toBeNull()
+    expect(findModelForName('Pixie')).toBeNull()
     const slots = new Set(SELECTION.map((pick) => pick.slot))
     expect(slots.has('shadow.jack-frost')).toBe(true)
     expect(MODEL_SELECTION.some((pick) => pick.slot === 'shadow.jack-frost')).toBe(true)
     expect(PERSONA_NAME_TO_SLOT['Jack Frost']).toBe('shadow.jack-frost')
-    for (const name of ['Zorro', 'Pixie', "Jack-o'-Lantern", 'Silky', 'Berith', 'Archangel']) {
-      expect(PERSONA_NAME_TO_SLOT[name]).toBeNull()
-    }
+    expect(PERSONA_NAME_TO_SLOT.Mercurius).toBe('persona.mercurius')
+    expect(slots.has('persona.mercurius')).toBe(true)
     for (const persona of JOKER_PERSONAS) {
-      expect(persona.name in PERSONA_NAME_TO_SLOT).toBe(true)
+      const slot = PERSONA_NAME_TO_SLOT[persona.name]
+      expect(slot, persona.name).toBeTruthy()
+      expect(slots.has(slot!)).toBe(true)
+    }
+    for (const member of PARTY) {
+      if (!member.persona) continue
+      const slot = PERSONA_NAME_TO_SLOT[member.persona]
+      expect(slot, member.persona).toBeTruthy()
+      expect(slots.has(slot!)).toBe(true)
     }
     for (const shadow of SHADOWS) {
-      const target = MODEL_TARGETS.find((item) => item.slot === `shadow.${shadow.id}`)
-      expect(target, shadow.id).toBeTruthy()
-      const hasModel = target!.names.some((name) => findModelForName(name))
-      expect(slots.has(`shadow.${shadow.id}`)).toBe(hasModel)
+      expect(slots.has(`shadow.${shadow.id}`), shadow.id).toBe(true)
+      const personaSlot = PERSONA_NAME_TO_SLOT[shadow.name]
+      expect(personaSlot, shadow.name).toBe(`shadow.${shadow.id}`)
+    }
+    for (const target of MODEL_TARGETS) {
+      expect(target.names.some((name) => findModelForName(name)), target.slot).toBe(true)
     }
   })
 
@@ -107,7 +114,7 @@ describe('deploy art gate', () => {
       '}',
       'export const P5_ART_AVAILABLE = true',
       'export const PERSONA_NAME_TO_SLOT = {',
-      '  Zorro: null,',
+      '  Mercurius: null,',
       '}',
     ].join('\n')
     expect(shippedArtStatus(ready)).toEqual({ empty: 0, filled: 1 })
@@ -117,7 +124,7 @@ describe('deploy art gate', () => {
   })
 
   it('refuses to scan the whole file when the index markers are missing', () => {
-    expect(() => indexBlock('export const PERSONA_NAME_TO_SLOT = { Zorro: null, }\n')).toThrow(/P5_ART_INDEX/)
+    expect(() => indexBlock('export const PERSONA_NAME_TO_SLOT = { Mercurius: null, }\n')).toThrow(/P5_ART_INDEX/)
   })
 
   it('accepts a real file and rejects a directory or a missing path', () => {

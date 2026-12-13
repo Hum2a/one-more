@@ -29,7 +29,7 @@ Character sprites, portraits, All-Out cards, Persona stills and menu backgrounds
 
 - **Quick Battle** — a random team of three shadows
 - **Wave Mode** — escalating teams; party HP/SP carry over with a partial restore between waves
-- **Boss fights** — The Reaper (weakness rotates every round) or Alice (summons, charges, enrages)
+- **Boss fights** — Satan (weakness rotates every round) or Satanael (summons, charges, enrages)
 - **Party of four** from eight Phantom Thieves (Joker, Skull, Panther, Mona, Fox, Queen, Noir, Crow), each with their initial Persona, real skills and affinities
 - **Difficulty** Easy / Normal / Hard — scales shadow stats and how eagerly the AI hunts weaknesses
 - **Arena UI** — team preview, inspect panels, affinity discovery (`???` → revealed), persistent battle log, idle motion, attack lunges, Persona apparitions, element FX and damage popups
@@ -92,7 +92,7 @@ P5_ASSETS_KEY=your-licence-key
 
 `npm run deploy` rebuilds first, then refuses to upload unless every index slot is filled and the matching file is in `dist/`. Pulled files are gitignored. The service worker precaches only the app shell; `/p5/` loads when an image asks for it and is kept in a separate runtime cache. Team portraits and the battle backdrop use lazy loading. Never commit asset images, models or zips; never print the key.
 
-Roster characters with no 2D still but a model zip (Jack Frost in `@hum2a/persona5-assets` 2.0.0) are downloaded at build time. The zip is extracted in a gitignored cache and a real image already inside it (preview or albedo, never a drawn copy) is converted to WebP. Zorro, Joker’s recruited Personas (Pixie, Jack-o'-Lantern, Silky, Berith, Archangel), and the rest of the Shadow roster have neither a still nor a zip in this package, so they stay empty frames. Alice Hiiragi and the Joker/Pixie showtime are different pictures and are not used as stand-ins. Raw zips stay out of `public/` so they are not uploaded.
+The Shadow roster and Joker’s recruitable stock only include Personas that have a 2D still or a model zip in `@hum2a/persona5-assets`. Model zips are extracted in a gitignored cache and a real image already inside (preview or albedo, never a drawn copy) is converted to WebP. Mona’s Persona is Mercurius (concept still) because Zorro has neither a still nor a zip. Alice Hiiragi and the Joker/Pixie showtime are different pictures and are not used as stand-ins. Raw zips stay out of `public/` so they are not uploaded.
 
 ## Scripts
 
