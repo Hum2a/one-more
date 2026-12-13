@@ -106,9 +106,16 @@ describe('deploy art gate', () => {
   })
 
   it('accepts a real file and rejects a directory or a missing path', () => {
-    const pathOf = (relative: string) => decodeURIComponent(new URL(relative, import.meta.url).pathname)
+    const pathOf = (relative: string) => nativeFilePath(new URL(relative, import.meta.url).pathname)
     expect(isRegularFile(pathOf('../../package.json'))).toBe(true)
     expect(isRegularFile(pathOf('../../scripts'))).toBe(false)
     expect(isRegularFile(pathOf('../../scripts/no-such-art.webp'))).toBe(false)
+    expect(nativeFilePath('/C:/repo/package.json')).toBe('C:/repo/package.json')
+    expect(nativeFilePath('/repo/package.json')).toBe('/repo/package.json')
   })
 })
+
+function nativeFilePath(pathname: string) {
+  const path = decodeURIComponent(pathname)
+  return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path
+}
