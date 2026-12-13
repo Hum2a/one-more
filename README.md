@@ -84,12 +84,13 @@ P5_ASSETS_KEY=your-licence-key
 
 | Key state | Behaviour |
 | --- | --- |
-| Missing, local dev or a non-CI build | Exit 0, null art index → empty frames (no drawn characters) |
-| Missing, CI or `P5_ASSETS_REQUIRED=1` | Exit 1 with a short explanation. The Deploy workflow always sets this. |
+| Missing, `npm run dev` (including when `CI` is set) | Exit 0, because `predev` passes `--allow-missing`. Empty frames (no drawn characters) |
+| Missing, a non-CI `npm run build` | Exit 0, null art index → empty frames |
+| Missing, CI `npm run build` or `P5_ASSETS_REQUIRED=1` without `--allow-missing` | Exit 1 with a short explanation. The Deploy workflow always sets this. |
 | Present & valid | Download the curated set → WebP under `public/p5/` → regenerate `src/game/p5AssetIndex.generated.ts` |
 | Present & rejected, or a selected file missing | Exit 1 (fail the build) |
 
-`npm run deploy` refuses to upload a build whose index still has empty slots. Pulled files are gitignored. The service worker precaches only the app shell; `/p5/` loads when an image asks for it and is kept in a separate runtime cache. Team portraits and the battle backdrop use lazy loading. Never commit asset images, models or zips; never print the key.
+`npm run deploy` rebuilds first, then refuses to upload unless every index slot is filled and the matching file is in `dist/`. Pulled files are gitignored. The service worker precaches only the app shell; `/p5/` loads when an image asks for it and is kept in a separate runtime cache. Team portraits and the battle backdrop use lazy loading. Never commit asset images, models or zips; never print the key.
 
 The manifest has no 2D still for Zorro, for Joker’s recruited Personas (Pixie, Jack-o'-Lantern, Silky, Berith, Archangel), or for the Shadow roster. Those slots stay empty frames. Model zips are not pulled or turned into images.
 
@@ -105,7 +106,7 @@ The manifest has no 2D still for Zorro, for Joker’s recruited Personas (Pixie,
 | `npm run test:watch` | Vitest watch mode |
 | `npm run typecheck` | `tsc -b` |
 | `npm run lint` | oxlint |
-| `npm run deploy` | `wrangler deploy -c wrangler.worker.toml` (uploads current `dist/`) |
+| `npm run deploy` | Rebuild, confirm `dist/` contains every indexed art file, then `wrangler deploy -c wrangler.worker.toml` |
 
 Verify before shipping: `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build`, then `npm run preview`.
 

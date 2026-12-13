@@ -3,15 +3,18 @@ import spritesSource from '../components/Sprites.tsx?raw'
 import { describe, expect, it } from 'vitest'
 import { JOKER_PERSONAS, PARTY, SHADOWS } from '../game/data'
 import { MAX_BYTES, PERSONA_NAME_TO_SLOT, SELECTION } from '../../scripts/p5-selection.mjs'
-import { artPullPlan } from '../../scripts/p5-assets-policy.mjs'
-import { nullSlotCount, shippedArtStatus } from '../../scripts/require-shipped-art.mjs'
+import { artPullPlan, artPullPlanFromEnv } from '../../scripts/p5-assets-policy.mjs'
+import { indexBlock, missingArtFiles, nullSlotCount, quotedArtPaths, shippedArtStatus } from '../../scripts/require-shipped-art.mjs'
 
 describe('licensed art selection', () => {
   it('points every slot at a real art file under the size cap', () => {
     const slots = new Set<string>()
+    const assetIds = new Set<string>()
     for (const pick of SELECTION) {
       expect(slots.has(pick.slot), pick.slot).toBe(false)
+      expect(assetIds.has(pick.assetId), pick.assetId).toBe(false)
       slots.add(pick.slot)
+      assetIds.add(pick.assetId)
       const entry = find(pick.assetId)
       expect(entry, `${pick.slot} → ${pick.assetId}`).toBeTruthy()
       expect(entry?.type).toBe('art')
@@ -37,7 +40,9 @@ describe('licensed art selection', () => {
   })
 
   it('records Personas and Shadows that have no still instead of a stand-in', () => {
-    expect(PERSONA_NAME_TO_SLOT.Zorro).toBeNull()
+    for (const name of ['Zorro', 'Pixie', "Jack-o'-Lantern", 'Silky', 'Berith', 'Archangel']) {
+      expect(PERSONA_NAME_TO_SLOT[name]).toBeNull()
+    }
     for (const persona of JOKER_PERSONAS) {
       expect(persona.name in PERSONA_NAME_TO_SLOT).toBe(true)
     }
@@ -67,6 +72,13 @@ describe('art pull policy', () => {
     expect(artPullPlan({ hasKey: false, allowMissing: false, ci: false, required: false })).toBe('empty')
     expect(artPullPlan({ hasKey: false, allowMissing: true, ci: true, required: false })).toBe('empty')
   })
+
+  it('treats padded or mixed-case CI and required flags as on', () => {
+    expect(artPullPlanFromEnv({ CI: 'True' }, [])).toBe('fail')
+    expect(artPullPlanFromEnv({ CI: ' true ' }, [])).toBe('fail')
+    expect(artPullPlanFromEnv({ CI: 'true' }, ['--allow-missing'])).toBe('empty')
+    expect(artPullPlanFromEnv({ P5_ASSETS_REQUIRED: ' YES ' }, ['--allow-missing'])).toBe('fail')
+  })
 })
 
 describe('deploy art gate', () => {
@@ -84,5 +96,12 @@ describe('deploy art gate', () => {
       '}',
     ].join('\n')
     expect(shippedArtStatus(ready)).toEqual({ empty: 0, filled: 1 })
+    expect(quotedArtPaths(ready)).toEqual(['p5/opt/party-joker-portrait.webp'])
+    expect(missingArtFiles(quotedArtPaths(ready), () => false)).toEqual(['p5/opt/party-joker-portrait.webp'])
+    expect(missingArtFiles(quotedArtPaths(ready), () => true)).toEqual([])
+  })
+
+  it('refuses to scan the whole file when the index markers are missing', () => {
+    expect(() => indexBlock('export const PERSONA_NAME_TO_SLOT = { Zorro: null, }\n')).toThrow(/P5_ART_INDEX/)
   })
 })

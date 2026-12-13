@@ -80,7 +80,7 @@ ${body}
 export const P5_ART_AVAILABLE = Object.values(P5_ART_INDEX).some((path) => path != null)
 
 /** Display name → slot. null means the manifest has no still for that Persona. */
-export const PERSONA_NAME_TO_SLOT: Record<string, P5ArtSlot | null> = {
+export const PERSONA_NAME_TO_SLOT: Partial<Record<string, P5ArtSlot | null>> = {
 ${persona}
 }
 `

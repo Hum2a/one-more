@@ -1,5 +1,5 @@
-const SHELL = 'one-more-shell-v3'
-const ART = 'one-more-art-v1'
+const SHELL = 'one-more-shell-v4'
+const ART = 'one-more-art-v2'
 
 function isHeavyAsset(url) {
   try {
@@ -8,6 +8,14 @@ function isHeavyAsset(url) {
   } catch {
     return false
   }
+}
+
+function remember(event, cacheName, request, response) {
+  if (!response || !response.ok) return
+  const copy = response.clone()
+  event.waitUntil(
+    caches.open(cacheName).then((cache) => cache.put(request, copy)).catch(() => {}),
+  )
 }
 
 self.addEventListener('install', (event) => {
@@ -22,10 +30,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return
   if (isHeavyAsset(event.request.url)) {
     event.respondWith(fetch(event.request).then((response) => {
-      if (response.ok) {
-        const copy = response.clone()
-        caches.open(ART).then((cache) => cache.put(event.request, copy))
-      }
+      remember(event, ART, event.request, response)
       return response
     }).catch(() => caches.match(event.request)))
     return
@@ -33,8 +38,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const copy = response.clone()
-        caches.open(SHELL).then((cache) => cache.put(event.request, copy))
+        remember(event, SHELL, event.request, response)
         return response
       })
       .catch(() => caches.match(event.request).then((hit) => hit || caches.match('./'))),
