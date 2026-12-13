@@ -1,0 +1,3 @@
+export function indexBlock(source: string): string
+export function nullSlotCount(source: string): number
+export function shippedArtStatus(source: string): { empty: number; filled: number }

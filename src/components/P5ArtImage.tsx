@@ -1,22 +1,23 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 
 interface Props {
   src: string | null | undefined
   alt?: string
   className?: string
-  children: ReactNode
+  loading?: 'eager' | 'lazy'
+  fetchPriority?: 'high' | 'low' | 'auto'
 }
 
 /**
- * Renders official art when `src` is present and loads; otherwise the SVG/children fallback.
- * Failed loads flip to the fallback automatically (per-asset).
+ * Renders a licensed image when `src` loads. Otherwise a neutral empty frame —
+ * never a drawn character.
  */
-export function P5ArtImage({ src, alt = '', className, children }: Props) {
+export function P5ArtImage({ src, alt = '', className, loading = 'eager', fetchPriority = 'auto' }: Props) {
   const [failed, setFailed] = useState(false)
   useEffect(() => { setFailed(false) }, [src])
   const showArt = !!src && !failed
 
-  if (!showArt) return <>{children}</>
+  if (!showArt) return <span className={`art-frame ${className ?? ''}`} aria-hidden="true" />
 
   return (
     <img
@@ -24,6 +25,9 @@ export function P5ArtImage({ src, alt = '', className, children }: Props) {
       src={src}
       alt={alt}
       draggable={false}
+      loading={loading}
+      decoding="async"
+      fetchPriority={fetchPriority}
       onError={() => setFailed(true)}
     />
   )

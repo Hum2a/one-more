@@ -23,7 +23,7 @@ Phone-first turn-based battle simulator in the spirit of Persona 5 — a portrai
 
 Unofficial fan project, **not affiliated with Atlus**. Character, Persona, shadow and skill names and game facts belong to their owners. Presentation, writing and audio in this repo are original.
 
-Battle silhouettes ship as original SVG sprites in `src/components/Sprites.tsx`. Official Persona 5 artwork is **never committed**. Deployed builds (and local machines with `P5_ASSETS_KEY`) pull Humza’s privately licensed set from [`@hum2a/persona5-assets`](https://www.npmjs.com/package/@hum2a/persona5-assets) at build/dev time into a gitignored `public/p5/` folder. Forks, CI and agents without the key keep the SVG sprites automatically. Atlus logos, fonts, music and SFX are not used — every sound is synthesized live with Web Audio.
+Character sprites, portraits, All-Out cards, Persona stills and menu backgrounds are licensed Persona 5 artwork. They are **never committed**. Deployed builds pull them from [`@hum2a/persona5-assets`](https://www.npmjs.com/package/@hum2a/persona5-assets) at build time into a gitignored `public/p5/` folder. Without the licence key the UI shows a neutral empty frame — it does not draw a character. Atlus logos, fonts, music and SFX are not used — every sound is synthesized live with Web Audio.
 
 ## Features
 
@@ -40,7 +40,7 @@ Battle silhouettes ship as original SVG sprites in `src/components/Sprites.tsx`.
 - **Yen wallet + item shop** persisted on-device (Medicine, Snuff Soul, Revival Bead, Amrita Soda, Life Ointment, Soul Food)
 - **Themes** — Persona 5 (default), Persona 3 moonlight, Persona 4 TV yellow — menus, banners, sound voicings and battle groove follow your pick
 - **Share card** — on-device PNG result card via Web Share (download fallback)
-- **Licensed art pull** — optional curated WebP set (portraits, All-Out cards, Persona apparitions, title/menu/victory art) when `P5_ASSETS_KEY` is present
+- **Licensed art** — WebP sprites, portraits, All-Out cards, Persona stills, and title, menu, victory and battle backgrounds, pulled when `P5_ASSETS_KEY` is present
 
 ### Battle rules (short)
 
@@ -51,10 +51,10 @@ Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psych
 | Layer | Choice |
 | --- | --- |
 | UI | React 19 + TypeScript, custom CSS (no Tailwind), 430px portrait PWA |
-| Build | Vite 8, optional Sharp WebP pipeline |
+| Build | Vite 8, Sharp WebP pipeline |
 | Engine | Seeded `src/game/engine.ts` combat engine — `state + action → new state + events` |
 | Data | `src/game/data.ts` — real names/skills/affinities, original flavour text only |
-| Art | SVG fallbacks + optional `@hum2a/persona5-assets` pull (`scripts/p5-assets.mjs`) |
+| Art | `@hum2a/persona5-assets` pull (`scripts/p5-assets.mjs`); empty frames when the key is absent |
 | Audio | Synthesized Web Audio in `src/lib/audio.ts` (music off by default, mute toggle) |
 | Host | Cloudflare Worker `one-more` serving `dist/` as static assets (SPA fallback) |
 
@@ -71,7 +71,7 @@ npm run dev
 
 Open the URL Vite prints.
 
-### Licensed art (optional)
+### Licensed art
 
 Set `P5_ASSETS_KEY` in the environment or in a gitignored `.env.local`:
 
@@ -80,21 +80,24 @@ Set `P5_ASSETS_KEY` in the environment or in a gitignored `.env.local`:
 P5_ASSETS_KEY=your-licence-key
 ```
 
-Then `npm run assets` (also runs automatically as `predev` / `prebuild`):
+`npm run dev` and `npm run build` run the pull first (`predev` allows a missing key; `prebuild` does too, unless `CI` or `P5_ASSETS_REQUIRED` is set):
 
 | Key state | Behaviour |
 | --- | --- |
-| Missing | Exit 0, null art index → original SVG sprites |
-| Present & valid | Download curated set → WebP under `public/p5/` → regenerate `src/game/p5AssetIndex.generated.ts` |
-| Present & rejected | Exit 1 (fail the build) |
+| Missing, local dev or a non-CI build | Exit 0, null art index → empty frames (no drawn characters) |
+| Missing, CI or `P5_ASSETS_REQUIRED=1` | Exit 1 with a short explanation. The Deploy workflow always sets this. |
+| Present & valid | Download the curated set → WebP under `public/p5/` → regenerate `src/game/p5AssetIndex.generated.ts` |
+| Present & rejected, or a selected file missing | Exit 1 (fail the build) |
 
-Pulled files are gitignored. The service worker does **not** precache `/p5/` (keeps the PWA cache small). Never commit asset images, models or zips; never print the key.
+`npm run deploy` refuses to upload a build whose index still has empty slots. Pulled files are gitignored. The service worker precaches only the app shell; `/p5/` loads when an image asks for it and is kept in a separate runtime cache. Team portraits and the battle backdrop use lazy loading. Never commit asset images, models or zips; never print the key.
+
+The manifest has no 2D still for Zorro, for Joker’s recruited Personas (Pixie, Jack-o'-Lantern, Silky, Berith, Archangel), or for the Shadow roster. Those slots stay empty frames. Model zips are not pulled or turned into images.
 
 ## Scripts
 
 | Script | Purpose |
 | --- | --- |
-| `npm run assets` | Pull + WebP optimise + regenerate art index (SVG-fallback index without a key) |
+| `npm run assets` | Pull + WebP optimise + regenerate art index (empty-frame index without a key, unless CI requires it) |
 | `npm run dev` | `predev` assets, then Vite |
 | `npm run build` | `prebuild` assets, then `tsc -b` + Vite production build |
 | `npm run preview` | Serve the production build locally |
@@ -110,7 +113,7 @@ Verify before shipping: `npm run test`, `npm run typecheck`, `npm run lint`, `np
 
 Live only at **[https://one-more.humza.website](https://one-more.humza.website)**. `BASE_PATH` in `vite.config.ts` defaults to `/`. `workers.dev` and preview URLs are off. The workflow never prints secret values; `wrangler.worker.toml` has no account id.
 
-**Cloudflare** — [`.github/workflows/deploy-cloudflare.yml`](./.github/workflows/deploy-cloudflare.yml) (Actions name **Deploy**) is **dispatch-only**. A push does not publish. Actions → **Deploy** → **Run workflow**. It tests, pulls art with `secrets.P5_ASSETS_KEY` when set, builds with `BASE_PATH=/`, and deploys Worker `one-more`.
+**Cloudflare** — [`.github/workflows/deploy-cloudflare.yml`](./.github/workflows/deploy-cloudflare.yml) (Actions name **Deploy**) is **dispatch-only**. A push does not publish. Actions → **Deploy** → **Run workflow**. It tests, requires `secrets.P5_ASSETS_KEY`, pulls art, builds with `BASE_PATH=/`, checks that every art slot was filled, and deploys Worker `one-more`. A missing key fails the job before anything is published.
 
 Repository secrets:
 
@@ -118,7 +121,7 @@ Repository secrets:
 | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | Wrangler deploy |
 | `CLOUDFLARE_ACCOUNT_ID` | Wrangler deploy |
-| `P5_ASSETS_KEY` | Build-time `@hum2a/persona5-assets` pull (optional locally; set in Actions for licensed production art) |
+| `P5_ASSETS_KEY` | Build-time `@hum2a/persona5-assets` pull. Required for Deploy. Optional for local dev and unit tests. |
 
 From a logged-in machine:
 
@@ -138,4 +141,4 @@ npm run deploy
 
 ## Licence
 
-Unofficial fan project, **not affiliated with Atlus**. Character, Persona, shadow and skill names and game facts belong to their owners. Presentation, writing and audio in this repository are original; battle silhouettes ship as original SVG sprites. Official Persona 5 artwork is **not stored here** — it is pulled only with a private licence key via `@hum2a/persona5-assets` and must not be redistributed from forks or CI caches. Atlus logos, fonts, music and sound effects are not used.
+Unofficial fan project, **not affiliated with Atlus**. Character, Persona, shadow and skill names and game facts belong to their owners. Writing and audio in this repository are original. Official Persona 5 artwork is **not stored here** — it is pulled only with a private licence key via `@hum2a/persona5-assets` and must not be redistributed from forks or CI caches. Atlus logos, fonts, music and sound effects are not used.
