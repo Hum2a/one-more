@@ -4,11 +4,14 @@
  */
 
 import { createRequire } from 'node:module'
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
 
 const require = createRequire(import.meta.url)
-const { extractZip } = require(join(dirname(require.resolve('@hum2a/persona5-assets/package.json')), 'lib', 'zip.js'))
+const { extractZip, readZipEntries } = require(join(dirname(require.resolve('@hum2a/persona5-assets/package.json')), 'lib', 'zip.js'))
+
+export const MAX_ZIP_ENTRIES = 400
+export const MAX_UNCOMPRESSED_BYTES = 80 * 1024 * 1024
 
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.tif', '.tiff', '.tga', '.bmp', '.gif'])
 const SKIP_RE = /(?:^|[^a-z])(normal|nrm|norm|spec|sph|spa|rough|metal|emiss|glow|ao|bump|disp|height|shadowmap|lightmap|uvlayout)(?:[^a-z]|$)/i
@@ -84,8 +87,25 @@ export function pickStillFile(root, hintName = '') {
   return pickStillFromFiles(listImageFiles(root), hintName)
 }
 
+/** Refuse a zip that would expand into too many files or too many bytes. */
+export function assertZipBounds(zipPath) {
+  const entries = readZipEntries(readFileSync(zipPath))
+  if (entries.length > MAX_ZIP_ENTRIES) {
+    throw new Error(`zip has ${entries.length} entries; refusing to extract more than ${MAX_ZIP_ENTRIES}`)
+  }
+  let uncompressed = 0
+  for (const entry of entries) {
+    uncompressed += Number(entry.uncompSize) || 0
+    if (uncompressed > MAX_UNCOMPRESSED_BYTES) {
+      throw new Error(`zip would expand past ${MAX_UNCOMPRESSED_BYTES} bytes`)
+    }
+  }
+  return entries
+}
+
 /** @param {string} zipPath @param {string} destDir */
 export function extractModelZip(zipPath, destDir) {
+  assertZipBounds(zipPath)
   if (existsSync(destDir)) rmSync(destDir, { recursive: true, force: true })
   extractZip(zipPath, destDir)
   return destDir

@@ -164,8 +164,15 @@ function emptyPaths() {
   return Object.fromEntries(SELECTION.map((pick) => [pick.slot, null]))
 }
 
+/** Previous pulls wrote archives under public/p5/raw; Vite would copy those into dist/. */
+function removeLegacyPublicRaw() {
+  const legacy = join(ROOT, 'public', 'p5', 'raw')
+  if (existsSync(legacy)) rmSync(legacy, { recursive: true, force: true })
+}
+
 async function main() {
   loadKeyFromEnvLocal()
+  removeLegacyPublicRaw()
   const plan = artPullPlanFromEnv(process.env, process.argv)
   const paths = emptyPaths()
 
@@ -224,25 +231,30 @@ async function main() {
         const ids = pick.assetIds?.length ? pick.assetIds : [pick.assetId]
         let saved = false
         for (const assetId of ids) {
-          const model = find(assetId)
-          if (!model || model.type !== 'model' || model.bytes > MAX_BYTES) continue
-          const zipPath = join(RAW_DIR, `${pick.slot.replace(/\./g, '-')}-${assetId}${extOf(model.filename)}`)
-          const status = await downloadEntry(model, zipPath)
-          if (status === 'downloaded') downloaded += 1
-          else skipped += 1
-          const extractPath = join(EXTRACT_DIR, `${pick.slot.replace(/\./g, '-')}-${assetId}`)
-          const candidates = stillCandidatesFromModelZip(zipPath, extractPath, pick.slot)
-          for (const still of candidates) {
-            try {
-              await optimise(still, outFile, pick.maxEdge)
-              paths[pick.slot] = publicPathFor(pick.slot)
-              saved = true
-              break
-            } catch {
-              /* try the next real image in the zip */
+          try {
+            const model = find(assetId)
+            if (!model || model.type !== 'model' || model.bytes > MAX_BYTES) continue
+            const zipPath = join(RAW_DIR, `${pick.slot.replace(/\./g, '-')}-${assetId}${extOf(model.filename)}`)
+            const status = await downloadEntry(model, zipPath)
+            if (status === 'downloaded') downloaded += 1
+            else skipped += 1
+            const extractPath = join(EXTRACT_DIR, `${pick.slot.replace(/\./g, '-')}-${assetId}`)
+            const candidates = stillCandidatesFromModelZip(zipPath, extractPath, pick.slot)
+            for (const still of candidates) {
+              try {
+                await optimise(still, outFile, pick.maxEdge)
+                paths[pick.slot] = publicPathFor(pick.slot)
+                saved = true
+                break
+              } catch {
+                /* try the next real image in the zip */
+              }
             }
+            if (saved) break
+          } catch (err) {
+            if (err && (err.code === 'P5_BAD_KEY' || err instanceof MissingKeyError)) throw err
+            console.warn(`persona5-assets: ${pick.slot} candidate failed, trying the next zip`)
           }
-          if (saved) break
         }
         if (!saved) {
           omitted += 1

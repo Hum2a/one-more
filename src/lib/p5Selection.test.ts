@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { JOKER_PERSONAS, PARTY, SHADOWS } from '../game/data'
 import { ART_SELECTION, findModelForName, MAX_BYTES, MODEL_SELECTION, MODEL_TARGETS, PERSONA_NAME_TO_SLOT, SELECTION } from '../../scripts/p5-selection.mjs'
 import { artPullPlan, artPullPlanFromEnv } from '../../scripts/p5-assets-policy.mjs'
-import { pickStillFromFiles, scoreStillPath } from '../../scripts/p5-model-still.mjs'
+import { MAX_UNCOMPRESSED_BYTES, MAX_ZIP_ENTRIES, pickStillFromFiles, scoreStillPath } from '../../scripts/p5-model-still.mjs'
 import { indexBlock, isRegularFile, missingArtFiles, nullSlotCount, quotedArtPaths, shippedArtStatus } from '../../scripts/require-shipped-art.mjs'
 
 describe('licensed art selection', () => {
@@ -144,5 +144,7 @@ describe('model zip still picker', () => {
       'Jack Frost/preview.png',
       'Jack Frost/body_alb.png',
     ], 'Jack Frost')).toBe('Jack Frost/preview.png')
+    expect(MAX_ZIP_ENTRIES).toBeGreaterThan(0)
+    expect(MAX_UNCOMPRESSED_BYTES).toBeGreaterThan(MAX_BYTES)
   })
 })
