@@ -1,24 +1,22 @@
 /**
  * One More! slots → @hum2a/persona5-assets manifest ids.
  *
- * Chosen with list()/find() against manifest 2.0.0 (art only, never models).
- * Standing Phantom Thief cutouts are the battle sprites. Mainline portraits
- * stay the busts. All-Out cards, Persona stills, and UI backgrounds are the
- * matching official files under the 25 MiB source cap.
- *
- * No 2D file in the manifest (empty frame, not a drawn character):
- * - Persona Zorro
- * - Recruited Personas Pixie, Jack-o'-Lantern, Silky, Berith, Archangel
- * - Every Shadow in the roster (Pixie through The Reaper). Jack Frost and a
- *   few other demons exist only as model zips, which this app does not pull
- *   or rasterise. Alice Hiiragi and the Joker/Pixie showtime are different
- *   pictures, so they are not used as stand-ins.
+ * 2D stills first. Roster characters with no still but a model zip are pulled
+ * at build time; a real image inside the zip becomes the WebP still. Characters
+ * with neither a still nor a zip stay empty frames — never a stand-in (Alice
+ * Hiiragi is not Alice the demon; Joker/Pixie showtime is not Pixie).
  */
 
-/** @typedef {{ slot: string, assetId: string, maxEdge: number, note?: string }} AssetPick */
+import { list } from '@hum2a/persona5-assets'
+import { normalizeName } from './p5-model-still.mjs'
+
+/** @typedef {{ slot: string, assetId: string, maxEdge: number, kind?: 'art' | 'model', note?: string }} AssetPick */
+
+/** Cloudflare Workers static asset per-file limit. Source files above this are skipped. */
+export const MAX_BYTES = 25 * 1024 * 1024
 
 /** @type {AssetPick[]} */
-export const SELECTION = [
+export const ART_SELECTION = [
   // —— Battle sprites (standing full-body renders) ——
   { slot: 'party.joker.sprite', assetId: 'art-spin-offs-persona-5-dancing-in-starlight-characters-p5d-the-protagonist-phantom-thief-costume', maxEdge: 640, note: 'Joker standing Phantom Thief' },
   { slot: 'party.skull.sprite', assetId: 'art-spin-offs-persona-5-dancing-in-starlight-characters-p5d-ryuji-sakamoto-phantom-thief-costume', maxEdge: 640, note: 'Skull standing Phantom Thief' },
@@ -65,11 +63,89 @@ export const SELECTION = [
   { slot: 'ui.battleBg', assetId: 'art-persona-5-promotional-and-seasonal-art-p5-stylizedtokyoskylinenight', maxEdge: 1280, note: 'Night city backdrop for the arena' },
 ]
 
-/** Cloudflare Workers static asset per-file limit. Source files above this are skipped. */
-export const MAX_BYTES = 25 * 1024 * 1024
+/**
+ * Shadow / recruited-Persona / Zorro slots that have no 2D still.
+ * `names` are matched exactly against a model entry's character field.
+ */
+export const MODEL_TARGETS = [
+  { slot: 'shadow.pixie', names: ['Pixie'], personaNames: ['Pixie'] },
+  { slot: 'shadow.jack-o-lantern', names: ["Jack-o'-Lantern", 'Jack-o-Lantern'], personaNames: ["Jack-o'-Lantern"] },
+  { slot: 'shadow.bicorn', names: ['Bicorn'] },
+  { slot: 'shadow.silky', names: ['Silky'], personaNames: ['Silky'] },
+  { slot: 'shadow.berith', names: ['Berith'], personaNames: ['Berith'] },
+  { slot: 'shadow.eligor', names: ['Eligor'] },
+  { slot: 'shadow.archangel', names: ['Archangel'], personaNames: ['Archangel'] },
+  { slot: 'shadow.nue', names: ['Nue'] },
+  { slot: 'shadow.rakshasa', names: ['Rakshasa'] },
+  { slot: 'shadow.succubus', names: ['Succubus'] },
+  { slot: 'shadow.jack-frost', names: ['Jack Frost'], personaNames: ['Jack Frost'] },
+  { slot: 'shadow.pyro-jack', names: ['Pyro Jack'] },
+  { slot: 'shadow.kelpie', names: ['Kelpie'] },
+  { slot: 'shadow.obariyon', names: ['Obariyon'] },
+  { slot: 'shadow.cait-sith', names: ['Cait Sith'] },
+  { slot: 'shadow.high-pixie', names: ['High Pixie'] },
+  { slot: 'shadow.shiki-ouji', names: ['Shiki-Ouji', 'Shiki Ouji'] },
+  { slot: 'shadow.kin-ki', names: ['Kin-Ki', 'Kin Ki'] },
+  { slot: 'shadow.alice', names: ['Alice'] },
+  { slot: 'shadow.reaper', names: ['The Reaper', 'Reaper'] },
+  { slot: 'persona.zorro', names: ['Zorro'], personaNames: ['Zorro'] },
+]
 
-/** Persona display name → slot. null means the manifest has no matching still. */
-export const PERSONA_NAME_TO_SLOT = {
+function modelHitsForName(name) {
+  const want = normalizeName(name)
+  if (!want) return []
+  const hits = list({ type: 'model' }).filter((entry) => {
+    if (!entry || entry.bytes > MAX_BYTES || entry.bytes <= 0) return false
+    return normalizeName(entry.character) === want
+  })
+  const platformScore = (platform) => (platform === 'PC' ? 3 : platform === 'PS4' ? 2 : 1)
+  hits.sort((a, b) => platformScore(b.platform) - platformScore(a.platform) || b.bytes - a.bytes)
+  return hits
+}
+
+/**
+ * Best model zip for a display name, or null. Exact character match only —
+ * "Alice" must not pick Alice Hiiragi.
+ * @param {string} name
+ */
+export function findModelForName(name) {
+  return modelHitsForName(name)[0] ?? null
+}
+
+function modelPickForTarget(target) {
+  for (const name of target.names) {
+    const hits = modelHitsForName(name)
+    if (hits.length) {
+      return {
+        slot: target.slot,
+        assetId: hits[0].id,
+        assetIds: hits.map((entry) => entry.id),
+        maxEdge: 640,
+        kind: 'model',
+        note: `${name} model zip → still from a real file inside`,
+      }
+    }
+  }
+  return null
+}
+
+/** @type {AssetPick[]} */
+export const MODEL_SELECTION = MODEL_TARGETS.map(modelPickForTarget).filter(Boolean)
+
+const usedAssetIds = new Set(ART_SELECTION.map((pick) => pick.assetId))
+export const MODEL_SELECTION_UNIQUE = MODEL_SELECTION.filter((pick) => {
+  if (usedAssetIds.has(pick.assetId)) return false
+  usedAssetIds.add(pick.assetId)
+  return true
+})
+
+/** @type {AssetPick[]} */
+export const SELECTION = [
+  ...ART_SELECTION.map((pick) => ({ ...pick, kind: pick.kind ?? 'art' })),
+  ...MODEL_SELECTION_UNIQUE,
+]
+
+const personaSlots = {
   'Arsène': 'persona.arsene',
   Arsene: 'persona.arsene',
   'Captain Kidd': 'persona.captain-kidd',
@@ -85,3 +161,12 @@ export const PERSONA_NAME_TO_SLOT = {
   Berith: null,
   Archangel: null,
 }
+
+const selectedSlots = new Set(SELECTION.map((pick) => pick.slot))
+for (const target of MODEL_TARGETS) {
+  if (!selectedSlots.has(target.slot)) continue
+  for (const name of target.personaNames ?? []) personaSlots[name] = target.slot
+}
+
+/** Persona display name → slot. null means no still and no model zip. */
+export const PERSONA_NAME_TO_SLOT = personaSlots

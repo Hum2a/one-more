@@ -14,6 +14,7 @@ vi.mock('../game/p5AssetIndex.generated', () => ({
     'ui.menuBg': null,
     'ui.victory': null,
     'ui.battleBg': 'p5/opt/ui-battleBg.webp',
+    'shadow.jack-frost': 'p5/opt/shadow-jack-frost.webp',
   } as Record<string, string | null>,
   P5_ART_AVAILABLE: true,
   PERSONA_NAME_TO_SLOT: {
@@ -21,6 +22,7 @@ vi.mock('../game/p5AssetIndex.generated', () => ({
     Carmen: 'persona.carmen',
     Zorro: null,
     Pixie: null,
+    'Jack Frost': 'shadow.jack-frost',
   },
 }))
 
@@ -63,9 +65,15 @@ describe('p5Art resolution', () => {
     expect(resolvePersonaArt(undefined)).toBeNull()
   })
 
-  it('does not invent Shadow art for ids the index does not list', () => {
+  it('resolves Shadow art only when the index lists that id', () => {
+    expect(resolveShadowArt('jack-frost')).toMatch(/shadow-jack-frost\.webp$/)
     expect(resolveShadowArt('pixie')).toBeNull()
     expect(resolveShadowArt('reaper')).toBeNull()
+  })
+
+  it('maps Jack Frost persona names onto the Shadow still from the model zip', () => {
+    expect(personaArtSlot('Jack Frost')).toBe('shadow.jack-frost')
+    expect(resolvePersonaArt('Jack Frost')).toMatch(/shadow-jack-frost\.webp$/)
   })
 
   it('picks All-Out art preferring the requested thief then any available card', () => {

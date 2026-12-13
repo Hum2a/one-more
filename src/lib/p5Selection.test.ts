@@ -2,12 +2,13 @@ import { find } from '@hum2a/persona5-assets'
 import spritesSource from '../components/Sprites.tsx?raw'
 import { describe, expect, it } from 'vitest'
 import { JOKER_PERSONAS, PARTY, SHADOWS } from '../game/data'
-import { MAX_BYTES, PERSONA_NAME_TO_SLOT, SELECTION } from '../../scripts/p5-selection.mjs'
+import { ART_SELECTION, findModelForName, MAX_BYTES, MODEL_SELECTION, MODEL_TARGETS, PERSONA_NAME_TO_SLOT, SELECTION } from '../../scripts/p5-selection.mjs'
 import { artPullPlan, artPullPlanFromEnv } from '../../scripts/p5-assets-policy.mjs'
+import { MAX_UNCOMPRESSED_BYTES, MAX_ZIP_ENTRIES, pickStillFromFiles, scoreStillPath } from '../../scripts/p5-model-still.mjs'
 import { indexBlock, isRegularFile, missingArtFiles, nullSlotCount, quotedArtPaths, shippedArtStatus } from '../../scripts/require-shipped-art.mjs'
 
 describe('licensed art selection', () => {
-  it('points every slot at a real art file under the size cap', () => {
+  it('points every slot at a real file under the size cap', () => {
     const slots = new Set<string>()
     const assetIds = new Set<string>()
     for (const pick of SELECTION) {
@@ -17,10 +18,11 @@ describe('licensed art selection', () => {
       assetIds.add(pick.assetId)
       const entry = find(pick.assetId)
       expect(entry, `${pick.slot} → ${pick.assetId}`).toBeTruthy()
-      expect(entry?.type).toBe('art')
+      expect(entry?.type).toBe(pick.kind === 'model' ? 'model' : 'art')
       expect(entry!.bytes).toBeLessThanOrEqual(MAX_BYTES)
       expect(entry!.bytes).toBeGreaterThan(0)
     }
+    expect(ART_SELECTION.length).toBeGreaterThan(0)
   })
 
   it('covers every Phantom Thief sprite, portrait, and All-Out card', () => {
@@ -39,16 +41,29 @@ describe('licensed art selection', () => {
     }
   })
 
-  it('records Personas and Shadows that have no still instead of a stand-in', () => {
+  it('maps a model zip when the roster character has one, and leaves true gaps empty', () => {
+    expect(findModelForName('Jack Frost')?.id).toBeTruthy()
+    expect(findModelForName('Berith')).toBeNull()
+    expect(findModelForName('Archangel')).toBeNull()
+    expect(findModelForName('Kelpie')).toBeNull()
+    expect(findModelForName('Pixie')).toBeNull()
+    expect(findModelForName('Zorro')).toBeNull()
+    expect(findModelForName('Alice')).toBeNull()
+    const slots = new Set(SELECTION.map((pick) => pick.slot))
+    expect(slots.has('shadow.jack-frost')).toBe(true)
+    expect(MODEL_SELECTION.some((pick) => pick.slot === 'shadow.jack-frost')).toBe(true)
+    expect(PERSONA_NAME_TO_SLOT['Jack Frost']).toBe('shadow.jack-frost')
     for (const name of ['Zorro', 'Pixie', "Jack-o'-Lantern", 'Silky', 'Berith', 'Archangel']) {
       expect(PERSONA_NAME_TO_SLOT[name]).toBeNull()
     }
     for (const persona of JOKER_PERSONAS) {
       expect(persona.name in PERSONA_NAME_TO_SLOT).toBe(true)
     }
-    const slots = new Set(SELECTION.map((pick) => pick.slot))
     for (const shadow of SHADOWS) {
-      expect(slots.has(`shadow.${shadow.id}`)).toBe(false)
+      const target = MODEL_TARGETS.find((item) => item.slot === `shadow.${shadow.id}`)
+      expect(target, shadow.id).toBeTruthy()
+      const hasModel = target!.names.some((name) => findModelForName(name))
+      expect(slots.has(`shadow.${shadow.id}`)).toBe(hasModel)
     }
   })
 
@@ -119,3 +134,17 @@ function nativeFilePath(pathname: string) {
   const path = decodeURIComponent(pathname)
   return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path
 }
+
+describe('model zip still picker', () => {
+  it('prefers a preview or albedo file over a normal map', () => {
+    expect(scoreStillPath('Jack Frost/preview.png', 'Jack Frost'))
+      .toBeGreaterThan(scoreStillPath('Jack Frost/body_n.png', 'Jack Frost'))
+    expect(pickStillFromFiles([
+      'Jack Frost/body_n.png',
+      'Jack Frost/preview.png',
+      'Jack Frost/body_alb.png',
+    ], 'Jack Frost')).toBe('Jack Frost/preview.png')
+    expect(MAX_ZIP_ENTRIES).toBeGreaterThan(0)
+    expect(MAX_UNCOMPRESSED_BYTES).toBeGreaterThan(MAX_BYTES)
+  })
+})

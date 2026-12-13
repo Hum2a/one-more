@@ -7,3 +7,4 @@ dist
 
 # Licensed Persona 5 art (pulled at build/dev time — never commit)
 public/p5/
+.p5-cache/

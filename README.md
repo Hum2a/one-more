@@ -87,12 +87,12 @@ P5_ASSETS_KEY=your-licence-key
 | Missing, `npm run dev` (including when `CI` is set) | Exit 0, because `predev` passes `--allow-missing`. Empty frames (no drawn characters) |
 | Missing, a non-CI `npm run build` | Exit 0, null art index → empty frames |
 | Missing, CI `npm run build` or `P5_ASSETS_REQUIRED=1` without `--allow-missing` | Exit 1 with a short explanation. The Deploy workflow always sets this. |
-| Present & valid | Download the curated set → WebP under `public/p5/` → regenerate `src/game/p5AssetIndex.generated.ts` |
+| Present & valid | Download curated stills and any roster model zips → WebP under `public/p5/` → regenerate `src/game/p5AssetIndex.generated.ts` |
 | Present & rejected, or a selected file missing | Exit 1 (fail the build) |
 
 `npm run deploy` rebuilds first, then refuses to upload unless every index slot is filled and the matching file is in `dist/`. Pulled files are gitignored. The service worker precaches only the app shell; `/p5/` loads when an image asks for it and is kept in a separate runtime cache. Team portraits and the battle backdrop use lazy loading. Never commit asset images, models or zips; never print the key.
 
-The manifest has no 2D still for Zorro, for Joker’s recruited Personas (Pixie, Jack-o'-Lantern, Silky, Berith, Archangel), or for the Shadow roster. Those slots stay empty frames. Model zips are not pulled or turned into images.
+Roster characters with no 2D still but a model zip (Jack Frost in `@hum2a/persona5-assets` 2.0.0) are downloaded at build time. The zip is extracted in a gitignored cache and a real image already inside it (preview or albedo, never a drawn copy) is converted to WebP. Zorro, Joker’s recruited Personas (Pixie, Jack-o'-Lantern, Silky, Berith, Archangel), and the rest of the Shadow roster have neither a still nor a zip in this package, so they stay empty frames. Alice Hiiragi and the Joker/Pixie showtime are different pictures and are not used as stand-ins. Raw zips stay out of `public/` so they are not uploaded.
 
 ## Scripts
 
