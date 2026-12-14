@@ -1,0 +1,38 @@
+{
+  "overrides": [
+    {
+      "files": ["src/engine/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "message": "The battle engine is framework-free and cannot import React."
+              },
+              {
+                "name": "react-dom",
+                "message": "The battle engine is framework-free and cannot import React."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["**/lib/**", "**/components/**", "**/App.tsx"],
+                "message": "The battle engine cannot import UI, audio, or app modules."
+              }
+            ]
+          }
+        ],
+        "no-restricted-globals": [
+          "error",
+          { "name": "window", "message": "The battle engine cannot touch the DOM." },
+          { "name": "document", "message": "The battle engine cannot touch the DOM." },
+          { "name": "localStorage", "message": "The battle engine cannot touch browser storage." },
+          { "name": "sessionStorage", "message": "The battle engine cannot touch browser storage." },
+          { "name": "navigator", "message": "The battle engine cannot touch browser APIs." }
+        ]
+      }
+    }
+  ]
+}
