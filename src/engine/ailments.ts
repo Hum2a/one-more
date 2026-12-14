@@ -1,5 +1,6 @@
 import { afterAction, advanceTurn } from './turn'
 import { BASIC_ATTACK, executeSkill } from './skills'
+import { formatYen } from './format'
 import { pushLog } from './log'
 import { randomOf, rng } from './rng'
 import { allCombatants, living } from './selectors'
@@ -33,11 +34,11 @@ export function forcedAilmentAction(state: BattleState, events: BattleEvent[], a
     if (actor.side === 'party') {
       const lost = Math.min(state.stats.yenEarned, 300 + Math.floor(rng(state) * 700))
       state.stats.yenEarned -= lost
-      pushLog(state, events, { kind: 'status', text: `Confused, ${actor.name} throws away ¥${lost.toLocaleString()}!`, targetUid: actor.uid, actorUid: actor.uid, amount: lost })
+      pushLog(state, events, { kind: 'status', text: `Confused, ${actor.name} throws away ¥${formatYen(lost)}!`, targetUid: actor.uid, actorUid: actor.uid, amount: lost })
     } else {
       const gained = 300 + Math.floor(rng(state) * 700)
       state.stats.yenEarned += gained
-      pushLog(state, events, { kind: 'status', text: `Confused, ${actor.name} throws ¥${gained.toLocaleString()} at the party!`, targetUid: actor.uid, actorUid: actor.uid, amount: gained })
+      pushLog(state, events, { kind: 'status', text: `Confused, ${actor.name} throws ¥${formatYen(gained)} at the party!`, targetUid: actor.uid, actorUid: actor.uid, amount: gained })
     }
     advanceTurn(state, events)
     return true

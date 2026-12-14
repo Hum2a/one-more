@@ -35,6 +35,7 @@ describe('battle engine', () => {
     const ra = applyAction(a, { type: 'skill', skillId: 'eiha', targetUid: a.enemies[0].uid })
     const rb = applyAction(b, { type: 'skill', skillId: 'eiha', targetUid: b.enemies[0].uid })
     expect(ra.state.enemies[0].hp).toBe(rb.state.enemies[0].hp)
+    expect(ra.state.battleId).toBe(rb.state.battleId)
     expect(ra.events.map((e) => e.text)).toEqual(rb.events.map((e) => e.text))
   })
 

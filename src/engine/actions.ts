@@ -1,6 +1,7 @@
 import { ITEMS, SHADOW_BY_ID, SKILLS, type Skill } from '../game/data'
 import { forcedAilmentAction } from './ailments'
 import { analyzeTarget } from './affinity'
+import { formatYen } from './format'
 import { pushLog } from './log'
 import { demandYen, negotiationChance } from './negotiation'
 import { personaFromShadow } from './combatants'
@@ -41,7 +42,7 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
         if (action.demand === 'money') {
           const yen = Math.round(demandYen(state, target) * (0.85 + rng(state) * 0.45))
           state.stats.yenEarned += yen
-          pushLog(state, events, { kind: 'negotiate', text: `${target.name} hands over ¥${yen.toLocaleString()} and slips away.`, targetUid: target.uid, amount: yen })
+          pushLog(state, events, { kind: 'negotiate', text: `${target.name} hands over ¥${formatYen(yen)} and slips away.`, targetUid: target.uid, amount: yen })
         } else if (action.demand === 'item') {
           const loot = ['medicine', 'medicine', 'snuff-soul', 'amrita-soda', 'life-ointment', 'soul-food', 'revival-bead']
           const itemId = loot[Math.floor(rng(state) * loot.length)]
@@ -66,7 +67,7 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
           } else {
             const yen = demandYen(state, target)
             state.stats.yenEarned += yen
-            pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power, so it leaves ¥${yen.toLocaleString()} instead.`, targetUid: target.uid, amount: yen })
+            pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power, so it leaves ¥${formatYen(yen)} instead.`, targetUid: target.uid, amount: yen })
           }
         }
         for (const enemy of living(state.enemies)) enemy.down = false

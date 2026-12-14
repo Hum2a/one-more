@@ -28,7 +28,9 @@ describe('engine boundary', () => {
       expect(source, name).not.toMatch(/from\s+['"]react(?:-dom)?['"]/)
       expect(source, name).not.toMatch(/from\s+['"][^'"]*\/lib\//)
       expect(source, name).not.toMatch(/from\s+['"][^'"]*\/components\//)
-      expect(source, name).not.toMatch(/\b(localStorage|sessionStorage|document|window|navigator)\b/)
+      expect(source, name).not.toMatch(/\b(localStorage|sessionStorage|document|window|navigator|Date|performance)\b/)
+      expect(source, name).not.toMatch(/Math\.random/)
+      expect(source, name).not.toMatch(/toLocaleString/)
     }
   })
 

@@ -58,7 +58,12 @@ export interface BattleEvent {
   skillId?: string
 }
 
+/** Bump when BattleState's shape changes in a way old JSON cannot be read. */
+export const SCHEMA_VERSION = 1
+
 export interface BattleState {
+  schemaVersion: number
+  contentVersion: string
   party: Combatant[]
   enemies: Combatant[]
   round: number
@@ -109,4 +114,6 @@ export interface CreateOptions {
   carry?: Record<string, { hp: number; sp: number }>
   items?: Record<string, number>
   recruited?: BattleState['recruited']
+  /** When set, this string is the battle id. Otherwise the id is derived from the seed and roster. */
+  id?: string
 }

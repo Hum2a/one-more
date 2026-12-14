@@ -1,0 +1,69 @@
+{
+  "partyIds": [
+    "joker",
+    "skull",
+    "panther",
+    "mona"
+  ],
+  "enemyIds": [
+    "slime",
+    "jack-frost"
+  ],
+  "seed": 42,
+  "difficulty": "normal",
+  "actions": [
+    {
+      "type": "attack",
+      "targetUid": "enemy-slime-0"
+    },
+    {
+      "type": "skill",
+      "skillId": "eiha",
+      "targetUid": "enemy-slime-0"
+    },
+    {
+      "type": "guard"
+    },
+    {
+      "type": "gun",
+      "targetUid": "enemy-jack-frost-1"
+    },
+    {
+      "type": "item",
+      "itemId": "medicine",
+      "targetUid": "party-joker-0"
+    },
+    {
+      "type": "attack",
+      "targetUid": "enemy-jack-frost-1"
+    },
+    {
+      "type": "skill",
+      "skillId": "eiha",
+      "targetUid": "enemy-slime-0"
+    },
+    {
+      "type": "guard"
+    }
+  ],
+  "battleId": "42-normal-joker.skull.panther.mona-slime.jack-frost",
+  "events": [
+    "damage:Mona hits Slime with Attack for 41.",
+    "damage:Joker hits Slime with Eiha for 40.",
+    "damage:Jack Frost hits Mona with Bufu for 38.",
+    "guard:Panther guards.",
+    "gun:Skull fires! (5 ammo left)",
+    "damage:Skull hits Jack Frost with Gun for 54.",
+    "buff:Panther's agility falls!",
+    "item:Mona uses Medicine on Joker (+0 HP).",
+    "crit:Joker hits Jack Frost with Attack for 57 (CRITICAL).",
+    "down:Jack Frost is knocked down!",
+    "one-more:Joker gets One More!",
+    "damage:Joker hits Slime with Eiha for 38.",
+    "info:Jack Frost gets back up.",
+    "weak:Jack Frost hits Panther with Bufu for 46 (WEAK · CRITICAL).",
+    "status:Panther is afflicted with Freeze!",
+    "guard:Skull guards."
+  ],
+  "finalHash": "80d6fb7a7ccfeb91cf3794eebbb27da94a98e72a97ce27bf09a98a67bd39bc2b"
+}

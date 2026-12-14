@@ -1,5 +1,6 @@
 import { AILMENT_LABEL, type BuffStat } from '../game/data'
 import { BOSS_WEAKNESSES, battleYenFor } from './affinity'
+import { formatYen } from './format'
 import { pushLog } from './log'
 import { rng } from './rng'
 import { activeCombatant, allCombatants, effectiveAgility, findCombatant, living } from './selectors'
@@ -22,7 +23,7 @@ export function checkEnd(state: BattleState, events: BattleEvent[]): boolean {
       const reward = defeated.reduce((sum, e) => sum + battleYenFor(e, state.difficulty), 0)
       if (reward > 0) {
         state.stats.yenEarned += reward
-        pushLog(state, events, { kind: 'negotiate', text: `The shadows leave behind ¥${reward.toLocaleString()}.`, amount: reward })
+        pushLog(state, events, { kind: 'negotiate', text: `The shadows leave behind ¥${formatYen(reward)}.`, amount: reward })
       }
     }
     state.phase = 'won'

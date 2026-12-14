@@ -30,7 +30,17 @@
           { "name": "document", "message": "The battle engine cannot touch the DOM." },
           { "name": "localStorage", "message": "The battle engine cannot touch browser storage." },
           { "name": "sessionStorage", "message": "The battle engine cannot touch browser storage." },
-          { "name": "navigator", "message": "The battle engine cannot touch browser APIs." }
+          { "name": "navigator", "message": "The battle engine cannot touch browser APIs." },
+          { "name": "Date", "message": "The battle engine cannot read the clock. Pass a seed or an id instead." },
+          { "name": "performance", "message": "The battle engine cannot read the clock." }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "Math",
+            "property": "random",
+            "message": "The battle engine must use its seeded RNG, not Math.random."
+          }
         ]
       }
     }
