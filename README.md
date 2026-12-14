@@ -52,7 +52,7 @@ Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psych
 | --- | --- |
 | UI | React 19 + TypeScript, custom CSS (no Tailwind), 430px portrait PWA |
 | Build | Vite 8, Sharp WebP pipeline |
-| Engine | Seeded `src/game/engine.ts` combat engine — `state + action → new state + events` |
+| Engine | Seeded `src/engine/` combat module — `state + action → new state + events`. No React or DOM imports. |
 | Data | `src/game/data.ts` — real names/skills/affinities, original flavour text only |
 | Art | `@hum2a/persona5-assets` pull (`scripts/p5-assets.mjs`); empty frames when the key is absent |
 | Audio | Synthesized Web Audio in `src/lib/audio.ts` (music off by default, mute toggle) |

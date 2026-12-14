@@ -1,0 +1,112 @@
+import type {
+  Affinity, Ailment, BuffStat, ChargeKind, Element, PersonaDef, Personality, Stats,
+} from '../game/data'
+
+export type Side = 'party' | 'enemy'
+export type Difficulty = 'easy' | 'normal' | 'hard'
+export type DemandKind = 'money' | 'item' | 'recruit'
+export type Phase = 'player' | 'enemy' | 'holdup' | 'won' | 'lost' | 'escaped'
+
+export interface Combatant {
+  uid: string
+  defId: string
+  name: string
+  persona?: string
+  role: string
+  side: Side
+  maxHp: number
+  hp: number
+  maxSp: number
+  sp: number
+  stats: Stats
+  affinities: Partial<Record<Element, Affinity>>
+  skills: string[]
+  accent: string
+  glyph: string
+  down: boolean
+  guarding: boolean
+  buffs: Record<BuffStat, { stage: number; turns: number }>
+  status?: { kind: Ailment; turns: number }
+  boss?: boolean
+  personality?: Personality
+  tier: number
+  fled?: boolean
+  charge?: ChargeKind
+  enraged?: boolean
+  summonedAdds?: number
+  chargingBossAttack?: boolean
+  passives: string[]
+  ammo: number
+  maxAmmo: number
+  gunPower: number
+  barrier?: 'phys' | 'magic'
+  discovered: Partial<Record<Element, Affinity | 'neutral'>>
+  personaStock?: PersonaDef[]
+  activePersonaId?: string
+  personaAccent?: string
+  personaGlyph?: string
+  bonusSkills: string[]
+}
+
+export interface BattleEvent {
+  kind: 'damage' | 'heal' | 'miss' | 'weak' | 'crit' | 'resist' | 'null' | 'drain' | 'repel' | 'down' | 'one-more' | 'baton' | 'holdup' | 'all-out' | 'buff' | 'status' | 'guard' | 'item' | 'info' | 'win' | 'lose' | 'technical' | 'negotiate' | 'charge' | 'summon' | 'switch' | 'escape' | 'instant' | 'barrier' | 'counter' | 'gun'
+  text: string
+  targetUid?: string
+  amount?: number
+  actorUid?: string
+  element?: Element
+  skillId?: string
+}
+
+export interface BattleState {
+  party: Combatant[]
+  enemies: Combatant[]
+  round: number
+  queue: string[]
+  queueIndex: number
+  activeUid: string
+  phase: Phase
+  pendingOneMore: boolean
+  batonRank: number
+  actedUids: string[]
+  items: Record<string, number>
+  difficulty: Difficulty
+  rngState: number
+  log: string[]
+  stats: { damageDealt: number; allOuts: number; turnsTaken: number; oneMores: number; yenEarned: number; negotiationsWon: number }
+  bossWeakness?: Element
+  battleId: string
+  recruited: { shadowId: string; shadowName: string; skillId: string; ownerDefId: string }[]
+  victoryYenAwarded?: boolean
+  downShotUsed: boolean
+  switchedUid?: string
+}
+
+export type Action =
+  | { type: 'attack'; targetUid: string }
+  | { type: 'gun'; targetUid: string }
+  | { type: 'skill'; skillId: string; targetUid?: string }
+  | { type: 'item'; itemId: string; targetUid: string }
+  | { type: 'guard' }
+  | { type: 'baton'; targetUid: string }
+  | { type: 'all-out' }
+  | { type: 'spare' }
+  | { type: 'negotiate'; demand: DemandKind; targetUid: string }
+  | { type: 'switch'; personaId: string }
+  | { type: 'escape' }
+  | { type: 'analyze'; targetUid: string }
+  | { type: 'down-shot'; targetUid: string }
+
+
+export interface HitResult { downed: boolean; crit: boolean; weak: boolean; technical: boolean }
+export interface DamageOptions { counter?: boolean; guaranteedDown?: boolean }
+
+export interface CreateOptions {
+  partyIds: string[]
+  enemyIds: string[]
+  difficulty?: Difficulty
+  seed?: number
+  carry?: Record<string, { hp: number; sp: number }>
+  items?: Record<string, number>
+  recruited?: BattleState['recruited']
+}

@@ -4,7 +4,7 @@ import {
   activeCombatant, applyAction, buyItem, createBattle, demandYen, effectiveAffinity, escapeChance, living, negotiationChance, normalizeWallet,
   performEnemyTurn, randomEnemyTeam, skillCosts,
   type Action, type BattleEvent, type BattleState, type Combatant, type DemandKind, type Difficulty, type Wallet,
-} from './game/engine'
+} from './engine'
 import { playSfx, setAudioTheme, setMuted, startMusic, stopMusic, type Sfx } from './lib/audio'
 import { loadTheme, saveTheme, THEMES, type ThemeId } from './lib/theme'
 import { shareResultCard } from './lib/shareCard'

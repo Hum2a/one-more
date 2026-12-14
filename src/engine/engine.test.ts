@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { activeCombatant, applyAction, buyItem, chooseEnemyAction, createBattle, defaultWallet, effectiveAffinity, escapeChance, living, negotiationChance, normalizeWallet, performEnemyTurn, skillCosts, type BattleState } from './engine'
-import { PARTY, SHADOWS, SKILLS } from './data'
+import { activeCombatant, applyAction, buyItem, chooseEnemyAction, createBattle, defaultWallet, effectiveAffinity, escapeChance, living, negotiationChance, normalizeWallet, performEnemyTurn, skillCosts, type BattleState } from './index'
+import { PARTY, SHADOWS, SKILLS } from '../game/data'
 
 const party = ['joker', 'skull', 'panther', 'mona']
 
