@@ -4,7 +4,9 @@ export {
   findCombatant,
   living,
 } from './selectors'
-export { createBattle } from './create'
+export { createBattle, deriveBattleId } from './create'
+export { deserialize, hashState, serialize } from './serialize'
+export { SCHEMA_VERSION } from './types'
 export { applyAction } from './actions'
 export { switchPersona } from './persona'
 export {

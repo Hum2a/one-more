@@ -6,6 +6,9 @@ export type TargetKind = 'enemy' | 'allEnemies' | 'ally' | 'allAllies' | 'self'
 export type Personality = 'timid' | 'gloomy' | 'upbeat' | 'irritable'
 export type ChargeKind = 'phys' | 'magic'
 
+/** Bump when skill, persona, shadow or item data changes. Stamped onto every battle. */
+export const CONTENT_VERSION = 'roster-1'
+
 export const ELEMENT_LABEL: Record<Element, string> = {
   phys: 'Physical', gun: 'Gun', fire: 'Fire', ice: 'Ice', elec: 'Electric', wind: 'Wind',
   psy: 'Psychic', nuke: 'Nuclear', bless: 'Bless', curse: 'Curse', almighty: 'Almighty',

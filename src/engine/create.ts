@@ -1,7 +1,14 @@
-import { ITEMS, PARTY_BY_ID, SHADOW_BY_ID } from '../game/data'
+import { CONTENT_VERSION, ITEMS, PARTY_BY_ID, SHADOW_BY_ID } from '../game/data'
 import { makeCombatant, personaFromShadow } from './combatants'
 import { startRound } from './turn'
-import type { BattleState, CreateOptions } from './types'
+import { SCHEMA_VERSION, type BattleState, type CreateOptions } from './types'
+
+export function deriveBattleId(opts: CreateOptions): string {
+  if (opts.id) return opts.id
+  const seed = (opts.seed ?? 123456789) >>> 0
+  const difficulty = opts.difficulty ?? 'normal'
+  return `${seed}-${difficulty}-${opts.partyIds.join('.')}-${opts.enemyIds.join('.')}`
+}
 
 export function createBattle(opts: CreateOptions): BattleState {
   const difficulty = opts.difficulty ?? 'normal'
@@ -26,13 +33,15 @@ export function createBattle(opts: CreateOptions): BattleState {
     }
   }
   const state: BattleState = {
+    schemaVersion: SCHEMA_VERSION,
+    contentVersion: CONTENT_VERSION,
     party, enemies, round: 1, queue: [], queueIndex: 0, activeUid: '', phase: 'player',
     pendingOneMore: false, batonRank: 0, actedUids: [],
     items: { ...Object.fromEntries(ITEMS.map((i) => [i.id, i.stock])), ...opts.items },
     difficulty, rngState: (opts.seed ?? 123456789) >>> 0, log: ['The shadows stir…'],
     stats: { damageDealt: 0, allOuts: 0, turnsTaken: 0, oneMores: 0, yenEarned: 0, negotiationsWon: 0 },
     bossWeakness: enemies.some((e) => e.defId === 'satan') ? 'fire' : undefined,
-    battleId: `${opts.seed ?? 123456789}-${opts.enemyIds.join('.')}-${Date.now()}`,
+    battleId: deriveBattleId(opts),
     recruited, downShotUsed: false,
   }
   startRound(state, [])
