@@ -1,0 +1,69 @@
+# Pull-request and main-branch checks. This workflow does not deploy.
+# It never reads secrets, so fork pull requests run the same keyless build.
+# Cloudflare preview deployments stay off. Production publish remains the
+# dispatch-only Deploy workflow.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Asset leak guard
+        run: npm run check:assets
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm run test
+
+      # GitHub Actions sets CI=true. prebuild would stop without a licence key
+      # unless --allow-missing is passed, so this step does not call `npm run build`
+      # (that would run prebuild again and fail closed). Same compile and Vite
+      # build, with an empty-frame art index.
+      - name: Build without the licence key
+        run: |
+          node scripts/p5-assets.mjs --allow-missing
+          npx tsc -b
+          npx vite build
+
+      - name: Bundle size report
+        run: |
+          {
+            echo "### Bundle size"
+            echo
+            echo "Report only. No hard budget yet."
+            echo
+            echo '```'
+            du -ah dist | sort -h
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
