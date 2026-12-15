@@ -1,0 +1,57 @@
+/* Persona 3 theme */
+[data-theme='persona-3'] {
+  --bg: #04142e; --panel: #0a2447; --panel-2: #10325e; --ink: #eaf6ff; --muted: #a9c6e8;
+  --accent: #35c4ff; --accent-dark: #0b3b73; --highlight: #c0e8ff; --cyan: #8be9fd;
+}
+.app[data-theme='persona-3'] {
+  background: radial-gradient(90% 45% at 82% -5%, rgba(192,232,255,0.42), transparent 58%), radial-gradient(70% 50% at 0% 35%, rgba(53,196,255,0.16), transparent 65%), var(--bg);
+}
+[data-theme='persona-3'] h2, [data-theme='persona-3'] .hero h1, [data-theme='persona-3'] .command,
+[data-theme='persona-3'] .mode-card, [data-theme='persona-3'] .team-card, [data-theme='persona-3'] .difficulty button,
+[data-theme='persona-3'] .start-button, [data-theme='persona-3'] .ghost-btn { transform: none; }
+[data-theme='persona-3'] .hero h1 { text-shadow: 4px 4px 0 var(--accent-dark), 0 0 28px rgba(53,196,255,0.55); }
+[data-theme='persona-3'] .mode-card, [data-theme='persona-3'] .team-card, [data-theme='persona-3'] .combatant,
+[data-theme='persona-3'] .commands, [data-theme='persona-3'] .theme-card, [data-theme='persona-3'] .shop-item { border-color: #1d4b7a; border-radius: 14px; }
+[data-theme='persona-3'] .mode-card.selected, [data-theme='persona-3'] .team-card.selected { background: linear-gradient(100deg, rgba(53,196,255,0.3), var(--panel) 68%); }
+[data-theme='persona-3'] .difficulty button.selected, [data-theme='persona-3'] .start-button,
+[data-theme='persona-3'] .command.primary, [data-theme='persona-3'] .banner { background: var(--accent); color: #04142e; border-color: #eaf6ff; }
+[data-theme='persona-3'] .holdup-panel, [data-theme='persona-3'] .results { background: linear-gradient(150deg, #0b3b73, #04142e 72%); transform: none; border-radius: 18px; }
+[data-theme='persona-3'] .holdup-panel p { color: var(--muted); }
+[data-theme='persona-3'] .popup { text-shadow: 2px 2px 0 var(--accent-dark), 0 0 14px rgba(53,196,255,0.8); }
+[data-theme='persona-3'] .skill-row { border-left-color: var(--accent); border-radius: 12px; }
+
+/* Persona 4 theme */
+[data-theme='persona-4'] {
+  --bg: #ffd60a; --panel: #ffffff; --panel-2: #fff3b0; --ink: #111111; --muted: #4a3d00;
+  --accent: #111111; --accent-dark: #2b2b2b; --highlight: #ff8c1a; --cyan: #111111;
+}
+.app[data-theme='persona-4'] {
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.055) 0 2px, transparent 2px 7px), radial-gradient(90% 45% at 85% -10%, rgba(255,255,255,0.75), transparent 58%), var(--bg);
+}
+[data-theme='persona-4'] h2, [data-theme='persona-4'] .command, [data-theme='persona-4'] .mode-card,
+[data-theme='persona-4'] .team-card, [data-theme='persona-4'] .difficulty button, [data-theme='persona-4'] .ghost-btn { transform: none; }
+[data-theme='persona-4'] .kicker { color: #111; }
+[data-theme='persona-4'] .hero h1 { color: #111; text-shadow: 5px 5px 0 #fff, 10px 10px 0 rgba(0,0,0,0.22); transform: rotate(-1deg); }
+[data-theme='persona-4'] .mode-card, [data-theme='persona-4'] .team-card, [data-theme='persona-4'] .combatant,
+[data-theme='persona-4'] .commands, [data-theme='persona-4'] .theme-card, [data-theme='persona-4'] .shop-item,
+[data-theme='persona-4'] .difficulty button, [data-theme='persona-4'] .ghost-btn { border-color: #111; border-radius: 14px; box-shadow: 4px 4px 0 rgba(0,0,0,0.75); }
+[data-theme='persona-4'] .mode-card.selected, [data-theme='persona-4'] .team-card.selected { background: #111; color: #ffd60a; }
+[data-theme='persona-4'] .mode-card.selected span, [data-theme='persona-4'] .team-card.selected span { color: #fff3b0; }
+[data-theme='persona-4'] .difficulty button.selected, [data-theme='persona-4'] .start-button,
+[data-theme='persona-4'] .command.primary, [data-theme='persona-4'] .banner { background: #111; color: #ffd60a; border-color: #fff; }
+[data-theme='persona-4'] .command { background: #fff; color: #111; border-color: #111; }
+[data-theme='persona-4'] .command.baton-btn:not(:disabled) { background: #ff8c1a; color: #111; }
+[data-theme='persona-4'] .skill-row { background: #fff; color: #111; border-color: #111; border-left-color: #ff8c1a; border-radius: 12px; }
+[data-theme='persona-4'] .holdup-panel, [data-theme='persona-4'] .results { background: #fff; color: #111; border-color: #111; transform: none; border-radius: 18px; }
+[data-theme='persona-4'] .holdup-panel p { color: var(--muted); }
+[data-theme='persona-4'] .negotiate-box { background: #fff3b0; }
+[data-theme='persona-4'] .results dl div { background: #fff3b0; }
+[data-theme='persona-4'] .popup { color: #111; text-shadow: 2px 2px 0 #fff, -1px -1px 0 #ffd60a; }
+[data-theme='persona-4'] .bar { background: #111; }
+[data-theme='persona-4'] .log { border-top-color: rgba(0,0,0,0.35); }
+[data-theme='persona-4'] .turn-chip { background: #fff; color: #111; }
+[data-theme='persona-4'] .turn-chip.now { background: #111; color: #ffd60a; }
+@media (max-width: 380px) {
+  .theme-grid, .negotiate-grid { grid-template-columns: 1fr; }
+  .shop-grid { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react'
+import { activeCombatant, type Combatant } from '../../engine'
+import { playSfx } from '../../lib/audio'
+import { ArenaUnit, InspectPanel } from '../../components/combat'
+import { useSession } from '../../ui/SessionProvider'
+
+export function PreviewScreen() {
+  const { battle, theme, mode, difficulty, inspectUid, setScreen, doAction, toggleInspect, closeInspect } = useSession()
+  const [pageHidden, setPageHidden] = useState(false)
+  useEffect(() => {
+    const onVisibility = () => setPageHidden(document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+  if (!battle || !activeCombatant(battle)) return null
+  const inspectUnit = inspectUid ? [...battle.party, ...battle.enemies].find((c) => c.uid === inspectUid) : undefined
+  const unitClick = (unit: Combatant) => {
+    toggleInspect(unit.uid)
+    playSfx('select')
+  }
+  return (
+    <main className="app battle preview-screen" data-theme={theme}>
+      <header className="battle-head">
+        <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
+        <div className="battle-title"><strong>TEAM PREVIEW</strong><span>{mode} · {difficulty}</span></div>
+        <span />
+      </header>
+      <p className="preview-note">Tap any unit to inspect. Enemy affinities are hidden until you hit them — or analyze mid-battle.</p>
+      <section className={`arena ${pageHidden ? 'paused' : ''}`} aria-label="Enemy team preview">
+        <div className="arena-row enemies-row">
+          {battle.enemies.map((unit) => (
+            <ArenaUnit key={unit.uid} unit={unit} active={false} targetable={false} onClick={() => unitClick(unit)} />
+          ))}
+        </div>
+        <div className="arena-vs" aria-hidden="true">VS</div>
+        <div className="arena-row party-row">
+          {battle.party.map((unit) => (
+            <ArenaUnit key={unit.uid} unit={unit} active={false} targetable={false} onClick={() => unitClick(unit)} />
+          ))}
+        </div>
+      </section>
+      {inspectUnit && (
+        <InspectPanel battle={battle} unit={inspectUnit} onClose={closeInspect}
+          onAnalyze={() => doAction({ type: 'analyze', targetUid: inspectUnit.uid })} />
+      )}
+      <button type="button" className="start-button" onClick={() => { setScreen('battle'); playSfx('summon') }}>
+        Begin Battle!
+      </button>
+      <footer>Unofficial fan project, not affiliated with Atlus.</footer>
+    </main>
+  )
+}

@@ -1,0 +1,204 @@
+import { SHADOWS } from '../game/data'
+import { applyAction, buyItem, createBattle, normalizeWallet, performEnemyTurn, randomEnemyTeam, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
+import { loadTheme, type ThemeId } from '../lib/theme'
+import type { Menu, Mode, Pending, Screen } from './types'
+
+const SHADOW_POOL = SHADOWS.filter((s) => !s.boss).map((s) => s.id)
+
+export const WAVE_TIERS: string[][] = [
+  ['slime', 'jack-frost', 'mothman', 'diego'],
+  ['mothman', 'diego', 'black-frost', 'jack-frost', 'lucy', 'slime', 'pandora'],
+  ['black-frost', 'quetzalcoatl', 'cendrillon', 'gorokichi', 'necronomicon', 'celestine', 'ella'],
+  ['quetzalcoatl', 'cendrillon', 'gorokichi', 'valjean', 'lucy', 'fafnir', 'celestine'],
+  ['valjean', 'lucy', 'gorokichi', 'cendrillon', 'quetzalcoatl', 'hereward', 'fafnir'],
+]
+
+export interface SessionState {
+  screen: Screen
+  mode: Mode
+  difficulty: Difficulty
+  team: string[]
+  battle: BattleState | null
+  wave: number
+  menu: Menu
+  pending: Pending | null
+  muted: boolean
+  musicOn: boolean
+  bossId: 'satan' | 'satanael'
+  theme: ThemeId
+  wallet: Wallet
+  negotiateTargetUid: string | null
+  shareNote: string
+  inspectUid: string | null
+}
+
+export type SessionAction =
+  | { type: 'set-screen'; screen: Screen }
+  | { type: 'set-mode'; mode: Mode }
+  | { type: 'set-difficulty'; difficulty: Difficulty }
+  | { type: 'toggle-team'; id: string }
+  | { type: 'set-boss'; bossId: 'satan' | 'satanael' }
+  | { type: 'set-theme'; theme: ThemeId }
+  | { type: 'set-muted'; muted: boolean }
+  | { type: 'set-music'; musicOn: boolean }
+  | { type: 'set-menu'; menu: Menu; clearPending?: boolean }
+  | { type: 'set-pending'; pending: Pending | null }
+  | { type: 'toggle-inspect'; uid: string }
+  | { type: 'close-inspect' }
+  | { type: 'set-negotiate-target'; uid: string }
+  | { type: 'set-share-note'; note: string }
+  | { type: 'buy'; itemId: string }
+  | { type: 'sync-items'; items: Record<string, number> }
+  | { type: 'credit-yen'; delta: number }
+  | { type: 'start-battle'; seed: number; mode: Mode; wave: number; carry?: Record<string, { hp: number; sp: number }>; recruited?: BattleState['recruited']; preview?: boolean }
+  | { type: 'start-seeded'; seed: number; partyIds: string[] }
+  | { type: 'apply'; action: Action }
+  | { type: 'enemy-turn' }
+
+export interface ReduceResult {
+  state: SessionState
+  events: BattleEvent[]
+}
+
+function readMuted(): boolean {
+  try { return localStorage.getItem('one-more:muted') === '1' } catch { return false }
+}
+
+function readWallet(): Wallet {
+  try { return normalizeWallet(JSON.parse(localStorage.getItem('one-more:wallet') ?? 'null')) } catch { return normalizeWallet(null) }
+}
+
+export function initialSession(): SessionState {
+  return {
+    screen: 'home',
+    mode: 'quick',
+    difficulty: 'normal',
+    team: ['joker', 'skull', 'panther', 'mona'],
+    battle: null,
+    wave: 1,
+    menu: 'main',
+    pending: null,
+    muted: readMuted(),
+    musicOn: false,
+    bossId: 'satan',
+    theme: loadTheme(),
+    wallet: readWallet(),
+    negotiateTargetUid: null,
+    shareNote: '',
+    inspectUid: null,
+  }
+}
+
+function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number): string[] {
+  if (mode === 'boss') return [state.bossId]
+  if (mode === 'waves') {
+    const tier = WAVE_TIERS[Math.min(WAVE_TIERS.length - 1, wave - 1)]
+    return randomEnemyTeam(seed, Math.min(4, 2 + Math.floor(wave / 2)), tier)
+  }
+  return randomEnemyTeam(seed, 3, SHADOW_POOL)
+}
+
+export function sessionReducer(state: SessionState, action: SessionAction): ReduceResult {
+  switch (action.type) {
+    case 'set-screen':
+      return { state: { ...state, screen: action.screen }, events: [] }
+    case 'set-mode':
+      return { state: { ...state, mode: action.mode }, events: [] }
+    case 'set-difficulty':
+      return { state: { ...state, difficulty: action.difficulty }, events: [] }
+    case 'toggle-team': {
+      const team = state.team.includes(action.id)
+        ? state.team.filter((t) => t !== action.id)
+        : state.team.length < 4 ? [...state.team, action.id] : state.team
+      return { state: { ...state, team }, events: [] }
+    }
+    case 'set-boss':
+      return { state: { ...state, bossId: action.bossId }, events: [] }
+    case 'set-theme':
+      return { state: { ...state, theme: action.theme }, events: [] }
+    case 'set-muted':
+      return { state: { ...state, muted: action.muted }, events: [] }
+    case 'set-music':
+      return { state: { ...state, musicOn: action.musicOn }, events: [] }
+    case 'set-menu':
+      return { state: { ...state, menu: action.menu, pending: action.clearPending ? null : state.pending }, events: [] }
+    case 'set-pending':
+      return { state: { ...state, pending: action.pending }, events: [] }
+    case 'toggle-inspect':
+      return { state: { ...state, inspectUid: state.inspectUid === action.uid ? null : action.uid }, events: [] }
+    case 'close-inspect':
+      return { state: { ...state, inspectUid: null }, events: [] }
+    case 'set-negotiate-target':
+      return { state: { ...state, negotiateTargetUid: action.uid }, events: [] }
+    case 'set-share-note':
+      return { state: { ...state, shareNote: action.note }, events: [] }
+    case 'buy':
+      return { state: { ...state, wallet: buyItem(state.wallet, action.itemId) }, events: [] }
+    case 'sync-items':
+      if (JSON.stringify(state.wallet.items) === JSON.stringify(action.items)) return { state, events: [] }
+      return { state: { ...state, wallet: { ...state.wallet, items: { ...action.items } } }, events: [] }
+    case 'credit-yen':
+      return { state: { ...state, wallet: { ...state.wallet, yen: state.wallet.yen + action.delta } }, events: [] }
+    case 'start-battle': {
+      const enemyIds = enemyIdsFor(state, action.mode, action.wave, action.seed)
+      const battle = createBattle({
+        partyIds: state.team,
+        enemyIds,
+        difficulty: state.difficulty,
+        seed: action.seed,
+        carry: action.carry,
+        items: state.wallet.items,
+        recruited: action.recruited ?? [],
+      })
+      return {
+        state: {
+          ...state,
+          battle,
+          wave: action.wave,
+          menu: 'main',
+          pending: null,
+          inspectUid: null,
+          screen: action.preview ? 'preview' : 'battle',
+        },
+        events: [],
+      }
+    }
+    case 'start-seeded': {
+      const enemyIds = randomEnemyTeam(action.seed, 3, SHADOW_POOL)
+      const battle = createBattle({
+        partyIds: action.partyIds,
+        enemyIds,
+        difficulty: 'normal',
+        seed: action.seed,
+      })
+      return {
+        state: {
+          ...state,
+          team: action.partyIds,
+          mode: 'quick',
+          difficulty: 'normal',
+          muted: true,
+          battle,
+          wave: 1,
+          menu: 'main',
+          pending: null,
+          inspectUid: null,
+          screen: 'battle',
+        },
+        events: [],
+      }
+    }
+    case 'apply': {
+      if (!state.battle) return { state, events: [] }
+      const { state: battle, events } = applyAction(state.battle, action.action)
+      return { state: { ...state, battle, menu: 'main', pending: null }, events }
+    }
+    case 'enemy-turn': {
+      if (!state.battle || state.battle.phase !== 'enemy') return { state, events: [] }
+      const { state: battle, events } = performEnemyTurn(state.battle)
+      return { state: { ...state, battle }, events }
+    }
+    default:
+      return { state, events: [] }
+  }
+}
