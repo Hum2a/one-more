@@ -35,6 +35,28 @@ describe('session reducer', () => {
     expect(sessionReducer(dropped, { type: 'toggle-team', id: 'fox' }).state.team).toContain('fox')
   })
 
+  it('hydrates wallet, party and settings without touching the screen', () => {
+    const next = sessionReducer(session({ screen: 'battle' }), {
+      type: 'hydrate',
+      progress: {
+        wallet: normalizeWallet({ yen: 8800, items: { medicine: 7 } }),
+        team: ['joker', 'skull', 'panther', 'fox'],
+        mode: 'waves',
+        difficulty: 'hard',
+        bossId: 'satanael',
+        wave: 3,
+      },
+      settings: { theme: 'persona-4', muted: true, musicOn: true },
+    }).state
+    expect(next.screen).toBe('battle')
+    expect(next.wallet.yen).toBe(8800)
+    expect(next.team).toContain('fox')
+    expect(next.mode).toBe('waves')
+    expect(next.wave).toBe(3)
+    expect(next.theme).toBe('persona-4')
+    expect(next.muted).toBe(true)
+  })
+
   it('buys an item only when the wallet can pay', () => {
     const bought = sessionReducer(session(), { type: 'buy', itemId: 'medicine' }).state.wallet
     expect(bought.yen).toBe(4300)

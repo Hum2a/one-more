@@ -1,0 +1,447 @@
+import { normalizeWallet, type Wallet } from '../engine'
+import { PARTY } from '../game/data'
+import { normalizeTheme, type ThemeId } from './theme'
+
+/** Current on-disk save schema. Bump only with a migration in `MIGRATIONS`. */
+export const SAVE_SCHEMA_VERSION = 1
+
+export const SAVE_KEY = 'one-more:save'
+export const SAVE_BACKUP_KEY = 'one-more:save-backup'
+export const LEGACY_WALLET_KEY = 'one-more:wallet'
+export const LEGACY_THEME_KEY = 'one-more:theme'
+export const LEGACY_MUTED_KEY = 'one-more:muted'
+export const SLOT_COUNT = 3
+
+const PARTY_IDS = new Set(PARTY.map((unit) => unit.id))
+const MODES = ['quick', 'waves', 'boss'] as const
+const DIFFICULTIES = ['easy', 'normal', 'hard'] as const
+const BOSSES = ['satan', 'satanael'] as const
+
+export type GameMode = (typeof MODES)[number]
+export type GameDifficulty = (typeof DIFFICULTIES)[number]
+export type BossId = (typeof BOSSES)[number]
+
+export interface SaveSettings {
+  theme: ThemeId
+  muted: boolean
+  musicOn: boolean
+}
+
+export interface SaveProgress {
+  wallet: Wallet
+  team: string[]
+  mode: GameMode
+  difficulty: GameDifficulty
+  bossId: BossId
+  wave: number
+}
+
+export interface SaveSlot {
+  savedAt: number
+  progress: SaveProgress
+}
+
+/** Document written to disk. `checksum` covers every other field. */
+export interface SaveDocument {
+  schemaVersion: 1
+  checksum: string
+  settings: SaveSettings
+  progress: SaveProgress
+  slots: (SaveSlot | null)[]
+  autosave: SaveSlot | null
+}
+
+export interface SaveAdapter {
+  get(key: string): Promise<string | null>
+  set(key: string, value: string): Promise<void>
+  remove(key: string): Promise<void>
+}
+
+export type LoadStatus = 'ok' | 'recovered-backup' | 'migrated-legacy' | 'reset'
+
+export interface LoadResult {
+  document: SaveDocument
+  status: LoadStatus
+  /** Player-facing recovery copy. Empty when the save loaded cleanly. */
+  notice: string
+}
+
+export class SaveError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SaveError'
+  }
+}
+
+type Loose = Record<string, unknown>
+
+/**
+ * Migrations from an older `schemaVersion` to the next one.
+ * Each function receives a loose object at version N and returns version N+1
+ * (without a checksum; `seal` recomputes it).
+ */
+const MIGRATIONS: Record<number, (raw: Loose) => Loose> = {
+  // Version 1 is the first document schema. Legacy localStorage keys are
+  // imported by `fromLegacy`, not by this table.
+}
+
+export function defaultProgress(): SaveProgress {
+  return {
+    wallet: normalizeWallet(null),
+    team: ['joker', 'skull', 'panther', 'mona'],
+    mode: 'quick',
+    difficulty: 'normal',
+    bossId: 'satan',
+    wave: 1,
+  }
+}
+
+export function defaultSettings(): SaveSettings {
+  return { theme: 'persona-5', muted: false, musicOn: false }
+}
+
+function cloneProgress(progress: SaveProgress): SaveProgress {
+  return {
+    ...progress,
+    team: [...progress.team],
+    wallet: { yen: progress.wallet.yen, items: { ...progress.wallet.items } },
+  }
+}
+
+export function normalizeProgress(value: unknown): SaveProgress {
+  const fallback = defaultProgress()
+  if (!value || typeof value !== 'object') return fallback
+  const raw = value as Partial<SaveProgress>
+  const team = Array.isArray(raw.team)
+    ? raw.team.filter((id): id is string => typeof id === 'string' && PARTY_IDS.has(id)).slice(0, 4)
+    : fallback.team
+  return {
+    wallet: normalizeWallet(raw.wallet),
+    team: team.length === 4 ? team : fallback.team,
+    mode: MODES.includes(raw.mode as GameMode) ? raw.mode as GameMode : fallback.mode,
+    difficulty: DIFFICULTIES.includes(raw.difficulty as GameDifficulty) ? raw.difficulty as GameDifficulty : fallback.difficulty,
+    bossId: BOSSES.includes(raw.bossId as BossId) ? raw.bossId as BossId : fallback.bossId,
+    wave: typeof raw.wave === 'number' && Number.isFinite(raw.wave) ? Math.max(1, Math.floor(raw.wave)) : 1,
+  }
+}
+
+export function normalizeSettings(value: unknown): SaveSettings {
+  const fallback = defaultSettings()
+  if (!value || typeof value !== 'object') return fallback
+  const raw = value as Partial<SaveSettings>
+  return {
+    theme: normalizeTheme(raw.theme),
+    muted: raw.muted === true,
+    musicOn: raw.musicOn === true,
+  }
+}
+
+function normalizeSlot(value: unknown): SaveSlot | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Partial<SaveSlot>
+  const savedAt = typeof raw.savedAt === 'number' && Number.isFinite(raw.savedAt) ? Math.floor(raw.savedAt) : 0
+  return { savedAt, progress: normalizeProgress(raw.progress) }
+}
+
+/** FNV-1a 32-bit, lowercase hex. Stable for the same JavaScript string. */
+export function fnv1a(text: string): string {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0')
+}
+
+/** Sorted-key JSON so checksums and exports do not depend on key insertion order. */
+export function canonicalize(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
+  if (Array.isArray(value)) return `[${value.map((entry) => canonicalize(entry)).join(',')}]`
+  const obj = value as Record<string, unknown>
+  const keys = Object.keys(obj).sort()
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalize(obj[key])}`).join(',')}}`
+}
+
+function unsigned(body: Omit<SaveDocument, 'checksum'>): string {
+  return canonicalize(body)
+}
+
+export function seal(body: Omit<SaveDocument, 'checksum'>): SaveDocument {
+  return { ...body, checksum: fnv1a(unsigned(body)) }
+}
+
+export function freshDocument(): SaveDocument {
+  return seal({
+    schemaVersion: 1,
+    settings: defaultSettings(),
+    progress: defaultProgress(),
+    slots: Array.from({ length: SLOT_COUNT }, () => null),
+    autosave: null,
+  })
+}
+
+function asLoose(value: unknown): Loose | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  return value as Loose
+}
+
+/**
+ * Run `MIGRATIONS` until `SAVE_SCHEMA_VERSION`, then check the checksum.
+ * Throws `SaveError` on a missing version, a gap in the chain, or a bad checksum.
+ */
+export function parseDocument(value: unknown): SaveDocument {
+  let current = asLoose(value)
+  if (!current) throw new SaveError('Save is not an object.')
+  const declared = current.schemaVersion
+  if (typeof declared !== 'number' || !Number.isInteger(declared)) throw new SaveError('Save has no schemaVersion.')
+  let version = declared
+  while (version < SAVE_SCHEMA_VERSION) {
+    const step = MIGRATIONS[version]
+    if (!step) throw new SaveError(`No migration from save schema ${version}.`)
+    const next = asLoose(step(current))
+    if (!next) throw new SaveError(`Migration from save schema ${version} failed.`)
+    const nextVersion = next.schemaVersion
+    if (typeof nextVersion !== 'number' || nextVersion !== version + 1) throw new SaveError('Migration did not advance schemaVersion.')
+    current = next
+    version = nextVersion
+  }
+  if (version !== SAVE_SCHEMA_VERSION) throw new SaveError(`Save schema ${String(version)} is newer than this app.`)
+  const checksum = current.checksum
+  if (typeof checksum !== 'string' || !/^[0-9a-f]{8}$/.test(checksum)) throw new SaveError('Save checksum is missing.')
+  const body = documentBody(current)
+  if (fnv1a(unsigned(body)) !== checksum) throw new SaveError('Save checksum does not match.')
+  return seal(body)
+}
+
+function documentBody(raw: Loose): Omit<SaveDocument, 'checksum'> {
+  const slotsRaw = Array.isArray(raw.slots) ? raw.slots : []
+  const slots = Array.from({ length: SLOT_COUNT }, (_, index) => normalizeSlot(slotsRaw[index]))
+  return {
+    schemaVersion: 1,
+    settings: normalizeSettings(raw.settings),
+    progress: normalizeProgress(raw.progress),
+    slots,
+    autosave: normalizeSlot(raw.autosave),
+  }
+}
+
+export function exportSave(document: SaveDocument): string {
+  const parsed = parseDocument(document)
+  return canonicalize(parsed)
+}
+
+export function importSave(text: string): SaveDocument {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    throw new SaveError('That file is not JSON.')
+  }
+  return parseDocument(value)
+}
+
+export function withLiveState(document: SaveDocument, progress: SaveProgress, settings: SaveSettings): SaveDocument {
+  return seal({
+    schemaVersion: 1,
+    settings: normalizeSettings(settings),
+    progress: normalizeProgress(progress),
+    slots: document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null)),
+    autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null,
+  })
+}
+
+export function writeSlot(document: SaveDocument, index: number, now: number): SaveDocument {
+  if (index < 0 || index >= SLOT_COUNT) throw new SaveError('Save slot is out of range.')
+  const slots = document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null))
+  slots[index] = { savedAt: Math.floor(now), progress: cloneProgress(document.progress) }
+  return seal({ schemaVersion: 1, settings: document.settings, progress: cloneProgress(document.progress), slots, autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null })
+}
+
+export function clearSlot(document: SaveDocument, index: number): SaveDocument {
+  if (index < 0 || index >= SLOT_COUNT) throw new SaveError('Save slot is out of range.')
+  const slots = document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null))
+  slots[index] = null
+  return seal({ schemaVersion: 1, settings: document.settings, progress: cloneProgress(document.progress), slots, autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null })
+}
+
+export function stampAutosave(document: SaveDocument, now: number): SaveDocument {
+  return seal({
+    schemaVersion: 1,
+    settings: document.settings,
+    progress: cloneProgress(document.progress),
+    slots: document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null)),
+    autosave: { savedAt: Math.floor(now), progress: cloneProgress(document.progress) },
+  })
+}
+
+/** Captured pre-schema keys: wallet JSON, theme id, muted flag `"1"` / `"0"`. */
+export function fromLegacy(input: { walletJson: string | null; theme: string | null; muted: string | null }): SaveDocument {
+  let wallet: unknown = null
+  if (input.walletJson) {
+    try { wallet = JSON.parse(input.walletJson) } catch { wallet = null }
+  }
+  return seal({
+    schemaVersion: 1,
+    settings: { theme: normalizeTheme(input.theme), muted: input.muted === '1', musicOn: false },
+    progress: normalizeProgress({ ...defaultProgress(), wallet }),
+    slots: Array.from({ length: SLOT_COUNT }, () => null),
+    autosave: null,
+  })
+}
+
+export function createMemoryAdapter(initial: Record<string, string> = {}): SaveAdapter {
+  const store = new Map(Object.entries(initial))
+  return {
+    async get(key) { return store.has(key) ? store.get(key)! : null },
+    async set(key, value) { store.set(key, value) },
+    async remove(key) { store.delete(key) },
+  }
+}
+
+export function createLocalStorageAdapter(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined): SaveAdapter {
+  return {
+    async get(key) {
+      try { return storage?.getItem(key) ?? null } catch { return null }
+    },
+    async set(key, value) {
+      try { storage?.setItem(key, value) } catch { /* private mode */ }
+    },
+    async remove(key) {
+      try { storage?.removeItem(key) } catch { /* private mode */ }
+    },
+  }
+}
+
+function idbRequest<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'))
+  })
+}
+
+export function createIndexedDbAdapter(open: () => Promise<IDBDatabase> = openSaveDatabase): SaveAdapter {
+  let dbPromise: Promise<IDBDatabase> | null = null
+  const db = () => { dbPromise ??= open(); return dbPromise }
+  const run = async <T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
+    const database = await db()
+    const tx = database.transaction('kv', mode)
+    const result = await idbRequest(op(tx.objectStore('kv')))
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'))
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'))
+    })
+    return result
+  }
+  return {
+    async get(key) {
+      const value = await run('readonly', (store) => store.get(key))
+      return typeof value === 'string' ? value : null
+    },
+    async set(key, value) { await run('readwrite', (store) => store.put(value, key)) },
+    async remove(key) { await run('readwrite', (store) => store.delete(key)) },
+  }
+}
+
+export function openSaveDatabase(): Promise<IDBDatabase> {
+  if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB is unavailable'))
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('one-more', 1)
+    request.onupgradeneeded = () => {
+      const database = request.result
+      if (!database.objectStoreNames.contains('kv')) database.createObjectStore('kv')
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'))
+  })
+}
+
+/** IndexedDB when it opens, otherwise `localStorage`. */
+export async function openSaveAdapter(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): Promise<SaveAdapter> {
+  try {
+    const adapter = createIndexedDbAdapter()
+    await adapter.get(SAVE_KEY)
+    return adapter
+  } catch {
+    return createLocalStorageAdapter(storage)
+  }
+}
+
+async function readValid(adapter: SaveAdapter, key: string): Promise<SaveDocument | null> {
+  const text = await adapter.get(key)
+  if (!text) return null
+  try { return importSave(text) } catch { return null }
+}
+
+/**
+ * Load the save. A bad primary falls back to the last good backup, then to
+ * legacy wallet/theme/mute keys, then to a fresh document. This never throws.
+ */
+export async function loadGame(adapter: SaveAdapter, legacy: Pick<Storage, 'getItem' | 'removeItem'> | null): Promise<LoadResult> {
+  const primary = await readValid(adapter, SAVE_KEY)
+  if (primary) {
+    await clearLegacy(legacy)
+    return { document: primary, status: 'ok', notice: '' }
+  }
+  const primaryText = await adapter.get(SAVE_KEY)
+  const backup = await readValid(adapter, SAVE_BACKUP_KEY)
+  if (backup) {
+    await adapter.set(SAVE_KEY, exportSave(backup))
+    await clearLegacy(legacy)
+    return {
+      document: backup,
+      status: 'recovered-backup',
+      notice: 'The save was damaged. Restored the last good backup.',
+    }
+  }
+  const legacyDoc = legacy ? fromLegacy({
+    walletJson: safeGet(legacy, LEGACY_WALLET_KEY),
+    theme: safeGet(legacy, LEGACY_THEME_KEY),
+    muted: safeGet(legacy, LEGACY_MUTED_KEY),
+  }) : null
+  const hadLegacy = !!legacy && (safeGet(legacy, LEGACY_WALLET_KEY) != null || safeGet(legacy, LEGACY_THEME_KEY) != null || safeGet(legacy, LEGACY_MUTED_KEY) != null)
+  if (hadLegacy && legacyDoc) {
+    await writeSave(adapter, legacyDoc)
+    await clearLegacy(legacy)
+    return { document: legacyDoc, status: 'migrated-legacy', notice: '' }
+  }
+  const fresh = freshDocument()
+  if (primaryText) {
+    return {
+      document: fresh,
+      status: 'reset',
+      notice: 'The save was damaged and no backup was available. Started a new save.',
+    }
+  }
+  return { document: fresh, status: 'ok', notice: '' }
+}
+
+function safeGet(storage: Pick<Storage, 'getItem'>, key: string): string | null {
+  try { return storage.getItem(key) } catch { return null }
+}
+
+async function clearLegacy(legacy: Pick<Storage, 'removeItem'> | null) {
+  if (!legacy) return
+  for (const key of [LEGACY_WALLET_KEY, LEGACY_THEME_KEY, LEGACY_MUTED_KEY]) {
+    try { legacy.removeItem(key) } catch { /* ignore */ }
+  }
+}
+
+/** Copy the current good primary onto the backup key, then write the new document. */
+export async function writeSave(adapter: SaveAdapter, document: SaveDocument): Promise<void> {
+  const text = exportSave(document)
+  const current = await adapter.get(SAVE_KEY)
+  if (current && current !== text) {
+    try {
+      importSave(current)
+      await adapter.set(SAVE_BACKUP_KEY, current)
+    } catch { /* leave the previous backup in place */ }
+  }
+  await adapter.set(SAVE_KEY, text)
+}
+
+export function slotSummary(slot: SaveSlot | null, fallback: string): string {
+  if (!slot) return fallback
+  const yen = slot.progress.wallet.yen.toLocaleString()
+  return `¥${yen} · ${slot.progress.mode} · wave ${slot.progress.wave}`
+}

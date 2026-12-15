@@ -42,3 +42,19 @@
 .start-button:disabled { background: #3a3a46; border-color: #55555f; color: var(--muted); box-shadow: none; cursor: not-allowed; }
 .howto p { color: var(--muted); line-height: 1.6; font-size: 0.92rem; }
 .howto strong { color: var(--ink); }
+.save-note { color: var(--muted); font-size: 0.85rem; line-height: 1.45; margin: 0 0 8px; }
+.recovery {
+  background: #3a2a00; border: 2px solid var(--highlight); color: var(--ink);
+  padding: 10px 12px; margin: 0 0 10px; border-radius: 4px;
+}
+.save-slot {
+  display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; margin-bottom: 8px;
+}
+.save-slot span { display: grid; gap: 2px; font-weight: 800; }
+.save-slot small { color: var(--muted); font-weight: 600; font-size: 0.75rem; }
+.save-slot button, .save-actions button {
+  min-height: 44px; padding: 0 10px; background: var(--panel); border: 2px solid #2c2c3a; border-radius: 4px; cursor: pointer; font-weight: 800;
+}
+.save-slot button:disabled, .save-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
+.save-actions { display: flex; gap: 8px; margin-top: 4px; }
+.save-actions button { flex: 1; }

@@ -1,6 +1,7 @@
 import { SHADOWS } from '../game/data'
 import { applyAction, buyItem, createBattle, normalizeWallet, performEnemyTurn, randomEnemyTeam, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
 import { loadTheme, type ThemeId } from '../lib/theme'
+import type { SaveProgress, SaveSettings } from '../lib/save'
 import type { Menu, Mode, Pending, Screen } from './types'
 
 const SHADOW_POOL = SHADOWS.filter((s) => !s.boss).map((s) => s.id)
@@ -54,6 +55,7 @@ export type SessionAction =
   | { type: 'start-seeded'; seed: number; partyIds: string[] }
   | { type: 'apply'; action: Action }
   | { type: 'enemy-turn' }
+  | { type: 'hydrate'; progress: SaveProgress; settings: SaveSettings }
 
 export interface ReduceResult {
   state: SessionState
@@ -198,6 +200,22 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       const { state: battle, events } = performEnemyTurn(state.battle)
       return { state: { ...state, battle }, events }
     }
+    case 'hydrate':
+      return {
+        state: {
+          ...state,
+          wallet: action.progress.wallet,
+          team: action.progress.team,
+          mode: action.progress.mode,
+          difficulty: action.progress.difficulty,
+          bossId: action.progress.bossId,
+          wave: action.progress.wave,
+          theme: action.settings.theme,
+          muted: action.settings.muted,
+          musicOn: action.settings.musicOn,
+        },
+        events: [],
+      }
     default:
       return { state, events: [] }
   }
