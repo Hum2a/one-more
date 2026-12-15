@@ -1,4 +1,16 @@
 :root {
+  /* Breakpoints live here and in src/lib/useLayout.ts (LAYOUT_BREAKPOINTS).
+     Custom properties cannot be used inside @media, so the queries below
+     repeat these pixel values. Keep the two in sync.
+     phone ≤ 767px · tablet 768–1023px · desktop ≥ 1024px · wide ≥ 1440px */
+  --layout-phone-max: 767px;
+  --layout-tablet-min: 768px;
+  --layout-tablet-max: 1023px;
+  --layout-desktop-min: 1024px;
+  --layout-wide-min: 1440px;
+  --layout-phone-column: 430px;
+  --layout-content-max: 1600px;
+
   --bg: #0b0b10;
   --panel: #16161f;
   --panel-2: #1f1f2b;
@@ -16,7 +28,7 @@ button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px;
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .app {
-  max-width: 430px; margin: 0 auto; min-height: 100dvh; padding: 16px 14px 28px;
+  max-width: var(--layout-phone-column); margin: 0 auto; min-height: 100dvh; padding: 16px 14px 28px;
   background:
     radial-gradient(120% 60% at 85% -10%, rgba(230, 0, 18, 0.35), transparent 60%),
     repeating-linear-gradient(115deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 14px),
@@ -492,4 +504,35 @@ h2 { font-size: 1rem; letter-spacing: 0.14em; text-transform: uppercase; margin:
   .sprite-bob, .arena-unit.party.lunging .sprite-bob, .arena-unit.enemy.lunging .sprite-bob,
   .arena-unit.hit .sprite-bob, .arena.all-out-rush .arena-unit.party .sprite-bob, .arena.shake { animation: none !important; }
   .apparition, .fx { animation-duration: 0.01ms !important; }
+}
+
+/* Tablet, desktop and wide: lift the phone column. Below 768px the rules above
+   stay in force (max-width 430px, padding 16px 14px 28px). Gutters use the
+   same painted background as the column so the window is filled. */
+@media (min-width: 768px) {
+  html {
+    background:
+      radial-gradient(120% 60% at 85% -10%, rgba(230, 0, 18, 0.35), transparent 60%),
+      repeating-linear-gradient(115deg, rgba(255,255,255,0.025) 0 2px, transparent 2px 14px),
+      var(--bg);
+  }
+  html[data-theme='persona-3'] {
+    background:
+      radial-gradient(90% 45% at 82% -5%, rgba(192,232,255,0.42), transparent 58%),
+      radial-gradient(70% 50% at 0% 35%, rgba(53,196,255,0.16), transparent 65%),
+      var(--bg);
+  }
+  html[data-theme='persona-4'] {
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.055) 0 2px, transparent 2px 7px),
+      radial-gradient(90% 45% at 85% -10%, rgba(255,255,255,0.75), transparent 58%),
+      var(--bg);
+  }
+  .app,
+  .app[data-theme='persona-3'],
+  .app[data-theme='persona-4'] {
+    max-width: var(--layout-content-max);
+    width: 100%;
+    background: transparent;
+  }
 }
