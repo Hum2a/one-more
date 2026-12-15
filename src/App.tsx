@@ -253,6 +253,28 @@ export default function App() {
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
+
+  // `?perf=<seed>` starts one seeded quick battle for the headless harness.
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get('perf')
+    if (raw == null) return
+    const seed = Number(raw)
+    if (!Number.isInteger(seed) || seed < 0) return
+    const partyIds = ['joker', 'skull', 'panther', 'mona']
+    setMutedUi(true)
+    setMode('quick')
+    setDifficulty('normal')
+    setTeam(partyIds)
+    setBattle(createBattle({
+      partyIds,
+      enemyIds: randomEnemyTeam(seed, 3, SHADOW_POOL),
+      difficulty: 'normal',
+      seed,
+    }))
+    setWave(1)
+    setMenu('main')
+    setScreen('battle')
+  }, [])
   useEffect(() => {
     const el = logRef.current
     if (el) el.scrollTop = el.scrollHeight
@@ -529,7 +551,7 @@ export default function App() {
   }
 
   return (
-    <main className="app battle" data-theme={theme}>
+    <main className="app battle" data-theme={theme} data-phase={battle.phase}>
       <header className="battle-head">
         <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
         <div className="battle-title">

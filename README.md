@@ -102,6 +102,7 @@ The Shadow roster and Joker’s recruitable stock only include Personas that hav
 | `npm run dev` | `predev` assets, then Vite |
 | `npm run build` | `prebuild` assets, then `tsc -b` + Vite production build |
 | `npm run preview` | Serve the production build locally |
+| `npm run perf` | Headless seeded battle; writes gitignored `perf-report.json` (see `docs/performance.md`) |
 | `npm run test` | Vitest — engine + art helpers (seeded RNG) |
 | `npm run test:watch` | Vitest watch mode |
 | `npm run typecheck` | `tsc -b` |
@@ -112,7 +113,7 @@ Verify before shipping: `npm run check:assets`, `npm run test`, `npm run typeche
 
 ## CI
 
-Pull requests and pushes to `main` run [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (workflow name **CI**, job name **`ci`**). Mark `ci` as the required check. It installs with `npm ci`, then runs `npm run check:assets`, `npm run typecheck`, `npm run lint`, `npm run test`, and a keyless build: `node scripts/p5-assets.mjs --allow-missing`, then `tsc -b` and `vite build`. Actions sets `CI`, so a plain `npm run build` would stop without a licence key; the keyless flag keeps fork PRs on the empty-frame path. The workflow reads no secrets. A failing guard, typecheck, lint, test or build fails the job. The job summary lists `dist/` sizes and does not enforce a budget. This workflow does not deploy and does not turn on Cloudflare preview URLs. Production publish stays on the dispatch-only Deploy workflow.
+Pull requests and pushes to `main` run [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (workflow name **CI**, job name **`ci`**). Mark `ci` as the required check. It installs with `npm ci`, then runs `npm run check:assets`, `npm run typecheck`, `npm run lint`, `npm run test`, and a keyless build: `node scripts/p5-assets.mjs --allow-missing`, then `tsc -b` and `vite build`. Actions sets `CI`, so a plain `npm run build` would stop without a licence key; the keyless flag keeps fork PRs on the empty-frame path. The workflow reads no secrets. A failing guard, typecheck, lint, test or build fails the job. The job summary lists `dist/` sizes and does not enforce a budget. After the build it confirms the dev perf overlay is absent from `dist`, runs `npm run perf`, and uploads `perf-report.json`. A missed budget or a failed browser run does not fail `ci`. This workflow does not deploy and does not turn on Cloudflare preview URLs. Production publish stays on the dispatch-only Deploy workflow.
 
 ## Deploy
 

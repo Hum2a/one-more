@@ -61,9 +61,31 @@ jobs:
           {
             echo "### Bundle size"
             echo
-            echo "Report only. No hard budget yet."
+            echo "Report only. No hard budget yet. Targets live in docs/performance.md."
             echo
             echo '```'
             du -ah dist | sort -h
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Production bundle omits the perf overlay
+        run: |
+          if grep -R --include='*.js' -n 'one-more-perf-overlay' dist; then
+            echo "The dev perf overlay was included in the production bundle."
+            exit 1
+          fi
+
+      - name: Install Chromium for the perf harness
+        run: npx playwright install --with-deps chromium
+
+      - name: Performance baseline
+        continue-on-error: true
+        run: npm run perf
+
+      - name: Upload performance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-report
+          path: perf-report.json
+          if-no-files-found: warn
