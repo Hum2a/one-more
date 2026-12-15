@@ -4,9 +4,10 @@ import { useSession } from '../../ui/SessionProvider'
 import { Shop } from '../shop/Shop'
 
 export function ResultsPanel() {
-  const { battle, mode, wave, bossId, theme, wallet, buy, startBattle, setScreen, shareNote, setShareNote } = useSession()
+  const { battle, mode, wave, bossId, theme, wallet, buy, startBattle, setScreen, shareNote, setShareNote, markAutosave } = useSession()
   if (!battle) return null
   const nextWave = () => {
+    markAutosave()
     const carry = Object.fromEntries(battle.party.map((p) => [p.defId, {
       hp: Math.min(p.maxHp, Math.max(1, p.hp) + Math.round(p.maxHp * 0.35)),
       sp: Math.min(p.maxSp, p.sp + Math.round(p.maxSp * 0.25)),

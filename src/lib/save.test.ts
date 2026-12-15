@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import {
+  LEGACY_MUTED_KEY, LEGACY_THEME_KEY, LEGACY_WALLET_KEY, SAVE_BACKUP_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION,
+  clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave,
+  loadGame, openSaveAdapter, stampAutosave, writeSave, writeSlot,
+} from './save'
+
+/**
+ * Payload captured from the pre-schema wallet key (`localStorage['one-more:wallet']`).
+ * Item counts that are absent stay at the stock defaults after normalisation.
+ */
+const CAPTURED_WALLET = '{"yen":8800,"items":{"medicine":7,"revival-bead":2,"life-ointment":1}}'
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const values = new Map(Object.entries(initial))
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value) },
+    removeItem: (key: string) => { values.delete(key) },
+    values,
+  }
+}
+
+describe('save format', () => {
+  it('migrates a captured wallet and settings into schema 1', async () => {
+    const legacy = memoryStorage({
+      [LEGACY_WALLET_KEY]: CAPTURED_WALLET,
+      [LEGACY_THEME_KEY]: 'persona-4',
+      [LEGACY_MUTED_KEY]: '1',
+    })
+    const adapter = createMemoryAdapter()
+    const loaded = await loadGame(adapter, legacy)
+    expect(loaded.status).toBe('migrated-legacy')
+    expect(loaded.document.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
+    expect(loaded.document.progress.wallet.yen).toBe(8800)
+    expect(loaded.document.progress.wallet.items.medicine).toBe(7)
+    expect(loaded.document.progress.wallet.items['revival-bead']).toBe(2)
+    expect(loaded.document.progress.wallet.items['life-ointment']).toBe(1)
+    expect(loaded.document.progress.wallet.items['snuff-soul']).toBeGreaterThan(0)
+    expect(loaded.document.settings).toEqual({ theme: 'persona-4', muted: true, musicOn: false })
+    expect(legacy.values.has(LEGACY_WALLET_KEY)).toBe(false)
+    const again = await loadGame(adapter, legacy)
+    expect(again.status).toBe('ok')
+    expect(again.document.progress.wallet.yen).toBe(8800)
+  })
+
+  it('round-trips an export exactly', () => {
+    let doc = fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-3', muted: '0' })
+    doc = writeSlot(doc, 1, 1_700_000_000_000)
+    doc = stampAutosave(doc, 1_700_000_111_000)
+    const text = exportSave(doc)
+    expect(exportSave(importSave(text))).toBe(text)
+    const parsed = JSON.parse(text) as { checksum: string; schemaVersion: number }
+    expect(parsed.schemaVersion).toBe(1)
+    expect(parsed.checksum).toMatch(/^[0-9a-f]{8}$/)
+  })
+
+  it('rejects a tampered file and restores the backup without throwing', async () => {
+    const adapter = createMemoryAdapter()
+    let doc = fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-5', muted: '0' })
+    await writeSave(adapter, doc)
+    doc = writeSlot(doc, 0, 50)
+    await writeSave(adapter, doc)
+    const backup = await adapter.get(SAVE_BACKUP_KEY)
+    expect(backup).toBeTruthy()
+    const broken = (await adapter.get(SAVE_KEY))!.replace('8800', '1')
+    await adapter.set(SAVE_KEY, broken)
+    const loaded = await loadGame(adapter, null)
+    expect(loaded.status).toBe('recovered-backup')
+    expect(loaded.notice).toMatch(/backup/)
+    expect(loaded.document.progress.wallet.yen).toBe(8800)
+    expect(loaded.document.slots[0]).toBeNull()
+    await adapter.set(SAVE_KEY, '{')
+    await adapter.set(SAVE_BACKUP_KEY, '{')
+    const reset = await loadGame(adapter, null)
+    expect(reset.status).toBe('reset')
+    expect(reset.document.progress.wallet.yen).not.toBeNaN()
+  })
+
+  it('deletes a slot and keeps the checksum valid', () => {
+    let doc = fromLegacy({ walletJson: CAPTURED_WALLET, theme: null, muted: null })
+    doc = writeSlot(doc, 2, 9)
+    doc = clearSlot(doc, 2)
+    expect(doc.slots[2]).toBeNull()
+    expect(importSave(exportSave(doc)).slots.every((slot) => slot === null)).toBe(true)
+  })
+
+  it('falls back to localStorage when IndexedDB is missing', async () => {
+    const storage = memoryStorage()
+    const adapter = await openSaveAdapter(storage)
+    await adapter.set(SAVE_KEY, exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: null, muted: null })))
+    expect(storage.values.get(SAVE_KEY)).toContain('"schemaVersion":1')
+    const direct = createLocalStorageAdapter(storage)
+    expect(await direct.get(LEGACY_WALLET_KEY)).toBeNull()
+  })
+
+  it('checksums the canonical body', () => {
+    expect(fnv1a('one-more')).toMatch(/^[0-9a-f]{8}$/)
+    expect(() => importSave('{"schemaVersion":1,"checksum":"00000000"}')).toThrow(/checksum/)
+  })
+})

@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { playSfx, setAudioTheme, setMuted, startMusic, stopMusic } from '../lib/audio'
-import { saveTheme } from '../lib/theme'
+import {
+  clearSlot, exportSave, importSave, loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
+  type SaveAdapter, type SaveDocument, type SaveProgress, type SaveSettings,
+} from '../lib/save'
 import type { Action, BattleState } from '../engine'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
@@ -35,6 +38,16 @@ interface SessionApi extends SessionState {
   setNegotiateTargetUid: (uid: string) => void
   setShareNote: (note: string) => void
   setScreen: (screen: SessionState['screen']) => void
+  saveDoc: SaveDocument | null
+  saveReady: boolean
+  saveNotice: string
+  setSaveNotice: (notice: string) => void
+  markAutosave: () => void
+  saveSlot: (index: number) => void
+  loadSlot: (index: number) => void
+  deleteSlot: (index: number) => void
+  downloadSave: () => void
+  importSaveText: (text: string) => string | null
 }
 
 const SessionContext = createContext<SessionApi | null>(null)
@@ -43,6 +56,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(initialSession)
   const stateRef = useRef(state)
   const creditedRef = useRef<{ battleId: string; yen: number }>({ battleId: '', yen: 0 })
+  const adapterRef = useRef<SaveAdapter | null>(null)
+  const writeChain = useRef(Promise.resolve())
+  const wonStamp = useRef('')
+  const [saveDoc, setSaveDoc] = useState<SaveDocument | null>(null)
+  const [saveReady, setSaveReady] = useState(false)
+  const [saveNotice, setSaveNotice] = useState('')
+  const [autosaveAt, setAutosaveAt] = useState(0)
   const { popups, banner, anim, showEvents, clearAnim } = useBattleFx()
 
   const dispatch = useCallback((action: Parameters<typeof sessionReducer>[1]) => {
@@ -53,16 +73,61 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (next.events.length) showEvents(next.events)
   }, [showEvents, clearAnim])
 
-  useEffect(() => { setMuted(state.muted); localStorage.setItem('one-more:muted', state.muted ? '1' : '0') }, [state.muted])
+  useEffect(() => { setMuted(state.muted) }, [state.muted])
   useEffect(() => {
     setAudioTheme(state.theme)
-    saveTheme(state.theme)
     document.documentElement.dataset.theme = state.theme
     if (stateRef.current.musicOn) { stopMusic(); startMusic() }
   }, [state.theme])
   useEffect(() => { if (state.musicOn) startMusic(); else stopMusic() }, [state.musicOn])
-  useEffect(() => { try { localStorage.setItem('one-more:wallet', JSON.stringify(state.wallet)) } catch { /* ignore */ } }, [state.wallet])
   useEffect(() => () => stopMusic(), [])
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('perf') != null) return
+    let cancel = false
+    void (async () => {
+      const adapter = await openSaveAdapter()
+      if (cancel) return
+      adapterRef.current = adapter
+      const legacy = typeof localStorage === 'undefined' ? null : localStorage
+      const result = await loadGame(adapter, legacy)
+      if (cancel) return
+      dispatch({ type: 'hydrate', progress: result.document.progress, settings: result.document.settings })
+      setSaveDoc(result.document)
+      setSaveNotice(result.notice)
+      setSaveReady(true)
+    })()
+    return () => { cancel = true }
+  }, [dispatch])
+  useEffect(() => {
+    const battle = state.battle
+    if (battle?.phase === 'won' && state.mode === 'waves' && wonStamp.current !== battle.battleId) {
+      wonStamp.current = battle.battleId
+      setAutosaveAt(Date.now())
+    }
+  }, [state.battle, state.mode])
+  useEffect(() => {
+    if (!saveReady) return
+    const adapter = adapterRef.current
+    if (!adapter) return
+    const progress: SaveProgress = {
+      wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
+    }
+    const settings: SaveSettings = { theme: state.theme, muted: state.muted, musicOn: state.musicOn }
+    setSaveDoc((current) => {
+      if (!current) return current
+      let next = withLiveState(current, progress, settings)
+      if (autosaveAt > 0 && next.autosave?.savedAt !== autosaveAt) next = stampAutosave(next, autosaveAt)
+      if (exportSave(next) === exportSave(current)) return current
+      return next
+    })
+  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.theme, state.muted, state.musicOn, autosaveAt])
+  useEffect(() => {
+    const adapter = adapterRef.current
+    if (!saveReady || !saveDoc || !adapter) return
+    const doc = saveDoc
+    writeChain.current = writeChain.current.then(() => writeSave(adapter, doc))
+  }, [saveReady, saveDoc])
 
   // `?perf=<seed>` starts one seeded quick battle for the headless harness.
   useEffect(() => {
@@ -116,7 +181,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     anim,
     startBattle,
     doAction: (action) => dispatch({ type: 'apply', action }),
-    buy: (itemId) => { dispatch({ type: 'buy', itemId }); playSfx('select') },
+    buy: (itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'buy', itemId }); playSfx('select') },
     toggleTeam: (id) => { playSfx('select'); dispatch({ type: 'toggle-team', id }) },
     setMode: (mode) => dispatch({ type: 'set-mode', mode }),
     setDifficulty: (difficulty) => dispatch({ type: 'set-difficulty', difficulty }),
@@ -131,7 +196,56 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setNegotiateTargetUid: (uid) => dispatch({ type: 'set-negotiate-target', uid }),
     setShareNote: (note) => dispatch({ type: 'set-share-note', note }),
     setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
-  }), [state, popups, banner, anim, startBattle, dispatch])
+    saveDoc,
+    saveReady,
+    saveNotice,
+    setSaveNotice,
+    markAutosave: () => setAutosaveAt(Date.now()),
+    saveSlot: (index) => {
+      const progress: SaveProgress = {
+        wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
+        difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
+      }
+      const settings: SaveSettings = { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn }
+      setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings), index, Date.now()) : current))
+      setSaveNotice(`Saved slot ${index + 1}.`)
+      playSfx('select')
+    },
+    loadSlot: (index) => {
+      const slot = saveDoc?.slots[index]
+      if (!slot) return
+      dispatch({ type: 'hydrate', progress: slot.progress, settings: { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn } })
+      setSaveNotice(`Loaded slot ${index + 1}.`)
+      playSfx('select')
+    },
+    deleteSlot: (index) => {
+      setSaveDoc((current) => (current ? clearSlot(current, index) : current))
+      setSaveNotice(`Deleted slot ${index + 1}.`)
+      playSfx('select')
+    },
+    downloadSave: () => {
+      if (!saveDoc) return
+      const url = URL.createObjectURL(new Blob([exportSave(saveDoc)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'one-more-save.json'
+      link.click()
+      URL.revokeObjectURL(url)
+    },
+    importSaveText: (text) => {
+      try {
+        const imported = importSave(text)
+        setSaveDoc(imported)
+        dispatch({ type: 'hydrate', progress: imported.progress, settings: imported.settings })
+        setSaveNotice('Save imported.')
+        return null
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not import that file.'
+        setSaveNotice(message)
+        return message
+      }
+    },
+  }), [state, popups, banner, anim, startBattle, dispatch, saveDoc, saveReady, saveNotice])
 
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }

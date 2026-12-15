@@ -7,6 +7,7 @@ import { HomeBackdrop } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 import type { Mode } from '../../ui/types'
 import { Shop } from '../shop/Shop'
+import { SaveSlots } from './SaveSlots'
 
 export function HomeScreen() {
   const {
@@ -70,6 +71,8 @@ export function HomeScreen() {
       </section>
 
       <Shop wallet={wallet} onBuy={buy} />
+
+      <SaveSlots />
 
       <section aria-label="Team select">
         <h2>Phantom Thieves <span className="hint">pick 4 ({team.length}/4)</span></h2>
