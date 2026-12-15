@@ -1,0 +1,166 @@
+import { useEffect, useState } from 'react'
+import { AILMENT_LABEL, ELEMENT_LABEL, SKILLS, type Element } from '../game/data'
+import { effectiveAffinity, type BattleState, type Combatant } from '../engine'
+import { resolveUiArt } from '../lib/p5Art'
+import { PersonaApparition, ShadowSprite, ThiefSprite } from './Sprites'
+import type { Anim, Popup } from '../ui/types'
+
+export const ELEMENT_ICON: Record<Element, string> = {
+  phys: '⚔', gun: '◎', fire: '♨', ice: '❄', elec: 'ϟ', wind: '≋', psy: '◉', nuke: '☢', bless: '✚', curse: '☾', almighty: '✦',
+}
+
+export function unitTags(unit: Combatant): string[] {
+  const buffs = (['atk', 'def', 'agi'] as const).filter((k) => unit.buffs[k].stage !== 0)
+    .map((k) => `${k === 'atk' ? 'ATK' : k === 'def' ? 'DEF' : 'AGI'}${unit.buffs[k].stage > 0 ? '▲' : '▼'}`)
+  return [
+    ...(unit.down && unit.hp > 0 ? ['DOWN'] : []),
+    ...(unit.guarding ? ['GUARD'] : []),
+    ...(unit.charge ? [unit.charge === 'phys' ? 'CHARGE' : 'CONCENTRATE'] : []),
+    ...(unit.barrier ? [unit.barrier === 'phys' ? 'TETRAKARN' : 'MAKARAKARN'] : []),
+    ...(unit.fled ? ['LEFT'] : []),
+    ...(unit.status ? [AILMENT_LABEL[unit.status.kind].toUpperCase()] : []),
+    ...buffs,
+  ]
+}
+
+function ArtFrame({ src, className, imgClass }: { src: string | null; className: string; imgClass: string }) {
+  const [show, setShow] = useState(!!src)
+  useEffect(() => { setShow(!!src) }, [src])
+  if (!src || !show) return null
+  return (
+    <div className={className} aria-hidden="true">
+      <img className={imgClass} src={src} alt="" draggable={false} onError={() => setShow(false)} />
+    </div>
+  )
+}
+
+export function ArenaBackdrop() {
+  const src = resolveUiArt('battleBg')
+  const [show, setShow] = useState(!!src)
+  useEffect(() => { setShow(!!src) }, [src])
+  if (!src || !show) return null
+  return (
+    <img
+      className="arena-bg"
+      src={src}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      fetchPriority="low"
+      onError={() => setShow(false)}
+    />
+  )
+}
+
+export function HomeBackdrop() {
+  const src = resolveUiArt('titleBg') ?? resolveUiArt('menuBg')
+  const [show, setShow] = useState(!!src)
+  useEffect(() => { setShow(!!src) }, [src])
+  if (!src || !show) return null
+  return (
+    <div className="home-art" aria-hidden="true">
+      <img className="home-art-img" src={src} alt="" draggable={false} onError={() => setShow(false)} />
+      <div className="home-art-veil" />
+    </div>
+  )
+}
+
+export function VictoryArt() {
+  return <ArtFrame src={resolveUiArt('victory')} className="victory-art" imgClass="victory-art-img" />
+}
+
+export function Bar({ value, max, kind }: { value: number; max: number; kind: 'hp' | 'sp' }) {
+  const pct = Math.max(0, Math.min(100, (value / max) * 100))
+  return (
+    <div className={`bar ${kind}`} aria-label={`${kind.toUpperCase()} ${value} of ${max}`}>
+      <div className="bar-fill" style={{ width: `${pct}%` }} />
+      <span>{value}</span>
+    </div>
+  )
+}
+
+export function ArenaUnit({ unit, active, targetable, onClick, popup, anim }: {
+  unit: Combatant; active: boolean; targetable: boolean; onClick?: () => void; popup?: Popup; anim?: Anim | null
+}) {
+  const isActor = anim?.actorUid === unit.uid
+  const isTarget = !!anim?.targetUids.includes(unit.uid)
+  const showApparition = isActor && unit.side === 'party' && !!unit.persona && ['skill', 'switch', 'charge'].includes(anim?.kind ?? '')
+  const classes = [
+    'arena-unit', unit.side, active ? 'active' : '', unit.down ? 'down' : '', unit.hp <= 0 ? 'dead' : '',
+    unit.fled ? 'fled' : '', targetable ? 'targetable' : '', isActor ? 'lunging' : '', isTarget ? 'hit' : '',
+    unit.boss ? 'boss' : '',
+  ].join(' ')
+  return (
+    <button
+      type="button" className={classes} onClick={onClick}
+      aria-label={`${unit.name}${unit.persona ? ` with ${unit.persona}` : ''}, HP ${unit.hp} of ${unit.maxHp}${unit.down ? ', knocked down' : ''}. Tap to inspect.`}
+    >
+      {popup && <span key={popup.key} className="popup">{popup.label}</span>}
+      <span className="sprite-wrap">
+        {showApparition && <span className="apparition"><PersonaApparition name={unit.persona!} /></span>}
+        {isTarget && anim?.element && <span key={anim.key} className={`fx fx-${anim.element}`} aria-hidden="true">{ELEMENT_ICON[anim.element]}</span>}
+        <span className="sprite-bob">
+          {unit.side === 'party'
+            ? <ThiefSprite defId={unit.defId} />
+            : <ShadowSprite defId={unit.defId} />}
+        </span>
+        {unit.guarding && <span className="guard-shield" aria-hidden="true">⛨</span>}
+        {unit.barrier && <span className="barrier-ring" aria-hidden="true" />}
+      </span>
+      <span className="plate">
+        <span className="c-name">{unit.name}{unit.persona ? <em> · {unit.persona}</em> : ''}</span>
+        <Bar value={unit.hp} max={unit.maxHp} kind="hp" />
+        {unit.side === 'party' && <Bar value={unit.sp} max={unit.maxSp} kind="sp" />}
+        <span className="c-tags">
+          {unitTags(unit).map((tag) => <em key={tag} className={`tag ${tag === 'DOWN' ? 'down-tag' : ''}`}>{tag}</em>)}
+          {unit.side === 'party' && <em className="tag ammo-tag">◎ {unit.ammo}</em>}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
+  battle: BattleState; unit: Combatant; onClose: () => void; onAnalyze: () => void
+}) {
+  const elements = Object.keys(ELEMENT_LABEL) as Element[]
+  return (
+    <section className="inspect" aria-label={`${unit.name} details`}>
+      <div className="inspect-head">
+        <div className="inspect-sprite">
+          {unit.side === 'party'
+            ? <ThiefSprite defId={unit.defId} variant="portrait" />
+            : <ShadowSprite defId={unit.defId} />}
+        </div>
+        <div>
+          <h3>{unit.name}{unit.persona ? ` — ${unit.persona}` : ''}</h3>
+          <p>{unit.role}{unit.personality ? ` · ${unit.personality}` : ''}</p>
+          <p>HP {unit.hp}/{unit.maxHp} · SP {unit.sp}/{unit.maxSp}{unit.side === 'party' ? ` · Ammo ${unit.ammo}/${unit.maxAmmo}` : ''}</p>
+          <p>St {unit.stats.st} · Ma {unit.stats.ma} · En {unit.stats.en} · Ag {unit.stats.ag} · Lu {unit.stats.lu}</p>
+          {unitTags(unit).length > 0 && <p>{unitTags(unit).join(' · ')}</p>}
+        </div>
+        <button type="button" className="ghost-btn" onClick={onClose} aria-label="Close details">✕</button>
+      </div>
+      <div className="affinity-grid" aria-label="Affinities">
+        {elements.map((element) => {
+          const known = unit.side === 'party' ? (effectiveAffinity(battle, unit, element) ?? 'neutral') : unit.discovered[element]
+          return (
+            <span key={element} className={`affinity-cell aff-${known ?? 'unknown'}`}>
+              <strong>{ELEMENT_ICON[element]} {ELEMENT_LABEL[element]}</strong>
+              <em>{known ? known.toUpperCase() : '???'}</em>
+            </span>
+          )
+        })}
+      </div>
+      {unit.side === 'enemy' && (
+        <button type="button" className="command analyze-btn" onClick={onAnalyze}>Analyze (Futaba) — reveal affinities</button>
+      )}
+      <p className="inspect-skills"><strong>Skills:</strong> {unit.skills.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>
+      {unit.passives.length > 0 && <p className="inspect-skills"><strong>Passives:</strong> {unit.passives.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>}
+      {unit.defId === 'joker' && unit.personaStock && (
+        <p className="inspect-skills"><strong>Persona stock:</strong> {unit.personaStock.map((persona) => persona.name).join(' · ')}</p>
+      )}
+    </section>
+  )
+}

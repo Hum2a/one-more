@@ -1,0 +1,121 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ELEMENT_LABEL } from '../../game/data'
+import { activeCombatant, living, type Combatant } from '../../engine'
+import { playSfx } from '../../lib/audio'
+import { resolveAllOutArt } from '../../lib/p5Art'
+import { ArenaBackdrop, ArenaUnit, InspectPanel } from '../../components/combat'
+import { useSession } from '../../ui/SessionProvider'
+import { HoldupPanel } from './HoldupPanel'
+import { CommandMenu } from './CommandMenu'
+import { isTargetable } from './targeting'
+import { ResultsPanel } from '../results/ResultsPanel'
+
+export function BattleScreen() {
+  const session = useSession()
+  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, setMutedUi, musicOn, toggleMusic, banner, anim, popups, pending, menu, inspectUid, setScreen, doAction, toggleInspect, closeInspect } = session
+  const [pageHidden, setPageHidden] = useState(false)
+  const logRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    const onVisibility = () => setPageHidden(document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+  useEffect(() => {
+    const el = logRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [battle?.log.length])
+
+  const active = battle ? activeCombatant(battle) : null
+  const turnOrder = useMemo(() => {
+    if (!battle) return []
+    return battle.queue.slice(battle.queueIndex).map((uid) => [...battle.party, ...battle.enemies].find((c) => c.uid === uid)).filter(Boolean) as Combatant[]
+  }, [battle])
+
+  if (!battle || !active) return null
+  const playerTurn = battle.phase === 'player'
+  const ended = battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped'
+  const inspectUnit = inspectUid ? [...battle.party, ...battle.enemies].find((c) => c.uid === inspectUid) : undefined
+  const targetable = (unit: Combatant) => isTargetable(battle, menu, pending, active, unit)
+  const unitClick = (unit: Combatant) => {
+    if (menu === 'baton' && targetable(unit)) { doAction({ type: 'baton', targetUid: unit.uid }); return }
+    if (pending && targetable(unit)) {
+      if (pending.action === 'attack') doAction({ type: 'attack', targetUid: unit.uid })
+      else if (pending.action === 'gun') doAction({ type: 'gun', targetUid: unit.uid })
+      else if (pending.action === 'down-shot') doAction({ type: 'down-shot', targetUid: unit.uid })
+      else if (pending.action === 'skill' && pending.skillId) doAction({ type: 'skill', skillId: pending.skillId, targetUid: unit.uid })
+      else if (pending.action === 'item' && pending.itemId) doAction({ type: 'item', itemId: pending.itemId, targetUid: unit.uid })
+      return
+    }
+    toggleInspect(unit.uid)
+    playSfx('select')
+  }
+
+  return (
+    <main className="app battle" data-theme={theme} data-phase={battle.phase}>
+      <header className="battle-head">
+        <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
+        <div className="battle-title">
+          <strong>{mode === 'boss' ? (bossId === 'satanael' ? 'BOSS: SATANAEL' : 'BOSS: SATAN') : mode === 'waves' ? `WAVE ${wave}` : 'QUICK BATTLE'}</strong>
+          <span>Round {battle.round} · {difficulty} · ¥{wallet.yen.toLocaleString()}</span>
+        </div>
+        <div className="head-toggles">
+          <button type="button" className="ghost-btn" aria-pressed={musicOn} onClick={toggleMusic}>{musicOn ? '♪ On' : '♪ Off'}</button>
+          <button type="button" className="ghost-btn" aria-pressed={muted} onClick={() => setMutedUi(!muted)}>{muted ? 'Muted' : 'Sound'}</button>
+        </div>
+      </header>
+
+      <div className="turn-order" aria-label="Turn order">
+        {turnOrder.slice(0, 8).map((unit, i) => (
+          <span key={`${unit.uid}-${i}`} className={`turn-chip ${unit.side} ${i === 0 ? 'now' : ''}`} style={{ borderColor: unit.accent }}>{unit.name}</span>
+        ))}
+      </div>
+
+      {banner && <div className="banner" role="status">{banner}</div>}
+      {battle.bossWeakness && battle.phase !== 'won' && (
+        <p className="boss-note">Satan’s aura: weak to <strong>{ELEMENT_LABEL[battle.bossWeakness]}</strong> this round.</p>
+      )}
+      {battle.enemies.some((e) => e.defId === 'satanael' && e.hp > 0) && battle.phase !== 'won' && (
+        <p className="boss-note">Satanael summons rebels at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
+      )}
+
+      {anim?.kind === 'all-out' && (() => {
+        const allOutSrc = resolveAllOutArt(battle.party.map((member) => member.defId))
+        return allOutSrc ? (
+          <div className="all-out-art" aria-hidden="true">
+            <img className="all-out-art-img" src={allOutSrc} alt="" draggable={false} />
+          </div>
+        ) : null
+      })()}
+
+      <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${anim && ['weak', 'crit'].includes(anim.kind) ? 'shake' : ''}`} aria-label="Battle arena">
+        <ArenaBackdrop />
+        <div className="arena-row enemies-row">
+          {battle.enemies.map((unit) => (
+            <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
+          ))}
+        </div>
+        <div className="arena-row party-row">
+          {battle.party.map((unit) => (
+            <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
+          ))}
+        </div>
+      </section>
+
+      {inspectUnit && (
+        <InspectPanel battle={battle} unit={inspectUnit} onClose={closeInspect}
+          onAnalyze={() => doAction({ type: 'analyze', targetUid: inspectUnit.uid })} />
+      )}
+
+      {battle.phase === 'holdup' && <HoldupPanel />}
+      {ended && <ResultsPanel />}
+      {!ended && battle.phase !== 'holdup' && <CommandMenu playerTurn={playerTurn} />}
+
+      <section className="log" aria-label="Battle log" ref={logRef}>
+        {battle.log.map((line, i) => <p key={`${i}-${line}`}>{line}</p>)}
+      </section>
+      <footer>Unofficial fan project, not affiliated with Atlus.</footer>
+      <span className="sr-only">{living(battle.enemies).length} shadows remain.</span>
+    </main>
+  )
+}

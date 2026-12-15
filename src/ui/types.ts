@@ -1,0 +1,27 @@
+import type { Element } from '../game/data'
+
+export type Mode = 'quick' | 'waves' | 'boss'
+export type Menu = 'main' | 'skills' | 'items' | 'baton'
+export type Screen = 'home' | 'preview' | 'battle'
+
+export interface Pending {
+  action: 'attack' | 'gun' | 'down-shot' | 'skill' | 'item'
+  skillId?: string
+  itemId?: string
+  side: 'party' | 'enemy'
+  reviveOnly?: boolean
+}
+
+export interface Anim {
+  actorUid?: string
+  targetUids: string[]
+  element?: Element
+  kind: string
+  key: number
+}
+
+export interface Popup {
+  amount?: number
+  label: string
+  key: number
+}

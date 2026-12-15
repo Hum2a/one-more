@@ -1,0 +1,2 @@
+/* Persistent scrollable log */
+.log { max-height: 168px; overflow-y: auto; scroll-behavior: smooth; padding-right: 4px; }

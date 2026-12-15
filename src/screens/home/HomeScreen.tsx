@@ -1,0 +1,102 @@
+import { ELEMENT_LABEL, PARTY } from '../../game/data'
+import type { Difficulty } from '../../engine'
+import { playSfx } from '../../lib/audio'
+import { THEMES } from '../../lib/theme'
+import { ThiefSprite } from '../../components/Sprites'
+import { HomeBackdrop } from '../../components/combat'
+import { useSession } from '../../ui/SessionProvider'
+import type { Mode } from '../../ui/types'
+import { Shop } from '../shop/Shop'
+
+export function HomeScreen() {
+  const {
+    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, team, toggleTeam, startBattle,
+  } = useSession()
+
+  return (
+    <main className="app home" data-theme={theme}>
+      <HomeBackdrop />
+      <header className="hero">
+        <p className="kicker">Unofficial fan battle simulator</p>
+        <h1>ONE<br />MORE!</h1>
+        <p className="tagline">Hit the weakness. Pass the baton.<br />Finish with an All-Out Attack.</p>
+      </header>
+
+      <section aria-label="Mode">
+        <h2>Mode</h2>
+        <div className="mode-grid">
+          {([
+            ['quick', 'Quick Battle', 'A random team of three shadows.'],
+            ['waves', 'Wave Mode', 'Escalating teams; HP/SP carry over with a breather between waves.'],
+            ['boss', 'Boss Fight', 'Satan’s shifting weakness, or Satanael’s summoned rebels.'],
+          ] as [Mode, string, string][]).map(([id, name, blurb]) => (
+            <button key={id} type="button" className={`mode-card ${mode === id ? 'selected' : ''}`} onClick={() => { setMode(id); playSfx('select') }} aria-pressed={mode === id}>
+              <strong>{name}</strong><span>{blurb}</span>
+            </button>
+          ))}
+        </div>
+        <div className="difficulty" role="group" aria-label="Difficulty">
+          {(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => (
+            <button key={d} type="button" className={difficulty === d ? 'selected' : ''} onClick={() => setDifficulty(d)} aria-pressed={difficulty === d}>
+              {d[0].toUpperCase() + d.slice(1)}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {mode === 'boss' && (
+        <section aria-label="Boss select">
+          <h2>Boss</h2>
+          <div className="mode-grid">
+            <button type="button" className={`mode-card ${bossId === 'satan' ? 'selected' : ''}`} aria-pressed={bossId === 'satan'} onClick={() => setBossId('satan')}>
+              <strong>Satan</strong><span>Weakness rotates every round. Megido and Deathbound.</span>
+            </button>
+            <button type="button" className={`mode-card ${bossId === 'satanael' ? 'selected' : ''}`} aria-pressed={bossId === 'satanael'} onClick={() => setBossId('satanael')}>
+              <strong>Satanael</strong><span>Summons rebels, charges a huge blast, and enrages when hurt.</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section aria-label="Theme">
+        <h2>Theme</h2>
+        <div className="theme-grid">
+          {THEMES.map((entry) => (
+            <button key={entry.id} type="button" className={`theme-card ${theme === entry.id ? 'selected' : ''}`} aria-pressed={theme === entry.id} onClick={() => { setTheme(entry.id); playSfx('select') }}>
+              <strong>{entry.mark} {entry.name}</strong><span>{entry.blurb}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <Shop wallet={wallet} onBuy={buy} />
+
+      <section aria-label="Team select">
+        <h2>Phantom Thieves <span className="hint">pick 4 ({team.length}/4)</span></h2>
+        <div className="team-grid">
+          {PARTY.map((unit) => {
+            const weak = Object.entries(unit.affinities).filter(([, v]) => v === 'weak').map(([k]) => ELEMENT_LABEL[k as keyof typeof ELEMENT_LABEL])
+            return (
+              <button key={unit.id} type="button" className={`team-card ${team.includes(unit.id) ? 'selected' : ''}`} onClick={() => toggleTeam(unit.id)} aria-pressed={team.includes(unit.id)}>
+                <span className="team-sprite" aria-hidden="true"><ThiefSprite defId={unit.id} variant="portrait" /></span>
+                <strong>{unit.name}</strong>
+                <span>{unit.persona} · {unit.role}</span>
+                <span className="c-weak">Weak: {weak.join(' · ') || '—'}</span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      <button type="button" className="start-button" disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, [], true)}>
+        {team.length === 4 ? 'Take Your Time — Fight!' : `Pick ${4 - team.length} more`}
+      </button>
+
+      <section className="howto">
+        <h2>How it works</h2>
+        <p>Units fight on screen in the arena — tap any sprite to inspect stats, skills and affinities (enemy affinities reveal as you hit them, or use Analyze). Joker is a Wild Card: switch his Persona once per turn from the Persona menu. Guns use limited ammo; Down Shot guarantees one knockdown per battle. Weakness hits and criticals knock shadows down and grant <strong>One More</strong> — act again, or <strong>Baton Pass</strong> to an ally for bonus power and SP. Down every shadow for a <strong>Hold Up</strong> and an <strong>All-Out Attack</strong>. Guard halves damage and blocks knockdown. Burn, shock, freeze and dizzy set up <strong>Technical</strong> hits. Buffs and debuffs last three turns. In a Hold Up you can also <strong>negotiate</strong>: demand yen or an item, or recruit a shadow as a Persona card that teaches Joker a skill for the run — personalities matter, and refusal gives the shadows free turns. Battles earn yen for the item shop.</p>
+      </section>
+      <footer>Unofficial fan project, not affiliated with Atlus. Original presentation and synthesized audio; names and game facts belong to their owners.</footer>
+    </main>
+  )
+}

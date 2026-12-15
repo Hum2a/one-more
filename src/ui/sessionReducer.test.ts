@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest'
+import { createBattle, normalizeWallet } from '../engine'
+import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
+import { animFromEvents, bannerFromEvents, popupsFromEvents, sfxForEvents } from './battleFx'
+import type { BattleEvent } from '../engine'
+
+function session(partial: Partial<SessionState> = {}): SessionState {
+  return {
+    screen: 'home',
+    mode: 'quick',
+    difficulty: 'normal',
+    team: ['joker', 'skull', 'panther', 'mona'],
+    battle: null,
+    wave: 1,
+    menu: 'skills',
+    pending: { action: 'attack', side: 'enemy' },
+    muted: false,
+    musicOn: false,
+    bossId: 'satan',
+    theme: 'persona-5',
+    wallet: normalizeWallet({ yen: 5000, items: { medicine: 1 } }),
+    negotiateTargetUid: null,
+    shareNote: '',
+    inspectUid: 'x',
+    ...partial,
+  }
+}
+
+describe('session reducer', () => {
+  it('caps the party at four thieves', () => {
+    const full = session()
+    expect(sessionReducer(full, { type: 'toggle-team', id: 'fox' }).state.team).toEqual(full.team)
+    const dropped = sessionReducer(full, { type: 'toggle-team', id: 'mona' }).state
+    expect(dropped.team).not.toContain('mona')
+    expect(sessionReducer(dropped, { type: 'toggle-team', id: 'fox' }).state.team).toContain('fox')
+  })
+
+  it('buys an item only when the wallet can pay', () => {
+    const bought = sessionReducer(session(), { type: 'buy', itemId: 'medicine' }).state.wallet
+    expect(bought.yen).toBe(4300)
+    expect(bought.items.medicine).toBe(2)
+    const broke = sessionReducer(session({ wallet: normalizeWallet({ yen: 0 }) }), { type: 'buy', itemId: 'medicine' }).state.wallet
+    expect(broke.yen).toBe(0)
+  })
+
+  it('starts a preview battle and clears targeting', () => {
+    const next = sessionReducer(session(), { type: 'start-battle', seed: 42, mode: 'boss', wave: 1, preview: true }).state
+    expect(next.screen).toBe('preview')
+    expect(next.menu).toBe('main')
+    expect(next.pending).toBeNull()
+    expect(next.inspectUid).toBeNull()
+    expect(next.battle?.enemies.map((enemy) => enemy.defId)).toEqual(['satan'])
+    expect(next.battle?.party).toHaveLength(4)
+  })
+
+  it('applies an action, returns engine events, and resets the command menu', () => {
+    const battle = createBattle({ partyIds: ['joker', 'skull', 'panther', 'mona'], enemyIds: ['slime'], seed: 42 })
+    const result = sessionReducer(session({ battle, screen: 'battle' }), { type: 'apply', action: { type: 'guard' } })
+    expect(result.state.menu).toBe('main')
+    expect(result.state.pending).toBeNull()
+    expect(result.state.battle).not.toBe(battle)
+    expect(result.events.length).toBeGreaterThan(0)
+  })
+
+  it('ignores an enemy step during the player phase', () => {
+    const battle = createBattle({ partyIds: ['joker', 'skull', 'panther', 'mona'], enemyIds: ['slime'], seed: 42 })
+    const result = sessionReducer(session({ battle }), { type: 'enemy-turn' })
+    expect(result.state.battle).toBe(battle)
+    expect(result.events).toEqual([])
+  })
+
+  it('starts the seeded perf battle muted on the default party', () => {
+    const next = sessionReducer(session({ muted: false, screen: 'home' }), {
+      type: 'start-seeded', seed: 42, partyIds: ['joker', 'skull', 'panther', 'mona'],
+    }).state
+    const again = sessionReducer(session({ muted: false, screen: 'home' }), {
+      type: 'start-seeded', seed: 42, partyIds: ['joker', 'skull', 'panther', 'mona'],
+    }).state
+    expect(next.screen).toBe('battle')
+    expect(next.mode).toBe('quick')
+    expect(next.muted).toBe(true)
+    expect(next.battle?.enemies.map((enemy) => enemy.defId)).toEqual(again.battle?.enemies.map((enemy) => enemy.defId))
+  })
+
+  it('credits yen without replacing the battle', () => {
+    const before = session()
+    const next = sessionReducer(before, { type: 'credit-yen', delta: 120 }).state
+    expect(next.wallet.yen).toBe(before.wallet.yen + 120)
+    expect(next.battle).toBeNull()
+  })
+})
+
+describe('battle fx bookkeeping', () => {
+  const events: BattleEvent[] = [
+    { kind: 'weak', text: 'weak', actorUid: 'a', targetUid: 'b', amount: 40, element: 'fire', skillId: 'agi' },
+    { kind: 'one-more', text: 'one more', actorUid: 'a' },
+  ]
+
+  it('maps damage popups, the lunge and the banner', () => {
+    let key = 0
+    const popups = popupsFromEvents(events, () => ++key)
+    expect(popups.b.label).toBe('WEAK 40')
+    const anim = animFromEvents(events, () => 7)
+    expect(anim).toMatchObject({ actorUid: 'a', targetUids: ['b'], element: 'fire', kind: 'skill', key: 7 })
+    expect(bannerFromEvents(events)).toBe('ONE MORE!')
+    expect(sfxForEvents(events)).toBe('weak')
+  })
+
+  it('prefers a win sting over a hit', () => {
+    expect(sfxForEvents([{ kind: 'damage', text: 'hit', amount: 1 }, { kind: 'win', text: 'win' }])).toBe('win')
+  })
+})
+
+describe('initial session', () => {
+  it('builds a home session when storage is unavailable', () => {
+    const state = initialSession()
+    expect(state.screen).toBe('home')
+    expect(state.team).toHaveLength(4)
+    expect(state.wallet.yen).toBeGreaterThan(0)
+  })
+})

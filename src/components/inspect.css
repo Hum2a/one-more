@@ -1,0 +1,23 @@
+/* Inspect panel */
+.inspect {
+  margin-top: 12px; background: var(--panel); border: 2px solid var(--accent); border-radius: 10px; padding: 12px;
+  animation: inspect-in 180ms ease-out;
+}
+@keyframes inspect-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.inspect-head { display: flex; gap: 12px; align-items: flex-start; }
+.inspect-sprite { width: 74px; flex: 0 0 auto; }
+.inspect-head h3 { margin: 0 0 4px; font-style: italic; }
+.inspect-head p { margin: 0 0 3px; color: var(--muted); font-size: 0.85rem; }
+.inspect-head .ghost-btn { margin-left: auto; }
+.affinity-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.affinity-cell {
+  display: grid; gap: 1px; background: var(--panel-2); border: 1.5px solid #2c2c3a; border-radius: 6px;
+  padding: 6px 8px; font-size: 0.72rem;
+}
+.affinity-cell em { font-style: normal; font-weight: 900; letter-spacing: 0.06em; }
+.aff-weak em { color: #ff5252; } .aff-resist em { color: var(--cyan); }
+.aff-null em, .aff-drain em, .aff-repel em { color: var(--highlight); }
+.aff-neutral em { color: var(--muted); } .aff-unknown em { color: #666; }
+.analyze-btn { width: 100%; margin-top: 10px; }
+.inspect-skills { color: var(--muted); font-size: 0.85rem; line-height: 1.5; margin: 10px 0 0; }
+.inspect-skills strong { color: var(--ink); }
