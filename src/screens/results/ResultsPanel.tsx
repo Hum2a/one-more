@@ -1,4 +1,5 @@
 import { shareResultCard } from '../../lib/shareCard'
+import { KeyHint } from '../../lib/useKeyboard'
 import { VictoryArt } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 import { Shop } from '../shop/Shop'
@@ -27,9 +28,9 @@ export function ResultsPanel() {
         <div><dt>Yen earned</dt><dd>¥{battle.stats.yenEarned.toLocaleString()}</dd></div>
       </dl>
       <div className="command-row">
-        {battle.phase === 'won' && mode === 'waves' && <button type="button" className="command primary" onClick={nextWave}>Wave {wave + 1} →</button>}
-        <button type="button" className="command primary" onClick={() => startBattle(mode, mode === 'waves' ? 1 : wave)}>Rematch</button>
-        <button type="button" className="command" onClick={() => setScreen('home')}>Menu</button>
+        {battle.phase === 'won' && mode === 'waves' && <button type="button" className="command primary" data-kbd-primary onClick={nextWave}>Wave {wave + 1} →<KeyHint>Enter</KeyHint></button>}
+        <button type="button" className="command primary" data-kbd-primary={battle.phase === 'won' && mode === 'waves' ? undefined : ''} onClick={() => startBattle(mode, mode === 'waves' ? 1 : wave)}>Rematch{battle.phase === 'won' && mode === 'waves' ? null : <KeyHint>Enter</KeyHint>}</button>
+        <button type="button" className="command" onClick={() => setScreen('home')}>Menu<KeyHint>Esc</KeyHint></button>
         <button type="button" className="command" onClick={async () => {
           try {
             const result = await shareResultCard({

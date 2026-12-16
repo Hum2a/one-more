@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LAYOUT_BREAKPOINTS, LAYOUT_QUERIES, layoutFromWidth, readLayout, watchLayout } from './useLayout'
+import { LAYOUT_BREAKPOINTS, LAYOUT_QUERIES, layoutFromWidth, readLayout, showKeyHints, watchLayout } from './useLayout'
 
 function mediaFor(width: number) {
   const listeners = new Set<() => void>()
@@ -53,5 +53,14 @@ describe('layout breakpoints', () => {
     expect(media.listenerCount()).toBe(0)
     media.setWidth(400)
     expect(seen.at(-1)).toBe('wide')
+  })
+
+  it('shows key hints on desktop, wide, or a fine pointer', () => {
+    expect(showKeyHints('phone', false)).toBe(false)
+    expect(showKeyHints('tablet', false)).toBe(false)
+    expect(showKeyHints('phone', true)).toBe(true)
+    expect(showKeyHints('tablet', true)).toBe(true)
+    expect(showKeyHints('desktop', false)).toBe(true)
+    expect(showKeyHints('wide', false)).toBe(true)
   })
 })

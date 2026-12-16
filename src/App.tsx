@@ -1,6 +1,7 @@
 import { HomeScreen } from './screens/home/HomeScreen'
 import { BattleScreen } from './screens/battle/BattleScreen'
 import { PreviewScreen } from './screens/battle/PreviewScreen'
+import { KeyboardProvider } from './lib/useKeyboard'
 import { SessionProvider, useSession } from './ui/SessionProvider'
 
 function AppShell() {
@@ -13,7 +14,9 @@ function AppShell() {
 export default function App() {
   return (
     <SessionProvider>
-      <AppShell />
+      <KeyboardProvider>
+        <AppShell />
+      </KeyboardProvider>
     </SessionProvider>
   )
 }

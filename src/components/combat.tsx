@@ -80,8 +80,14 @@ export function Bar({ value, max, kind }: { value: number; max: number; kind: 'h
   )
 }
 
-export function ArenaUnit({ unit, active, targetable, onClick, popup, anim }: {
-  unit: Combatant; active: boolean; targetable: boolean; onClick?: () => void; popup?: Popup; anim?: Anim | null
+export function ArenaUnit({ unit, active, targetable, onClick, popup, anim, kbd }: {
+  unit: Combatant
+  active: boolean
+  targetable: boolean
+  onClick?: () => void
+  popup?: Popup
+  anim?: Anim | null
+  kbd?: { index: number; current: boolean } | null
 }) {
   const isActor = anim?.actorUid === unit.uid
   const isTarget = !!anim?.targetUids.includes(unit.uid)
@@ -94,6 +100,10 @@ export function ArenaUnit({ unit, active, targetable, onClick, popup, anim }: {
   return (
     <button
       type="button" className={classes} onClick={onClick}
+      data-unit-uid={unit.uid}
+      data-kbd-item={kbd ? '' : undefined}
+      data-kbd-index={kbd?.index}
+      data-kbd-current={kbd?.current ? 'true' : undefined}
       aria-label={`${unit.name}${unit.persona ? ` with ${unit.persona}` : ''}, HP ${unit.hp} of ${unit.maxHp}${unit.down ? ', knocked down' : ''}. Tap to inspect.`}
     >
       {popup && <span key={popup.key} className="popup">{popup.label}</span>}
@@ -126,7 +136,7 @@ export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
 }) {
   const elements = Object.keys(ELEMENT_LABEL) as Element[]
   return (
-    <section className="inspect" aria-label={`${unit.name} details`}>
+    <section className="inspect" role="dialog" aria-modal="true" data-kbd-layer="inspect" aria-label={`${unit.name} details`}>
       <div className="inspect-head">
         <div className="inspect-sprite">
           {unit.side === 'party'

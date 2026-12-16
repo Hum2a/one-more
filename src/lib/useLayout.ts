@@ -76,3 +76,22 @@ export function useLayout(): LayoutName {
   }, [])
   return layout
 }
+
+/** Key badges are for a desktop window or any fine pointer (mouse, trackpad). Touch stays bare. */
+export function showKeyHints(layout: LayoutName, pointerFine: boolean): boolean {
+  return layout === 'desktop' || layout === 'wide' || pointerFine
+}
+
+export function useShowKeyHints(): boolean {
+  const layout = useLayout()
+  const [pointerFine, setPointerFine] = useState(false)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const list = window.matchMedia('(pointer: fine)')
+    const update = () => setPointerFine(list.matches)
+    update()
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [])
+  return showKeyHints(layout, pointerFine)
+}
