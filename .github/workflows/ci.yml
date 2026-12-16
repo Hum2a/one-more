@@ -43,6 +43,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Install Chromium for geometry and perf
+        run: npx playwright install --with-deps chromium
+
       - name: Test
         run: npm run test
 
@@ -74,9 +77,6 @@ jobs:
             echo "The dev perf overlay was included in the production bundle."
             exit 1
           fi
-
-      - name: Install Chromium for the perf harness
-        run: npx playwright install --with-deps chromium
 
       - name: Performance baseline
         continue-on-error: true

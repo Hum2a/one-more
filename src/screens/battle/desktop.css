@@ -43,7 +43,7 @@
       "rail stage actions"
       "log log log"
       "foot foot foot";
-    gap: 12px 16px;
+    gap: 10px 16px;
     padding: 14px 18px 12px;
     align-items: stretch;
     --sprite-max: clamp(110px, calc((100dvh - 430px - max(0px, 22vh - 180px)) / 2 - 64px), 220px);
@@ -79,11 +79,17 @@
     flex: 1;
     min-height: 0;
     margin-top: 0;
-    padding: 8px 10px 6px;
+    padding: 6px 10px 4px;
     display: flex;
     flex-direction: column;
     justify-content: space-evenly;
-    gap: 8px;
+    gap: 4px;
+    container-type: size;
+    container-name: arena;
+    /* Half the arena, minus a stacked plate, bars, and padding. Tall screens
+       stay on --sprite-max (220px at 2560×1440, about 212px at 1920×1080).
+       Shorter arenas shrink before a plate crosses the edge. */
+    --sprite-h: max(88px, min(var(--sprite-max), calc(50cqh - 124px)));
   }
 
   .app.battle:not(.preview-screen) .battle-rail {
@@ -205,27 +211,46 @@
     min-width: 0;
     max-width: 100%;
   }
+  /* A button with no explicit columns lays its children out in a row, so the
+     plate sat beside the sprite and crossed into the next column. One column
+     stacks the plate under the sprite, inside this track. The 10px inset
+     keeps the Persona 5 skew inside the column. */
+  .app.battle .party-row .arena-unit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app.battle .party-row .plate {
+    width: calc(100% - 10px);
+    max-width: calc(100% - 10px);
+    min-width: 0;
+    justify-self: center;
+  }
+  .app.battle .party-row .plate .c-name {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
   /* A percentage width collapses here (centered grid item, empty frame).
      The length is definite; max-width still lets a narrow column shrink it. */
   .app.battle .sprite-wrap {
-    width: calc(var(--sprite-max) * 110 / 130);
+    width: calc(var(--sprite-h, var(--sprite-max)) * 110 / 130);
     max-width: 100%;
+    max-height: var(--sprite-h, var(--sprite-max));
     justify-self: center;
   }
   .app.battle .arena-unit.boss .sprite-wrap {
-    width: calc(var(--sprite-max) * 110 / 130 * 132 / 92);
+    width: calc(var(--sprite-h, var(--sprite-max)) * 110 / 130 * 132 / 92);
     max-width: 100%;
+    max-height: calc(var(--sprite-h, var(--sprite-max)) * 132 / 92);
   }
   .app.battle .sprite-img,
   .app.battle .art-frame.sprite-img {
     width: 100%;
     max-width: none;
     height: auto;
-    max-height: var(--sprite-max);
+    max-height: var(--sprite-h, var(--sprite-max));
   }
   .app.battle .arena-unit.boss .sprite-img,
   .app.battle .arena-unit.boss .art-frame.sprite-img {
-    max-height: calc(var(--sprite-max) * 132 / 92);
+    max-height: calc(var(--sprite-h, var(--sprite-max)) * 132 / 92);
   }
   .app.battle .plate {
     width: calc(var(--sprite-max) * 110 / 130 + 12px);
@@ -283,6 +308,17 @@
     background: #fff;
     border-color: #111;
     color: #111;
+  }
+}
+
+/* Stacked plates need a taller arena. On a short desktop the 180px log
+   floor leaves the party row crossing the arena edge, so give that room back. */
+@media (min-width: 1024px) and (max-height: 800px) {
+  .app.battle:not(.preview-screen) {
+    grid-template-rows: auto minmax(0, 1fr) minmax(148px, 18vh) auto;
+    padding-top: 10px;
+    padding-bottom: 8px;
+    gap: 8px 16px;
   }
 }
 
