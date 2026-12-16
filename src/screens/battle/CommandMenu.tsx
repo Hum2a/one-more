@@ -1,11 +1,13 @@
 import { ELEMENT_LABEL, ITEMS, SKILLS } from '../../game/data'
 import { escapeChance, living, skillCosts } from '../../engine'
 import { playSfx } from '../../lib/audio'
+import { pointLabel, useFinePointer } from '../../lib/useLayout'
 import { ELEMENT_ICON } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 
 export function CommandMenu({ playerTurn }: { playerTurn: boolean }) {
   const { battle, menu, pending, setMenu, setPending, doAction } = useSession()
+  const finePointer = useFinePointer()
   if (!battle) return null
   const active = [...battle.party, ...battle.enemies].find((c) => c.uid === battle.activeUid)
   if (!active) return null
@@ -100,7 +102,7 @@ export function CommandMenu({ playerTurn }: { playerTurn: boolean }) {
 
       {menu === 'baton' && (
         <div className="command-row">
-          <p className="hint-line">Tap an ally who hasn’t acted to pass the baton.</p>
+          <p className="hint-line">{pointLabel(finePointer)} an ally who hasn’t acted to pass the baton.</p>
           <button type="button" className="command" onClick={() => setMenu('main')}>← Back</button>
         </div>
       )}

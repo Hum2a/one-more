@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AILMENT_LABEL, ELEMENT_LABEL, SKILLS, type Element } from '../game/data'
 import { effectiveAffinity, type BattleState, type Combatant } from '../engine'
+import { pointLabel, useFinePointer } from '../lib/useLayout'
 import { resolveUiArt } from '../lib/p5Art'
 import { PersonaApparition, ShadowSprite, ThiefSprite } from './Sprites'
 import type { Anim, Popup } from '../ui/types'
@@ -80,22 +81,40 @@ export function Bar({ value, max, kind }: { value: number; max: number; kind: 'h
   )
 }
 
+function knownEnemyAffinities(unit: Combatant): [Element, string][] {
+  if (unit.side !== 'enemy') return []
+  return (Object.keys(ELEMENT_LABEL) as Element[])
+    .filter((element) => unit.discovered[element])
+    .map((element) => [element, String(unit.discovered[element])])
+}
+
 export function ArenaUnit({ unit, active, targetable, onClick, popup, anim }: {
   unit: Combatant; active: boolean; targetable: boolean; onClick?: () => void; popup?: Popup; anim?: Anim | null
 }) {
+  const finePointer = useFinePointer()
   const isActor = anim?.actorUid === unit.uid
   const isTarget = !!anim?.targetUids.includes(unit.uid)
   const showApparition = isActor && unit.side === 'party' && !!unit.persona && ['skill', 'switch', 'charge'].includes(anim?.kind ?? '')
+  const inspects = !!onClick && !targetable
+  const known = knownEnemyAffinities(unit)
+  const action = !onClick ? '' : targetable ? ' Select to target.' : ` ${pointLabel(finePointer)} to inspect.`
   const classes = [
     'arena-unit', unit.side, active ? 'active' : '', unit.down ? 'down' : '', unit.hp <= 0 ? 'dead' : '',
-    unit.fled ? 'fled' : '', targetable ? 'targetable' : '', isActor ? 'lunging' : '', isTarget ? 'hit' : '',
-    unit.boss ? 'boss' : '',
+    unit.fled ? 'fled' : '', targetable ? 'targetable' : '', inspects ? 'inspectable' : '',
+    isActor ? 'lunging' : '', isTarget ? 'hit' : '', unit.boss ? 'boss' : '',
   ].join(' ')
   return (
     <button
-      type="button" className={classes} onClick={onClick}
-      aria-label={`${unit.name}${unit.persona ? ` with ${unit.persona}` : ''}, HP ${unit.hp} of ${unit.maxHp}${unit.down ? ', knocked down' : ''}. Tap to inspect.`}
+      type="button" className={classes} onClick={onClick} disabled={!onClick}
+      aria-label={`${unit.name}${unit.persona ? ` with ${unit.persona}` : ''}, HP ${unit.hp} of ${unit.maxHp}${unit.down ? ', knocked down' : ''}.${action}`}
     >
+      {known.length > 0 && (
+        <span className="affinity-tip" aria-hidden="true">
+          {known.map(([element, affinity]) => (
+            <span key={element} className={`tip-aff aff-${affinity}`}>{ELEMENT_ICON[element]} {affinity}</span>
+          ))}
+        </span>
+      )}
       {popup && <span key={popup.key} className="popup">{popup.label}</span>}
       <span className="sprite-wrap">
         {showApparition && <span className="apparition"><PersonaApparition name={unit.persona!} /></span>}

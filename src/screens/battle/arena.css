@@ -24,12 +24,15 @@
 .preview-note { color: var(--muted); text-align: center; margin: 12px 0 0; font-size: 0.88rem; }
 .arena-unit {
   position: relative; display: grid; justify-items: center; gap: 2px; background: transparent;
-  border: 2px solid transparent; border-radius: 10px; padding: 4px 2px 6px; cursor: pointer;
+  border: 2px solid transparent; border-radius: 10px; padding: 4px 2px 6px; cursor: default;
   min-height: 44px; transition: border-color 140ms, opacity 300ms, filter 300ms;
 }
 .arena-unit.active { border-color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.07); }
 .arena-unit.active .sprite-bob { filter: drop-shadow(0 0 10px rgba(255,214,10,0.75)); }
-.arena-unit.targetable { border-color: var(--highlight); animation: pulse 900ms ease-in-out infinite alternate; }
+.arena-unit.inspectable { cursor: pointer; }
+.arena-unit.targetable { border-color: var(--highlight); cursor: crosshair; animation: pulse 900ms ease-in-out infinite alternate; }
+.arena-unit:disabled { cursor: default; }
+.arena-unit:focus-visible { outline-offset: -5px; }
 .arena-unit.down .sprite-bob { transform: rotate(64deg) translateY(14px); filter: saturate(0.4) brightness(0.75); }
 .arena-unit.dead { opacity: 0.25; filter: grayscale(1); }
 .arena-unit.dead .sprite-bob { transform: translateY(10px) scale(0.92); }

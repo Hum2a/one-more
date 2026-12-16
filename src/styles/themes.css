@@ -2,6 +2,9 @@
 [data-theme='persona-3'] {
   --bg: #04142e; --panel: #0a2447; --panel-2: #10325e; --ink: #eaf6ff; --muted: #a9c6e8;
   --accent: #35c4ff; --accent-dark: #0b3b73; --highlight: #c0e8ff; --cyan: #8be9fd;
+  /* White on the navy field. The light highlight alone blends into cyan buttons. */
+  --focus-edge: #ffffff;
+  --focus-ring: #04142e;
 }
 .app[data-theme='persona-3'] {
   background: radial-gradient(90% 45% at 82% -5%, rgba(192,232,255,0.42), transparent 58%), radial-gradient(70% 50% at 0% 35%, rgba(53,196,255,0.16), transparent 65%), var(--bg);
@@ -24,6 +27,10 @@
 [data-theme='persona-4'] {
   --bg: #ffd60a; --panel: #ffffff; --panel-2: #fff3b0; --ink: #111111; --muted: #4a3d00;
   --accent: #111111; --accent-dark: #2b2b2b; --highlight: #ff8c1a; --cyan: #111111;
+  /* Black edge plus a yellow keyline. Orange --highlight on yellow is ~1.6:1,
+     and a white ring disappears on white cards. Yellow against black is ~14:1. */
+  --focus-edge: #111111;
+  --focus-ring: #ffd60a;
 }
 .app[data-theme='persona-4'] {
   background: repeating-linear-gradient(0deg, rgba(0,0,0,0.055) 0 2px, transparent 2px 7px), radial-gradient(90% 45% at 85% -10%, rgba(255,255,255,0.75), transparent 58%), var(--bg);
@@ -51,6 +58,22 @@
 [data-theme='persona-4'] .log { border-top-color: rgba(0,0,0,0.35); }
 [data-theme='persona-4'] .turn-chip { background: #fff; color: #111; }
 [data-theme='persona-4'] .turn-chip.now { background: #111; color: #ffd60a; }
+/* Persona 4: the desktop canvas is near-black and the phone column is yellow,
+   and cards are white or black. A yellow keyline against a black edge stays
+   visible on all three. Specificity beats the comic drop-shadow on cards. */
+[data-theme='persona-4'] button:focus-visible {
+  outline: 3px solid #111;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #ffd60a;
+}
+[data-theme='persona-4'] .arena-unit:focus-visible {
+  outline: 3px solid #111;
+  outline-offset: -6px;
+  box-shadow: inset 0 0 0 3px #ffd60a;
+}
+[data-theme='persona-4'] .start-button:focus-visible {
+  box-shadow: 0 0 0 3px #ffd60a, 6px 6px 0 #000;
+}
 @media (max-width: 380px) {
   .theme-grid, .negotiate-grid { grid-template-columns: 1fr; }
   .shop-grid { grid-template-columns: 1fr; }

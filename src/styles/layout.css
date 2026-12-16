@@ -1,6 +1,10 @@
 /* Tablet, desktop and wide: lift the phone column. Below 768px the rules above
    stay in force (max-width 430px, padding 16px 14px 28px). Gutters use the
-   same painted background as the column so the window is filled. */
+   same painted background as the column so the window is filled.
+   Hover, focus rings and pointer cursors are not width rules — they live in
+   pointer.css and follow (hover: hover) and (pointer: fine), the same query
+   as FINE_POINTER_QUERY in src/lib/useLayout.ts. A wide touch screen stays
+   free of sticky hover; a narrow window with a mouse still gets it. */
 @media (min-width: 768px) {
   html {
     background:
