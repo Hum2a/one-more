@@ -39,6 +39,11 @@ jobs:
       - name: Install
         run: npm ci
 
+      # The party-plate geometry test launches Chromium. CI installs it
+      # before npm test; this job runs the same suite.
+      - name: Install Chromium for geometry tests
+        run: npx playwright install --with-deps chromium
+
       - name: Test
         run: npm test
 
