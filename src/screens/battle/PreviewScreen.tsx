@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { activeCombatant, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
+import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
 import { pointLabel, useFinePointer } from '../../lib/useLayout'
 import { ArenaUnit, InspectPanel } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 
 export function PreviewScreen() {
   const { battle, theme, mode, difficulty, inspectUid, setScreen, doAction, toggleInspect, closeInspect } = useSession()
+  const kbd = useKeyboardUi()
   const finePointer = useFinePointer()
   const [pageHidden, setPageHidden] = useState(false)
   useEffect(() => {
@@ -23,21 +25,21 @@ export function PreviewScreen() {
   return (
     <main className="app battle preview-screen" data-theme={theme}>
       <header className="battle-head">
-        <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
+        <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu<KeyHint>Esc</KeyHint></button>
         <div className="battle-title"><strong>TEAM PREVIEW</strong><span>{mode} · {difficulty}</span></div>
-        <span />
+        <span><HelpButton /></span>
       </header>
       <p className="preview-note">{pointLabel(finePointer)} any unit to inspect. Enemy affinities are hidden until you hit them — or analyze mid-battle.</p>
-      <section className={`arena ${pageHidden ? 'paused' : ''}`} aria-label="Enemy team preview">
+      <section className={`arena ${pageHidden ? 'paused' : ''}`} aria-label="Enemy team preview" data-kbd-list="">
         <div className="arena-row enemies-row">
-          {battle.enemies.map((unit) => (
-            <ArenaUnit key={unit.uid} unit={unit} active={false} targetable={false} onClick={() => unitClick(unit)} />
+          {battle.enemies.map((unit, index) => (
+            <ArenaUnit key={unit.uid} unit={unit} active={false} targetable={false} onClick={() => unitClick(unit)} kbd={{ index, current: kbd.current(index) }} />
           ))}
         </div>
         <div className="arena-vs" aria-hidden="true">VS</div>
         <div className="arena-row party-row">
-          {battle.party.map((unit) => (
-            <ArenaUnit key={unit.uid} unit={unit} active={false} targetable={false} onClick={() => unitClick(unit)} />
+          {battle.party.map((unit, index) => (
+            <ArenaUnit key={unit.uid} unit={unit} active={false} targetable={false} onClick={() => unitClick(unit)} kbd={{ index: battle.enemies.length + index, current: kbd.current(battle.enemies.length + index) }} />
           ))}
         </div>
       </section>
@@ -45,8 +47,8 @@ export function PreviewScreen() {
         <InspectPanel battle={battle} unit={inspectUnit} onClose={closeInspect}
           onAnalyze={() => doAction({ type: 'analyze', targetUid: inspectUnit.uid })} />
       )}
-      <button type="button" className="start-button" onClick={() => { setScreen('battle'); playSfx('summon') }}>
-        Begin Battle!
+      <button type="button" className="start-button" data-kbd-primary onClick={() => { setScreen('battle'); playSfx('summon') }}>
+        Begin Battle!<KeyHint>Enter</KeyHint>
       </button>
       <footer>Unofficial fan project, not affiliated with Atlus.</footer>
     </main>

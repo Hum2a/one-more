@@ -1,0 +1,58 @@
+.key-hint {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0 0.28em;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.68rem;
+  letter-spacing: 0;
+  line-height: 1.5;
+  vertical-align: 0.1em;
+}
+.command .key-hint { transform: skewX(6deg); }
+[data-theme='persona-3'] .command .key-hint,
+[data-theme='persona-4'] .command .key-hint { transform: none; }
+
+[data-kbd-current='true'] {
+  outline: 3px solid var(--highlight);
+  outline-offset: 2px;
+}
+
+.help-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 5, 8, 0.72);
+}
+.help-card {
+  width: min(440px, 100%);
+  max-height: min(80dvh, 680px);
+  overflow: auto;
+  background: var(--panel);
+  color: var(--ink);
+  border: 3px solid #fff;
+  border-radius: 8px;
+  padding: 16px 16px 18px;
+  box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.55);
+}
+.help-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.help-card h2 { margin: 0; }
+.help-card ul { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 8px; }
+.help-card li { display: grid; grid-template-columns: 7.5rem 1fr; gap: 10px; align-items: baseline; }
+.help-card kbd {
+  font-family: ui-monospace, "Cascadia Code", monospace;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.75rem;
+  border: 1px solid var(--highlight);
+  border-radius: 3px;
+  padding: 2px 6px;
+  color: var(--highlight);
+}
+.help-card .hint-line { margin-top: 4px; }

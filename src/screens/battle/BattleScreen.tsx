@@ -3,6 +3,7 @@ import { ELEMENT_LABEL } from '../../game/data'
 import { activeCombatant, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { resolveAllOutArt } from '../../lib/p5Art'
+import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
 import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 import { HoldupPanel } from './HoldupPanel'
@@ -12,6 +13,7 @@ import { ResultsPanel } from '../results/ResultsPanel'
 
 export function BattleScreen() {
   const session = useSession()
+  const kbd = useKeyboardUi()
   const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, setMutedUi, musicOn, toggleMusic, banner, anim, popups, pending, menu, inspectUid, setScreen, doAction, toggleInspect, closeInspect } = session
   const [pageHidden, setPageHidden] = useState(false)
   const logRef = useRef<HTMLElement | null>(null)
@@ -37,6 +39,14 @@ export function BattleScreen() {
   const ended = battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped'
   const inspectUnit = inspectUid ? [...battle.party, ...battle.enemies].find((c) => c.uid === inspectUid) : undefined
   const targetable = (unit: Combatant) => isTargetable(battle, menu, pending, active, unit)
+  const keyboardList = Boolean(pending) || menu === 'baton'
+  const kbdIndexByUid = new Map<string, number>()
+  if (keyboardList) {
+    let cursor = 0
+    for (const unit of [...battle.enemies, ...battle.party]) {
+      if (targetable(unit)) kbdIndexByUid.set(unit.uid, cursor++)
+    }
+  }
   const unitClick = (unit: Combatant) => {
     if (menu === 'baton' && targetable(unit)) { doAction({ type: 'baton', targetUid: unit.uid }); return }
     if (pending && targetable(unit)) {
@@ -61,7 +71,8 @@ export function BattleScreen() {
         </div>
         <div className="head-toggles">
           <button type="button" className="ghost-btn" aria-pressed={musicOn} onClick={toggleMusic}>{musicOn ? '♪ On' : '♪ Off'}</button>
-          <button type="button" className="ghost-btn" aria-pressed={muted} onClick={() => setMutedUi(!muted)}>{muted ? 'Muted' : 'Sound'}</button>
+          <button type="button" className="ghost-btn" aria-pressed={muted} onClick={() => setMutedUi(!muted)}>{muted ? 'Muted' : 'Sound'}{!ended && <KeyHint>M</KeyHint>}</button>
+          <HelpButton />
         </div>
       </header>
 
@@ -88,17 +99,19 @@ export function BattleScreen() {
         {battle.enemies.some((e) => e.defId === 'satanael' && e.hp > 0) && battle.phase !== 'won' && (
           <p className="boss-note">Satanael summons rebels at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
         )}
-        <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${anim && ['weak', 'crit'].includes(anim.kind) ? 'shake' : ''}`} aria-label="Battle arena">
+        <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${anim && ['weak', 'crit'].includes(anim.kind) ? 'shake' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
           <ArenaBackdrop />
           <div className="arena-row enemies-row">
-            {battle.enemies.map((unit) => (
-              <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
-            ))}
+            {battle.enemies.map((unit) => {
+              const kbdIndex = kbdIndexByUid.get(unit.uid)
+              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
+            })}
           </div>
           <div className="arena-row party-row">
-            {battle.party.map((unit) => (
-              <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
-            ))}
+            {battle.party.map((unit) => {
+              const kbdIndex = kbdIndexByUid.get(unit.uid)
+              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
+            })}
           </div>
         </section>
       </div>

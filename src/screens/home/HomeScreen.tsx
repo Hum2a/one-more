@@ -1,6 +1,7 @@
 import { ELEMENT_LABEL, PARTY } from '../../game/data'
 import type { Difficulty } from '../../engine'
 import { playSfx } from '../../lib/audio'
+import { HelpButton, KeyHint } from '../../lib/useKeyboard'
 import { pointLabel, useFinePointer } from '../../lib/useLayout'
 import { THEMES } from '../../lib/theme'
 import { ThiefSprite } from '../../components/Sprites'
@@ -23,6 +24,7 @@ export function HomeScreen() {
         <p className="kicker">Unofficial fan battle simulator</p>
         <h1>ONE<br />MORE!</h1>
         <p className="tagline">Hit the weakness. Pass the baton.<br />Finish with an All-Out Attack.</p>
+        <HelpButton />
       </header>
 
       <section aria-label="Mode">
@@ -93,8 +95,8 @@ export function HomeScreen() {
         </div>
       </section>
 
-      <button type="button" className="start-button" disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, [], true)}>
-        {team.length === 4 ? 'Take Your Time — Fight!' : `Pick ${4 - team.length} more`}
+      <button type="button" className="start-button" data-kbd-primary disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, [], true)}>
+        {team.length === 4 ? <>Take Your Time — Fight!<KeyHint>Enter</KeyHint></> : `Pick ${4 - team.length} more`}
       </button>
 
       <section className="howto">

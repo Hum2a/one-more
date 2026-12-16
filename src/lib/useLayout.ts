@@ -106,3 +106,12 @@ export function useFinePointer(): boolean {
   }, [])
   return fine
 }
+
+/** Key badges are for a desktop window or a fine pointer that can hover. Touch stays bare. */
+export function showKeyHints(layout: LayoutName, pointerFine: boolean): boolean {
+  return layout === 'desktop' || layout === 'wide' || pointerFine
+}
+
+export function useShowKeyHints(): boolean {
+  return showKeyHints(useLayout(), useFinePointer())
+}
