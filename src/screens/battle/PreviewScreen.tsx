@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { activeCombatant, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
+import { pointLabel, useFinePointer } from '../../lib/useLayout'
 import { ArenaUnit, InspectPanel } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 
 export function PreviewScreen() {
   const { battle, theme, mode, difficulty, inspectUid, setScreen, doAction, toggleInspect, closeInspect } = useSession()
+  const finePointer = useFinePointer()
   const [pageHidden, setPageHidden] = useState(false)
   useEffect(() => {
     const onVisibility = () => setPageHidden(document.hidden)
@@ -25,7 +27,7 @@ export function PreviewScreen() {
         <div className="battle-title"><strong>TEAM PREVIEW</strong><span>{mode} · {difficulty}</span></div>
         <span />
       </header>
-      <p className="preview-note">Tap any unit to inspect. Enemy affinities are hidden until you hit them — or analyze mid-battle.</p>
+      <p className="preview-note">{pointLabel(finePointer)} any unit to inspect. Enemy affinities are hidden until you hit them — or analyze mid-battle.</p>
       <section className={`arena ${pageHidden ? 'paused' : ''}`} aria-label="Enemy team preview">
         <div className="arena-row enemies-row">
           {battle.enemies.map((unit) => (

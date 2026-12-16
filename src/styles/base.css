@@ -20,11 +20,17 @@
   --accent-dark: #8f000c;
   --highlight: #ffd60a;
   --cyan: #35c4ff;
+  /* Yellow ring on the dark Persona 5 field. Themes override --focus-edge. */
+  --focus-edge: #ffd60a;
+  --focus-ring: #111111;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #050508; color: var(--ink); font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; }
 button { font: inherit; color: inherit; }
-button:focus-visible { outline: 3px solid var(--highlight); outline-offset: 2px; }
+button:focus-visible {
+  outline: 3px solid var(--focus-edge);
+  outline-offset: 3px;
+}
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .app {

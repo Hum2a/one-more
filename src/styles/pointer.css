@@ -1,0 +1,205 @@
+/* Fine-pointer affordances. The query string matches FINE_POINTER_QUERY in
+   src/lib/useLayout.ts. Touch devices fail this query, so they keep the
+   existing :active press and never see a sticky hover.
+   Disabled controls are excluded — a not-allowed cursor stays put. */
+
+.affinity-tip {
+  display: none;
+  position: absolute;
+  z-index: 6;
+  top: 4px;
+  left: 4px;
+  right: 4px;
+  max-height: 52px;
+  overflow: hidden;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 4px;
+  padding: 3px 4px;
+  background: rgba(8, 8, 14, 0.94);
+  color: #fff;
+  border: 2px solid var(--highlight);
+  border-radius: 4px;
+  box-shadow: 3px 3px 0 #000;
+  font-size: 0.58rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.affinity-tip .aff-weak { color: #ff5252; }
+.affinity-tip .aff-resist { color: var(--cyan); }
+.affinity-tip .aff-null,
+.affinity-tip .aff-drain,
+.affinity-tip .aff-repel { color: var(--highlight); }
+.affinity-tip .aff-neutral { color: #d9d4c8; }
+[data-theme='persona-4'] .affinity-tip {
+  background: #111;
+  color: #ffd60a;
+  border-color: #fff;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.8);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .command:hover:not(:disabled),
+  .skill-row:hover:not(:disabled),
+  .mode-card:hover:not(:disabled),
+  .team-card:hover:not(:disabled),
+  .theme-card:hover:not(:disabled),
+  .shop-item:hover:not(:disabled),
+  .stock-card:hover:not(:disabled),
+  .difficulty button:hover:not(:disabled),
+  .ghost-btn:hover:not(:disabled),
+  .start-button:hover:not(:disabled),
+  .negotiate-targets button:hover:not(:disabled) {
+    border-color: var(--highlight);
+    translate: 0 -2px;
+  }
+
+  .command:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--panel-2) 78%, white 22%);
+    box-shadow: 4px 4px 0 var(--accent);
+  }
+  .command.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 82%, white 18%);
+    border-color: #fff;
+  }
+  .command.baton-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--highlight) 80%, white 20%);
+    color: #111;
+    box-shadow: 4px 4px 0 #000;
+  }
+  .skill-row:hover:not(:disabled),
+  .stock-card:hover:not(:disabled),
+  .shop-item:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--panel-2) 82%, white 18%);
+  }
+  .mode-card:hover:not(:disabled):not(.selected),
+  .team-card:hover:not(:disabled):not(.selected),
+  .theme-card:hover:not(:disabled):not(.selected),
+  .difficulty button:hover:not(:disabled):not(.selected) {
+    background: color-mix(in srgb, var(--panel) 84%, white 16%);
+  }
+  .mode-card.selected:hover:not(:disabled),
+  .team-card.selected:hover:not(:disabled),
+  .theme-card.selected:hover:not(:disabled),
+  .difficulty button.selected:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  .ghost-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--highlight) 18%, transparent);
+  }
+  .start-button:hover:not(:disabled) {
+    translate: 0 -3px;
+    filter: brightness(1.08);
+    border-color: #fff;
+    box-shadow: 8px 8px 0 #000;
+  }
+  .negotiate-targets button:hover:not(:disabled):not(.selected) {
+    background: color-mix(in srgb, var(--panel-2) 75%, var(--highlight) 25%);
+  }
+  .negotiate-targets button.selected:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .arena-unit.inspectable:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.08);
+    translate: 0 -3px;
+  }
+  /* Targeting: pause the pulse and lift the unit so the cursor's choice is obvious. */
+  .arena-unit.targetable:hover:not(:disabled) {
+    animation: none;
+    translate: 0 -6px;
+    border-color: #fff;
+    background: rgba(255, 214, 10, 0.14);
+    box-shadow: 0 0 0 3px var(--highlight);
+    z-index: 3;
+  }
+  .arena-unit:hover .affinity-tip,
+  .arena-unit:focus-visible .affinity-tip {
+    display: flex;
+  }
+
+  [data-theme='persona-4'] .command:hover:not(:disabled),
+  [data-theme='persona-4'] .skill-row:hover:not(:disabled),
+  [data-theme='persona-4'] .mode-card:hover:not(:disabled),
+  [data-theme='persona-4'] .team-card:hover:not(:disabled),
+  [data-theme='persona-4'] .theme-card:hover:not(:disabled),
+  [data-theme='persona-4'] .shop-item:hover:not(:disabled),
+  [data-theme='persona-4'] .stock-card:hover:not(:disabled),
+  [data-theme='persona-4'] .difficulty button:hover:not(:disabled),
+  [data-theme='persona-4'] .ghost-btn:hover:not(:disabled),
+  [data-theme='persona-4'] .negotiate-targets button:hover:not(:disabled) {
+    border-color: #111;
+    background: #fff3b0;
+    color: #111;
+    box-shadow: 4px 4px 0 #111;
+  }
+  [data-theme='persona-4'] .command.baton-btn:hover:not(:disabled) {
+    background: #ffb04a;
+    color: #111;
+    border-color: #111;
+  }
+  [data-theme='persona-4'] .command.primary:hover:not(:disabled),
+  [data-theme='persona-4'] .difficulty button.selected:hover:not(:disabled),
+  [data-theme='persona-4'] .mode-card.selected:hover:not(:disabled),
+  [data-theme='persona-4'] .team-card.selected:hover:not(:disabled),
+  [data-theme='persona-4'] .theme-card.selected:hover:not(:disabled) {
+    background: #111;
+    color: #ffd60a;
+    border-color: #fff;
+    filter: none;
+  }
+  [data-theme='persona-4'] .command.primary:hover:not(:disabled) span,
+  [data-theme='persona-4'] .mode-card.selected:hover:not(:disabled) span,
+  [data-theme='persona-4'] .team-card.selected:hover:not(:disabled) span {
+    color: #fff3b0;
+  }
+  [data-theme='persona-4'] .start-button:hover:not(:disabled) {
+    background: #111;
+    color: #ffd60a;
+    border-color: #fff;
+    filter: none;
+    box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.85);
+  }
+  [data-theme='persona-4'] .arena-unit.inspectable:hover:not(:disabled),
+  [data-theme='persona-4'] .arena-unit.targetable:hover:not(:disabled) {
+    border-color: #111;
+    background: rgba(255, 255, 255, 0.62);
+    box-shadow: 0 0 0 3px #111;
+  }
+
+  /* Hover shadows would otherwise cover the focus keyline. */
+  [data-theme='persona-4'] button:hover:focus-visible:not(:disabled) {
+    outline: 3px solid #111;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px #ffd60a, 4px 4px 0 #111;
+  }
+  [data-theme='persona-4'] .start-button:hover:focus-visible:not(:disabled) {
+    box-shadow: 0 0 0 3px #ffd60a, 8px 8px 0 rgba(0, 0, 0, 0.85);
+  }
+  [data-theme='persona-4'] .arena-unit:hover:focus-visible:not(:disabled) {
+    outline-offset: -6px;
+    box-shadow: inset 0 0 0 3px #ffd60a;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .command:hover:not(:disabled),
+  .skill-row:hover:not(:disabled),
+  .mode-card:hover:not(:disabled),
+  .team-card:hover:not(:disabled),
+  .theme-card:hover:not(:disabled),
+  .shop-item:hover:not(:disabled),
+  .stock-card:hover:not(:disabled),
+  .difficulty button:hover:not(:disabled),
+  .ghost-btn:hover:not(:disabled),
+  .start-button:hover:not(:disabled),
+  .negotiate-targets button:hover:not(:disabled),
+  .arena-unit.inspectable:hover:not(:disabled),
+  .arena-unit.targetable:hover:not(:disabled) {
+    translate: none;
+  }
+}
