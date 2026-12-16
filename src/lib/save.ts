@@ -1,9 +1,11 @@
 import { normalizeWallet, type Wallet } from '../engine'
 import { PARTY } from '../game/data'
+import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
 import { normalizeTheme, type ThemeId } from './theme'
 
 /** Current on-disk save schema. Bump only with a migration in `MIGRATIONS`. */
-export const SAVE_SCHEMA_VERSION = 1
+export const SAVE_SCHEMA_VERSION = 2
+export type SaveSchemaVersion = typeof SAVE_SCHEMA_VERSION
 
 export const SAVE_KEY = 'one-more:save'
 export const SAVE_BACKUP_KEY = 'one-more:save-backup'
@@ -25,6 +27,8 @@ export interface SaveSettings {
   theme: ThemeId
   muted: boolean
   musicOn: boolean
+  /** Per-bus slider values. The Sound button still uses `muted`. */
+  audio: AudioBusSettings
 }
 
 export interface SaveProgress {
@@ -43,7 +47,7 @@ export interface SaveSlot {
 
 /** Document written to disk. `checksum` covers every other field. */
 export interface SaveDocument {
-  schemaVersion: 1
+  schemaVersion: SaveSchemaVersion
   checksum: string
   settings: SaveSettings
   progress: SaveProgress
@@ -81,8 +85,16 @@ type Loose = Record<string, unknown>
  * (without a checksum; `seal` recomputes it).
  */
 const MIGRATIONS: Record<number, (raw: Loose) => Loose> = {
-  // Version 1 is the first document schema. Legacy localStorage keys are
-  // imported by `fromLegacy`, not by this table.
+  // Schema 1 had theme, muted and musicOn. Schema 2 adds per-bus levels.
+  // Legacy localStorage keys are imported by `fromLegacy`, not by this table.
+  1: (raw) => {
+    const previous = asLoose(raw.settings) ?? {}
+    return {
+      ...raw,
+      schemaVersion: 2,
+      settings: { ...previous, audio: previous.audio ?? defaultAudioSettings() },
+    }
+  },
 }
 
 export function defaultProgress(): SaveProgress {
@@ -97,7 +109,7 @@ export function defaultProgress(): SaveProgress {
 }
 
 export function defaultSettings(): SaveSettings {
-  return { theme: 'persona-5', muted: false, musicOn: false }
+  return { theme: 'persona-5', muted: false, musicOn: false, audio: defaultAudioSettings() }
 }
 
 function cloneProgress(progress: SaveProgress): SaveProgress {
@@ -133,7 +145,14 @@ export function normalizeSettings(value: unknown): SaveSettings {
     theme: normalizeTheme(raw.theme),
     muted: raw.muted === true,
     musicOn: raw.musicOn === true,
+    audio: normalizeAudioSettings(raw.audio ?? fallback.audio),
   }
+}
+
+/** Schema 1 settings, without bus levels, for the pre-migration checksum. */
+function legacySettings(value: unknown): { theme: ThemeId; muted: boolean; musicOn: boolean } {
+  const settings = normalizeSettings(value)
+  return { theme: settings.theme, muted: settings.muted, musicOn: settings.musicOn }
 }
 
 function normalizeSlot(value: unknown): SaveSlot | null {
@@ -172,7 +191,7 @@ export function seal(body: Omit<SaveDocument, 'checksum'>): SaveDocument {
 
 export function freshDocument(): SaveDocument {
   return seal({
-    schemaVersion: 1,
+    schemaVersion: SAVE_SCHEMA_VERSION,
     settings: defaultSettings(),
     progress: defaultProgress(),
     slots: Array.from({ length: SLOT_COUNT }, () => null),
@@ -186,16 +205,18 @@ function asLoose(value: unknown): Loose | null {
 }
 
 /**
- * Run `MIGRATIONS` until `SAVE_SCHEMA_VERSION`, then check the checksum.
- * Throws `SaveError` on a missing version, a gap in the chain, or a bad checksum.
+ * Verify the checksum of the declared version, then run `MIGRATIONS`.
+ * A migration changes the body, so the stored checksum is checked before the
+ * step and the returned document is sealed again. A newer version is rejected.
  */
 export function parseDocument(value: unknown): SaveDocument {
   let current = asLoose(value)
   if (!current) throw new SaveError('Save is not an object.')
   const declared = current.schemaVersion
-  if (typeof declared !== 'number' || !Number.isInteger(declared)) throw new SaveError('Save has no schemaVersion.')
+  if (typeof declared !== 'number' || !Number.isInteger(declared) || declared < 1) throw new SaveError('Save has no schemaVersion.')
   let version = declared
   while (version < SAVE_SCHEMA_VERSION) {
+    verifyChecksum(current, version)
     const step = MIGRATIONS[version]
     if (!step) throw new SaveError(`No migration from save schema ${version}.`)
     const next = asLoose(step(current))
@@ -206,18 +227,35 @@ export function parseDocument(value: unknown): SaveDocument {
     version = nextVersion
   }
   if (version !== SAVE_SCHEMA_VERSION) throw new SaveError(`Save schema ${String(version)} is newer than this app.`)
-  const checksum = current.checksum
+  if (declared === SAVE_SCHEMA_VERSION) verifyChecksum(current, version)
+  return seal(documentBody(current))
+}
+
+function verifyChecksum(raw: Loose, version: number) {
+  const checksum = raw.checksum
   if (typeof checksum !== 'string' || !/^[0-9a-f]{8}$/.test(checksum)) throw new SaveError('Save checksum is missing.')
-  const body = documentBody(current)
-  if (fnv1a(unsigned(body)) !== checksum) throw new SaveError('Save checksum does not match.')
-  return seal(body)
+  const body = version === SAVE_SCHEMA_VERSION ? documentBody(raw) : legacyChecksumBody(raw, version)
+  if (fnv1a(canonicalize(body)) !== checksum) throw new SaveError('Save checksum does not match.')
+}
+
+/** Body hashed by schema 1. Bus levels are not part of that checksum. */
+function legacyChecksumBody(raw: Loose, version: number) {
+  if (version !== 1) throw new SaveError(`No checksum rules for save schema ${version}.`)
+  const slotsRaw = Array.isArray(raw.slots) ? raw.slots : []
+  return {
+    schemaVersion: 1,
+    settings: legacySettings(raw.settings),
+    progress: normalizeProgress(raw.progress),
+    slots: Array.from({ length: SLOT_COUNT }, (_, index) => normalizeSlot(slotsRaw[index])),
+    autosave: normalizeSlot(raw.autosave),
+  }
 }
 
 function documentBody(raw: Loose): Omit<SaveDocument, 'checksum'> {
   const slotsRaw = Array.isArray(raw.slots) ? raw.slots : []
   const slots = Array.from({ length: SLOT_COUNT }, (_, index) => normalizeSlot(slotsRaw[index]))
   return {
-    schemaVersion: 1,
+    schemaVersion: SAVE_SCHEMA_VERSION,
     settings: normalizeSettings(raw.settings),
     progress: normalizeProgress(raw.progress),
     slots,
@@ -242,7 +280,7 @@ export function importSave(text: string): SaveDocument {
 
 export function withLiveState(document: SaveDocument, progress: SaveProgress, settings: SaveSettings): SaveDocument {
   return seal({
-    schemaVersion: 1,
+    schemaVersion: SAVE_SCHEMA_VERSION,
     settings: normalizeSettings(settings),
     progress: normalizeProgress(progress),
     slots: document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null)),
@@ -254,19 +292,19 @@ export function writeSlot(document: SaveDocument, index: number, now: number): S
   if (index < 0 || index >= SLOT_COUNT) throw new SaveError('Save slot is out of range.')
   const slots = document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null))
   slots[index] = { savedAt: Math.floor(now), progress: cloneProgress(document.progress) }
-  return seal({ schemaVersion: 1, settings: document.settings, progress: cloneProgress(document.progress), slots, autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null })
+  return seal({ schemaVersion: SAVE_SCHEMA_VERSION, settings: document.settings, progress: cloneProgress(document.progress), slots, autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null })
 }
 
 export function clearSlot(document: SaveDocument, index: number): SaveDocument {
   if (index < 0 || index >= SLOT_COUNT) throw new SaveError('Save slot is out of range.')
   const slots = document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null))
   slots[index] = null
-  return seal({ schemaVersion: 1, settings: document.settings, progress: cloneProgress(document.progress), slots, autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null })
+  return seal({ schemaVersion: SAVE_SCHEMA_VERSION, settings: document.settings, progress: cloneProgress(document.progress), slots, autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null })
 }
 
 export function stampAutosave(document: SaveDocument, now: number): SaveDocument {
   return seal({
-    schemaVersion: 1,
+    schemaVersion: SAVE_SCHEMA_VERSION,
     settings: document.settings,
     progress: cloneProgress(document.progress),
     slots: document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null)),
@@ -281,8 +319,8 @@ export function fromLegacy(input: { walletJson: string | null; theme: string | n
     try { wallet = JSON.parse(input.walletJson) } catch { wallet = null }
   }
   return seal({
-    schemaVersion: 1,
-    settings: { theme: normalizeTheme(input.theme), muted: input.muted === '1', musicOn: false },
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    settings: { theme: normalizeTheme(input.theme), muted: input.muted === '1', musicOn: false, audio: defaultAudioSettings() },
     progress: normalizeProgress({ ...defaultProgress(), wallet }),
     slots: Array.from({ length: SLOT_COUNT }, () => null),
     autosave: null,

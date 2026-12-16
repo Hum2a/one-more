@@ -12,7 +12,7 @@ One More stores a single versioned document. Licensed art, audio, and models are
 
 `openSaveAdapter` opens IndexedDB. If `indexedDB` is missing or the open/read fails, the same two keys are stored in `localStorage` instead. The app calls `loadGame`, which does not throw: a bad primary is replaced by the backup, then by a legacy import, then by a fresh document. The home screen shows the recovery notice when the backup or a reset was used.
 
-## Document (schemaVersion 1)
+## Document (schemaVersion 2)
 
 `exportSave` writes canonical JSON: object keys sorted at every level, no extra whitespace. `checksum` is the FNV-1a 32-bit hash (8 lowercase hex digits) of that canonical form **with the `checksum` field removed**.
 
@@ -28,13 +28,24 @@ One More stores a single versioned document. Licensed art, audio, and models are
     "wallet": { "items": { "medicine": 3 }, "yen": 2500 },
     "wave": 1
   },
-  "schemaVersion": 1,
-  "settings": { "musicOn": false, "muted": false, "theme": "persona-5" },
+  "schemaVersion": 2,
+  "settings": {
+    "audio": {
+      "master": { "muted": false, "volume": 1 },
+      "music": { "muted": false, "volume": 1 },
+      "sfx": { "muted": false, "volume": 1 },
+      "ui": { "muted": false, "volume": 1 },
+      "voice": { "muted": false, "volume": 1 }
+    },
+    "musicOn": false,
+    "muted": false,
+    "theme": "persona-5"
+  },
   "slots": [null, null, null]
 }
 ```
 
-- `settings` — theme (`persona-5`, `persona-3`, `persona-4`), muted sound, music toggle.
+- `settings` — theme (`persona-5`, `persona-3`, `persona-4`), muted sound, music toggle, and `audio` bus levels. Each bus is `master`, `music`, `sfx`, `voice`, or `ui`, with `volume` from 0 to 1 and `muted`. Volume `1` is unity. The Sound button still uses `muted`; the bus object is what the Settings screen (#65) will edit. Schema 1 saves gain the default levels (volume 1, unmuted) on load.
 - `progress` — live wallet, party of four known thief ids, mode, difficulty, boss id, and wave number. Battle state is not stored. A refresh resumes the menu with this wallet and wave, not a mid-turn fight.
 - `slots` — three manual snapshots. Each slot is `{ "savedAt": <epoch ms>, "progress": { ... } }` or `null`.
 - `autosave` — the same shape, written between waves and after a shop purchase.
@@ -49,14 +60,16 @@ The menu can save, load, or delete a slot, download the canonical document as `o
 
 ## Migrations
 
-`parseDocument` reads `schemaVersion` and walks `MIGRATIONS` in `src/lib/save.ts`. Each entry is `fromVersion → (loose) => nextLoose` and must set `schemaVersion` to `fromVersion + 1`. The checksum is verified only after the chain reaches `SAVE_SCHEMA_VERSION`. A newer version than this build is rejected. A gap in the chain is rejected.
+`parseDocument` reads `schemaVersion` and walks `MIGRATIONS` in `src/lib/save.ts`. Each entry is `fromVersion → (loose) => nextLoose` and must set `schemaVersion` to `fromVersion + 1`. The checksum of the declared version is verified before that step runs, so a tampered older save is not rewritten into a valid new one. After the chain reaches `SAVE_SCHEMA_VERSION`, a document that was already current is checked again and then sealed. A migrated document is sealed with a new checksum. A newer version than this build is rejected. A gap in the chain is rejected.
 
-To add schema 2:
+Schema 1 is the first document. `MIGRATIONS[1]` adds default `settings.audio`.
 
-1. Bump `SAVE_SCHEMA_VERSION` to `2`.
-2. Add `MIGRATIONS[1]` that returns a schema 2 object without a trusted checksum.
-3. Extend `documentBody` so the final normaliser understands schema 2.
-4. Add a fixture of a real schema 1 export and assert it migrates in `src/lib/save.test.ts`.
+To add schema 3:
+
+1. Bump `SAVE_SCHEMA_VERSION` to `3`.
+2. Add `MIGRATIONS[2]` that returns a schema 3 object.
+3. Extend `documentBody` so the final normaliser understands schema 3, and add checksum rules for schema 2 in `verifyChecksum` (the previous current body).
+4. Add a fixture of a real schema 2 export and assert it migrates in `src/lib/save.test.ts`.
 5. Update this file.
 
 Legacy keys are not a document version. `fromLegacy` builds schema 1 from a wallet JSON string (the old `JSON.stringify` of `{ yen, items }`), a theme id, and a muted flag of `"1"` or `"0"`. `loadGame` does this only when neither the primary nor the backup validates, then deletes the legacy keys.
