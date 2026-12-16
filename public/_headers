@@ -1,0 +1,18 @@
+# Hashed Vite bundles. The filename changes when the contents change.
+/assets/*
+	! Cache-Control
+	Cache-Control: public, max-age=31536000, immutable
+
+# The shell names those bundles. Clients must revalidate it on every load.
+/
+	! Cache-Control
+	Cache-Control: no-cache, max-age=0, must-revalidate
+
+/index.html
+	! Cache-Control
+	Cache-Control: no-cache, max-age=0, must-revalidate
+
+# The one-time reload guard ships unhashed, so it must revalidate too.
+/chunk-reload.js
+	! Cache-Control
+	Cache-Control: no-cache, max-age=0, must-revalidate

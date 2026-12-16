@@ -56,7 +56,7 @@ Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psych
 | Data | `src/game/data.ts` — real names/skills/affinities, original flavour text only |
 | Art | `@hum2a/persona5-assets` pull (`scripts/p5-assets.mjs`); empty frames when the key is absent |
 | Audio | Synthesized Web Audio in `src/lib/audio.ts` (music off by default, mute toggle) |
-| Host | Cloudflare Worker `one-more` serving `dist/` as static assets (SPA fallback) |
+| Host | Cloudflare Worker `one-more` serving `dist/` (SPA fallback for pages, 404 for missing `/assets/*`) |
 
 ## Setup
 
