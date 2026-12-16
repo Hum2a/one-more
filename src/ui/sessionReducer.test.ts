@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBattle, normalizeWallet } from '../engine'
+import { defaultAudioSettings } from '../lib/audioSettings'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import { animFromEvents, bannerFromEvents, popupsFromEvents, sfxForEvents } from './battleFx'
 import type { BattleEvent } from '../engine'
@@ -46,7 +47,7 @@ describe('session reducer', () => {
         bossId: 'satanael',
         wave: 3,
       },
-      settings: { theme: 'persona-4', muted: true, musicOn: true },
+      settings: { theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings() },
     }).state
     expect(next.screen).toBe('battle')
     expect(next.wallet.yen).toBe(8800)

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { defaultAudioSettings } from './audioSettings'
 import {
   LEGACY_MUTED_KEY, LEGACY_THEME_KEY, LEGACY_WALLET_KEY, SAVE_BACKUP_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION,
-  clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave,
+  canonicalize, clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave,
   loadGame, openSaveAdapter, stampAutosave, writeSave, writeSlot,
 } from './save'
 
@@ -37,7 +38,7 @@ describe('save format', () => {
     expect(loaded.document.progress.wallet.items['revival-bead']).toBe(2)
     expect(loaded.document.progress.wallet.items['life-ointment']).toBe(1)
     expect(loaded.document.progress.wallet.items['snuff-soul']).toBeGreaterThan(0)
-    expect(loaded.document.settings).toEqual({ theme: 'persona-4', muted: true, musicOn: false })
+    expect(loaded.document.settings).toEqual({ theme: 'persona-4', muted: true, musicOn: false, audio: defaultAudioSettings() })
     expect(legacy.values.has(LEGACY_WALLET_KEY)).toBe(false)
     const again = await loadGame(adapter, legacy)
     expect(again.status).toBe('ok')
@@ -51,7 +52,7 @@ describe('save format', () => {
     const text = exportSave(doc)
     expect(exportSave(importSave(text))).toBe(text)
     const parsed = JSON.parse(text) as { checksum: string; schemaVersion: number }
-    expect(parsed.schemaVersion).toBe(1)
+    expect(parsed.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
     expect(parsed.checksum).toMatch(/^[0-9a-f]{8}$/)
   })
 
@@ -89,9 +90,27 @@ describe('save format', () => {
     const storage = memoryStorage()
     const adapter = await openSaveAdapter(storage)
     await adapter.set(SAVE_KEY, exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: null, muted: null })))
-    expect(storage.values.get(SAVE_KEY)).toContain('"schemaVersion":1')
+    expect(storage.values.get(SAVE_KEY)).toContain(`"schemaVersion":${SAVE_SCHEMA_VERSION}`)
     const direct = createLocalStorageAdapter(storage)
     expect(await direct.get(LEGACY_WALLET_KEY)).toBeNull()
+  })
+
+  it('migrates a schema 1 document and keeps the captured wallet', () => {
+    const current = JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-3', muted: '0' }))) as Record<string, unknown>
+    const settings = { ...(current.settings as Record<string, unknown>) }
+    delete settings.audio
+    const legacy: Record<string, unknown> = { ...current, schemaVersion: 1, settings }
+    delete legacy.checksum
+    legacy.checksum = fnv1a(canonicalize(legacy))
+    const migrated = importSave(JSON.stringify(legacy))
+    expect(migrated.schemaVersion).toBe(2)
+    expect(migrated.settings.theme).toBe('persona-3')
+    expect(migrated.settings.muted).toBe(false)
+    expect(migrated.settings.audio).toEqual(defaultAudioSettings())
+    expect(migrated.progress.wallet.yen).toBe(8800)
+    expect(importSave(exportSave(migrated)).settings.audio.sfx.volume).toBe(1)
+    legacy.checksum = '00000000'
+    expect(() => importSave(JSON.stringify(legacy))).toThrow(/checksum/)
   })
 
   it('checksums the canonical body', () => {

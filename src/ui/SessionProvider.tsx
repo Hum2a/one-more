@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { playSfx, setAudioTheme, setMuted, startMusic, stopMusic } from '../lib/audio'
+import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings } from '../lib/audio'
 import {
   clearSlot, exportSave, importSave, loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
   type SaveAdapter, type SaveDocument, type SaveProgress, type SaveSettings,
@@ -63,6 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [saveReady, setSaveReady] = useState(false)
   const [saveNotice, setSaveNotice] = useState('')
   const [autosaveAt, setAutosaveAt] = useState(0)
+  const [audioTick, setAudioTick] = useState(0)
   const { popups, banner, anim, showEvents, clearAnim } = useBattleFx()
 
   const dispatch = useCallback((action: Parameters<typeof sessionReducer>[1]) => {
@@ -74,6 +75,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [showEvents, clearAnim])
 
   useEffect(() => { setMuted(state.muted) }, [state.muted])
+  useEffect(() => installAudioUnlock(), [])
+  useEffect(() => subscribeAudioSettings(() => setAudioTick((tick) => tick + 1)), [])
   useEffect(() => {
     setAudioTheme(state.theme)
     document.documentElement.dataset.theme = state.theme
@@ -92,6 +95,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const legacy = typeof localStorage === 'undefined' ? null : localStorage
       const result = await loadGame(adapter, legacy)
       if (cancel) return
+      applyAudioSettings(result.document.settings.audio)
       dispatch({ type: 'hydrate', progress: result.document.progress, settings: result.document.settings })
       setSaveDoc(result.document)
       setSaveNotice(result.notice)
@@ -113,7 +117,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const progress: SaveProgress = {
       wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
     }
-    const settings: SaveSettings = { theme: state.theme, muted: state.muted, musicOn: state.musicOn }
+    const settings: SaveSettings = { theme: state.theme, muted: state.muted, musicOn: state.musicOn, audio: getAudioSettings() }
     setSaveDoc((current) => {
       if (!current) return current
       let next = withLiveState(current, progress, settings)
@@ -121,7 +125,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.theme, state.muted, state.musicOn, autosaveAt])
+  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.theme, state.muted, state.musicOn, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -206,7 +210,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
       }
-      const settings: SaveSettings = { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn }
+      const settings: SaveSettings = { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn, audio: getAudioSettings() }
       setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings), index, Date.now()) : current))
       setSaveNotice(`Saved slot ${index + 1}.`)
       playSfx('select')
@@ -214,7 +218,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     loadSlot: (index) => {
       const slot = saveDoc?.slots[index]
       if (!slot) return
-      dispatch({ type: 'hydrate', progress: slot.progress, settings: { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn } })
+      dispatch({ type: 'hydrate', progress: slot.progress, settings: { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn, audio: getAudioSettings() } })
       setSaveNotice(`Loaded slot ${index + 1}.`)
       playSfx('select')
     },
@@ -235,6 +239,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     importSaveText: (text) => {
       try {
         const imported = importSave(text)
+        applyAudioSettings(imported.settings.audio)
         setSaveDoc(imported)
         dispatch({ type: 'hydrate', progress: imported.progress, settings: imported.settings })
         setSaveNotice('Save imported.')
