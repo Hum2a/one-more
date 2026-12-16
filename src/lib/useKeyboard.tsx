@@ -42,7 +42,7 @@ export function useKeyboardUi(): KeyboardUi {
 export function KeyHint({ children }: { children: string }) {
   const { showHints } = useKeyboardUi()
   if (!showHints) return null
-  return <kbd className="key-hint">{children}</kbd>
+  return <kbd className="key-hint" aria-hidden="true">{children}</kbd>
 }
 
 export function HelpButton() {
