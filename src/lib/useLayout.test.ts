@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LAYOUT_BREAKPOINTS, LAYOUT_QUERIES, layoutFromWidth, readLayout, showKeyHints, watchLayout } from './useLayout'
+import { FINE_POINTER_QUERY, LAYOUT_BREAKPOINTS, LAYOUT_QUERIES, layoutFromWidth, pointLabel, readFinePointer, readLayout, showKeyHints, watchLayout } from './useLayout'
 
 function mediaFor(width: number) {
   const listeners = new Set<() => void>()
@@ -62,5 +62,20 @@ describe('layout breakpoints', () => {
     expect(showKeyHints('tablet', true)).toBe(true)
     expect(showKeyHints('desktop', false)).toBe(true)
     expect(showKeyHints('wide', false)).toBe(true)
+  })
+})
+
+describe('fine pointer copy', () => {
+  it('keeps Tap on coarse pointers and says Tap or click for a mouse', () => {
+    expect(pointLabel(false)).toBe('Tap')
+    expect(pointLabel(true)).toBe('Tap or click')
+    expect(pointLabel(false, false)).toBe('tap')
+    expect(pointLabel(true, false)).toBe('tap or click')
+  })
+
+  it('reads the fine-pointer media query', () => {
+    expect(FINE_POINTER_QUERY).toBe('(hover: hover) and (pointer: fine)')
+    expect(readFinePointer(() => ({ matches: false }))).toBe(false)
+    expect(readFinePointer((query) => ({ matches: query === FINE_POINTER_QUERY }))).toBe(true)
   })
 })

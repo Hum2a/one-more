@@ -11,4 +11,5 @@
 @import './styles/themed-arenas.css';
 @import './styles/layout.css';
 @import './screens/battle/desktop.css';
+@import './styles/pointer.css';
 @import './styles/keyboard.css';

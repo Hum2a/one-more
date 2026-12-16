@@ -23,6 +23,9 @@ export const LAYOUT_QUERIES = {
   wide: `(min-width: ${LAYOUT_BREAKPOINTS.wideMin}px)`,
 } as const
 
+/** Same string as the hover block in `src/styles/pointer.css`. */
+export const FINE_POINTER_QUERY = '(hover: hover) and (pointer: fine)'
+
 export type LayoutName = 'phone' | 'tablet' | 'desktop' | 'wide'
 
 export function layoutFromWidth(width: number): LayoutName {
@@ -77,21 +80,38 @@ export function useLayout(): LayoutName {
   return layout
 }
 
-/** Key badges are for a desktop window or any fine pointer (mouse, trackpad). Touch stays bare. */
+export function readFinePointer(matchMedia: (query: string) => { matches: boolean }): boolean {
+  return matchMedia(FINE_POINTER_QUERY).matches
+}
+
+/** "Tap" on coarse pointers. "Tap or click" when a mouse can hover. */
+export function pointLabel(fine: boolean, capital = true): string {
+  const label = fine ? 'tap or click' : 'tap'
+  return capital ? `${label.charAt(0).toUpperCase()}${label.slice(1)}` : label
+}
+
+/** True when the primary pointer can hover. False until the browser is available. */
+export function useFinePointer(): boolean {
+  const [fine, setFine] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+    return readFinePointer((query) => window.matchMedia(query))
+  })
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const list = window.matchMedia(FINE_POINTER_QUERY)
+    const update = () => setFine(list.matches)
+    update()
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [])
+  return fine
+}
+
+/** Key badges are for a desktop window or a fine pointer that can hover. Touch stays bare. */
 export function showKeyHints(layout: LayoutName, pointerFine: boolean): boolean {
   return layout === 'desktop' || layout === 'wide' || pointerFine
 }
 
 export function useShowKeyHints(): boolean {
-  const layout = useLayout()
-  const [pointerFine, setPointerFine] = useState(false)
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const list = window.matchMedia('(pointer: fine)')
-    const update = () => setPointerFine(list.matches)
-    update()
-    list.addEventListener('change', update)
-    return () => list.removeEventListener('change', update)
-  }, [])
-  return showKeyHints(layout, pointerFine)
+  return showKeyHints(useLayout(), useFinePointer())
 }

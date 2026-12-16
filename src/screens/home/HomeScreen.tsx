@@ -2,6 +2,7 @@ import { ELEMENT_LABEL, PARTY } from '../../game/data'
 import type { Difficulty } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { HelpButton, KeyHint } from '../../lib/useKeyboard'
+import { pointLabel, useFinePointer } from '../../lib/useLayout'
 import { THEMES } from '../../lib/theme'
 import { ThiefSprite } from '../../components/Sprites'
 import { HomeBackdrop } from '../../components/combat'
@@ -14,6 +15,7 @@ export function HomeScreen() {
   const {
     theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, team, toggleTeam, startBattle,
   } = useSession()
+  const finePointer = useFinePointer()
 
   return (
     <main className="app home" data-theme={theme}>
@@ -99,7 +101,7 @@ export function HomeScreen() {
 
       <section className="howto">
         <h2>How it works</h2>
-        <p>Units fight on screen in the arena — tap any sprite to inspect stats, skills and affinities (enemy affinities reveal as you hit them, or use Analyze). Joker is a Wild Card: switch his Persona once per turn from the Persona menu. Guns use limited ammo; Down Shot guarantees one knockdown per battle. Weakness hits and criticals knock shadows down and grant <strong>One More</strong> — act again, or <strong>Baton Pass</strong> to an ally for bonus power and SP. Down every shadow for a <strong>Hold Up</strong> and an <strong>All-Out Attack</strong>. Guard halves damage and blocks knockdown. Burn, shock, freeze and dizzy set up <strong>Technical</strong> hits. Buffs and debuffs last three turns. In a Hold Up you can also <strong>negotiate</strong>: demand yen or an item, or recruit a shadow as a Persona card that teaches Joker a skill for the run — personalities matter, and refusal gives the shadows free turns. Battles earn yen for the item shop.</p>
+        <p>Units fight on screen in the arena — {pointLabel(finePointer, false)} any sprite to inspect stats, skills and affinities (enemy affinities reveal as you hit them, or use Analyze). Joker is a Wild Card: switch his Persona once per turn from the Persona menu. Guns use limited ammo; Down Shot guarantees one knockdown per battle. Weakness hits and criticals knock shadows down and grant <strong>One More</strong> — act again, or <strong>Baton Pass</strong> to an ally for bonus power and SP. Down every shadow for a <strong>Hold Up</strong> and an <strong>All-Out Attack</strong>. Guard halves damage and blocks knockdown. Burn, shock, freeze and dizzy set up <strong>Technical</strong> hits. Buffs and debuffs last three turns. In a Hold Up you can also <strong>negotiate</strong>: demand yen or an item, or recruit a shadow as a Persona card that teaches Joker a skill for the run — personalities matter, and refusal gives the shadows free turns. Battles earn yen for the item shop.</p>
       </section>
       <footer>Unofficial fan project, not affiliated with Atlus. Original presentation and synthesized audio; names and game facts belong to their owners.</footer>
     </main>
