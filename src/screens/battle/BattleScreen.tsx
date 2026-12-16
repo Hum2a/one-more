@@ -3,7 +3,7 @@ import { ELEMENT_LABEL } from '../../game/data'
 import { activeCombatant, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { resolveAllOutArt } from '../../lib/p5Art'
-import { ArenaBackdrop, ArenaUnit, InspectPanel } from '../../components/combat'
+import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 import { HoldupPanel } from './HoldupPanel'
 import { CommandMenu } from './CommandMenu'
@@ -65,20 +65,7 @@ export function BattleScreen() {
         </div>
       </header>
 
-      <div className="turn-order" aria-label="Turn order">
-        {turnOrder.slice(0, 8).map((unit, i) => (
-          <span key={`${unit.uid}-${i}`} className={`turn-chip ${unit.side} ${i === 0 ? 'now' : ''}`} style={{ borderColor: unit.accent }}>{unit.name}</span>
-        ))}
-      </div>
-
       {banner && <div className="banner" role="status">{banner}</div>}
-      {battle.bossWeakness && battle.phase !== 'won' && (
-        <p className="boss-note">Satan’s aura: weak to <strong>{ELEMENT_LABEL[battle.bossWeakness]}</strong> this round.</p>
-      )}
-      {battle.enemies.some((e) => e.defId === 'satanael' && e.hp > 0) && battle.phase !== 'won' && (
-        <p className="boss-note">Satanael summons rebels at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
-      )}
-
       {anim?.kind === 'all-out' && (() => {
         const allOutSrc = resolveAllOutArt(battle.party.map((member) => member.defId))
         return allOutSrc ? (
@@ -88,28 +75,56 @@ export function BattleScreen() {
         ) : null
       })()}
 
-      <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${anim && ['weak', 'crit'].includes(anim.kind) ? 'shake' : ''}`} aria-label="Battle arena">
-        <ArenaBackdrop />
-        <div className="arena-row enemies-row">
-          {battle.enemies.map((unit) => (
-            <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
+      {/* Wrappers are display:contents below 1024px, so phone and tablet keep this order. */}
+      <div className="battle-stage">
+        <div className="turn-order" aria-label="Turn order">
+          {turnOrder.slice(0, 8).map((unit, i) => (
+            <span key={`${unit.uid}-${i}`} className={`turn-chip ${unit.side} ${i === 0 ? 'now' : ''}`} style={{ borderColor: unit.accent }}>{unit.name}</span>
           ))}
         </div>
-        <div className="arena-row party-row">
+        {battle.bossWeakness && battle.phase !== 'won' && (
+          <p className="boss-note">Satan’s aura: weak to <strong>{ELEMENT_LABEL[battle.bossWeakness]}</strong> this round.</p>
+        )}
+        {battle.enemies.some((e) => e.defId === 'satanael' && e.hp > 0) && battle.phase !== 'won' && (
+          <p className="boss-note">Satanael summons rebels at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
+        )}
+        <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${anim && ['weak', 'crit'].includes(anim.kind) ? 'shake' : ''}`} aria-label="Battle arena">
+          <ArenaBackdrop />
+          <div className="arena-row enemies-row">
+            {battle.enemies.map((unit) => (
+              <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
+            ))}
+          </div>
+          <div className="arena-row party-row">
+            {battle.party.map((unit) => (
+              <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="battle-rail">
+        <aside className="party-status" aria-label="Party status">
           {battle.party.map((unit) => (
-            <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} />
+            <div key={unit.uid} className={`party-status-card${unit.uid === active.uid && !ended ? ' active' : ''}${unit.hp <= 0 ? ' dead' : ''}${unit.down ? ' down' : ''}`}>
+              <span className="c-name">{unit.name}{unit.down ? <em className="tag down-tag">DOWN</em> : ''}</span>
+              {unit.persona && <span className="party-status-persona">{unit.persona}</span>}
+              <Bar value={unit.hp} max={unit.maxHp} kind="hp" />
+              <Bar value={unit.sp} max={unit.maxSp} kind="sp" />
+            </div>
           ))}
-        </div>
-      </section>
+        </aside>
+        {inspectUnit && (
+          <InspectPanel battle={battle} unit={inspectUnit} onClose={closeInspect}
+            onAnalyze={() => doAction({ type: 'analyze', targetUid: inspectUnit.uid })} />
+        )}
+      </div>
 
-      {inspectUnit && (
-        <InspectPanel battle={battle} unit={inspectUnit} onClose={closeInspect}
-          onAnalyze={() => doAction({ type: 'analyze', targetUid: inspectUnit.uid })} />
-      )}
-
-      {battle.phase === 'holdup' && <HoldupPanel />}
-      {ended && <ResultsPanel />}
-      {!ended && battle.phase !== 'holdup' && <CommandMenu playerTurn={playerTurn} />}
+      <div className="battle-actions">
+        {battle.phase === 'holdup' && <HoldupPanel />}
+        {ended && <ResultsPanel />}
+        {!ended && battle.phase !== 'holdup' && <CommandMenu playerTurn={playerTurn} />}
+      </div>
 
       <section className="log" aria-label="Battle log" ref={logRef}>
         {battle.log.map((line, i) => <p key={`${i}-${line}`}>{line}</p>)}
