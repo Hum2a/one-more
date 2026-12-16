@@ -23,6 +23,11 @@
 }
 
 @media (min-width: 1024px) {
+  .app.battle {
+    --sprite-max: clamp(110px, calc((100dvh - 430px - max(0px, 22vh - 180px)) / 2 - 64px), 220px);
+    --sprite-col: calc(var(--sprite-max) * 110 / 130 + 20px);
+  }
+
   .app.battle:not(.preview-screen) {
     max-width: none;
     width: 100%;
@@ -41,7 +46,7 @@
     gap: 12px 16px;
     padding: 14px 18px 12px;
     align-items: stretch;
-    --sprite-max: clamp(110px, calc((100dvh - 430px - max(0px, 22vh - 180px)) / 2 - 64px), 280px);
+    --sprite-max: clamp(110px, calc((100dvh - 430px - max(0px, 22vh - 180px)) / 2 - 64px), 220px);
     --sprite-col: calc(var(--sprite-max) * 110 / 130 + 20px);
   }
 
@@ -127,11 +132,30 @@
   .app.battle:not(.preview-screen) .battle-actions .negotiate-grid { grid-template-columns: 1fr; }
   .app.battle:not(.preview-screen) .battle-actions .stock-grid { grid-template-columns: 1fr 1fr; }
   .app.battle:not(.preview-screen) .battle-actions .command {
-    min-height: 48px;
+    min-height: clamp(48px, 44px + 0.5vw, 58px);
     padding: 8px 10px;
-    font-size: 0.92rem;
+    font-size: clamp(1rem, 0.82rem + 0.32vw, 1.2rem);
   }
-  .app.battle:not(.preview-screen) .battle-actions .victory-art-img { max-height: 120px; }
+  .app.battle:not(.preview-screen) .battle-actions .active-line {
+    font-size: clamp(0.95rem, 0.8rem + 0.28vw, 1.15rem);
+  }
+  .app.battle:not(.preview-screen) .battle-actions .skill-name {
+    font-size: clamp(1rem, 0.86rem + 0.24vw, 1.16rem);
+  }
+  .app.battle:not(.preview-screen) .battle-actions .skill-meta,
+  .app.battle:not(.preview-screen) .battle-actions .skill-blurb {
+    font-size: clamp(0.82rem, 0.72rem + 0.16vw, 0.98rem);
+  }
+  .app.battle:not(.preview-screen) .battle-actions .victory-art {
+    max-width: 100%;
+  }
+  .app.battle:not(.preview-screen) .battle-actions .victory-art-img {
+    width: 100%;
+    height: auto;
+    max-height: clamp(200px, 28vh, 420px);
+    object-fit: contain;
+    object-position: center;
+  }
 
   .app.battle:not(.preview-screen) .log {
     grid-area: log;
@@ -145,36 +169,106 @@
     border-radius: 10px;
     border-top: 2px solid #2c2c3a;
   }
+  .app.battle:not(.preview-screen) .log p {
+    font-size: clamp(0.9rem, 0.78rem + 0.22vw, 1.08rem);
+    line-height: 1.45;
+  }
   .app.battle:not(.preview-screen) footer {
     grid-area: foot;
     margin-top: 0;
   }
 
-  .app.battle:not(.preview-screen) .arena-row { justify-content: center; align-items: end; width: 100%; }
-  .app.battle:not(.preview-screen) .enemies-row {
-    grid-template-columns: repeat(auto-fit, minmax(120px, calc(var(--sprite-col) * 1.2)));
+  /* Boss fights share the arena height, so the party step shrinks and the
+     boss keeps the phone ratio (132 / 92) instead of matching the party. */
+  .app.battle .arena:has(.arena-unit.boss) {
+    --sprite-max: clamp(88px, calc((100dvh - 600px - max(0px, 22vh - 180px)) / 2.55), 170px);
+    --sprite-col: calc(var(--sprite-max) * 110 / 130 + 24px);
   }
-  .app.battle:not(.preview-screen) .party-row {
-    grid-template-columns: repeat(4, minmax(108px, var(--sprite-col)));
+  .app.battle.preview-screen .arena {
+    max-width: 920px;
+    margin-inline: auto;
+  }
+  .app.battle .arena-row {
+    justify-content: center;
+    align-items: end;
+    width: 100%;
+    min-width: 0;
+  }
+  .app.battle .enemies-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+  }
+  .app.battle .party-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin-top: 0;
   }
-  .app.battle:not(.preview-screen) .sprite-wrap,
-  .app.battle:not(.preview-screen) .arena-unit.boss .sprite-wrap {
+  .app.battle .arena-unit {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* A percentage width collapses here (centered grid item, empty frame).
+     The length is definite; max-width still lets a narrow column shrink it. */
+  .app.battle .sprite-wrap {
     width: calc(var(--sprite-max) * 110 / 130);
-    max-width: none;
+    max-width: 100%;
     justify-self: center;
   }
-  .app.battle:not(.preview-screen) .sprite-img,
-  .app.battle:not(.preview-screen) .art-frame.sprite-img {
+  .app.battle .arena-unit.boss .sprite-wrap {
+    width: calc(var(--sprite-max) * 110 / 130 * 132 / 92);
+    max-width: 100%;
+  }
+  .app.battle .sprite-img,
+  .app.battle .art-frame.sprite-img {
     width: 100%;
     max-width: none;
     height: auto;
     max-height: var(--sprite-max);
   }
-  .app.battle:not(.preview-screen) .plate { padding: 4px 5px 5px; }
-  .app.battle:not(.preview-screen) .plate .c-name { font-size: 0.75rem; }
-  .app.battle:not(.preview-screen) .bar { height: 12px; }
-  .app.battle:not(.preview-screen) .all-out-art-img { width: min(92vw, 720px); }
+  .app.battle .arena-unit.boss .sprite-img,
+  .app.battle .arena-unit.boss .art-frame.sprite-img {
+    max-height: calc(var(--sprite-max) * 132 / 92);
+  }
+  .app.battle .plate {
+    width: calc(var(--sprite-max) * 110 / 130 + 12px);
+    max-width: 100%;
+    padding: clamp(5px, 4px + 0.2vw, 8px);
+  }
+  .app.battle .arena-unit.boss .plate {
+    width: calc(var(--sprite-max) * 110 / 130 * 132 / 92 + 12px);
+    max-width: 100%;
+  }
+  .app.battle .plate .c-name { font-size: clamp(0.8rem, 0.62rem + 0.4vw, 1.12rem); }
+  .app.battle .plate .c-name em { font-size: clamp(0.68rem, 0.54rem + 0.28vw, 0.9rem); }
+  .app.battle .bar { height: clamp(15px, 0.4vw + 12px, 20px); }
+  .app.battle .bar span { font-size: clamp(0.66rem, 0.56rem + 0.18vw, 0.82rem); }
+  .app.battle .tag { font-size: clamp(0.58rem, 0.48rem + 0.2vw, 0.76rem); }
+  .app.battle .popup { font-size: clamp(1.05rem, 0.72rem + 0.6vw, 1.7rem); }
+  .app.battle .fx { font-size: clamp(2.6rem, 1.8rem + 1.2vw, 4rem); }
+  .app.battle .guard-shield { font-size: clamp(1.05rem, 0.85rem + 0.4vw, 1.55rem); }
+  .app.battle:not(.preview-screen) .all-out-art-img {
+    width: min(86vw, 960px);
+    max-height: min(84dvh, 960px);
+    height: auto;
+    object-fit: contain;
+  }
+  .app.battle .battle-title strong {
+    font-size: clamp(1rem, 0.84rem + 0.32vw, 1.35rem);
+  }
+  .app.battle .turn-chip {
+    font-size: clamp(0.72rem, 0.64rem + 0.16vw, 0.9rem);
+  }
+  .app.battle:not(.preview-screen) .holdup-panel h2,
+  .app.battle:not(.preview-screen) .results h2 {
+    font-size: clamp(1.9rem, 1.35rem + 1.1vw, 2.7rem);
+  }
+  .app.battle:not(.preview-screen) .results dd {
+    font-size: clamp(1.5rem, 1.15rem + 0.7vw, 2.1rem);
+  }
+  .app.battle:not(.preview-screen) .inspect-sprite {
+    width: clamp(84px, 7vw, 128px);
+  }
+  .app.battle:not(.preview-screen) .party-status-card .c-name {
+    font-size: clamp(0.92rem, 0.78rem + 0.28vw, 1.14rem);
+  }
 
   [data-theme='persona-3'] .battle-rail,
   [data-theme='persona-3'].app.battle:not(.preview-screen) .log,

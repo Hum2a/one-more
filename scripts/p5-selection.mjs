@@ -39,14 +39,15 @@ export const ART_SELECTION = [
   { slot: 'party.crow.portrait', assetId: 'art-persona-5-royal-characters-goro-akechi-crow-portraits-goro-black-mask-portrait', maxEdge: 512, note: 'Crow black-mask portrait' },
 
   // —— All-Out Attack finish cards ——
-  { slot: 'party.joker.allOut', assetId: 'art-persona-5-characters-joker-protagonist-all-out-and-finishing-touch-persona-5-all-out-attack-protagonist', maxEdge: 1280, note: 'Joker All-Out' },
-  { slot: 'party.skull.allOut', assetId: 'art-persona-5-characters-ryuji-sakamoto-skull-all-out-and-finishing-touch-ryuji-all-out', maxEdge: 1280, note: 'Skull All-Out' },
-  { slot: 'party.panther.allOut', assetId: 'art-persona-5-characters-ann-takamaki-panther-all-out-and-finishing-touch-ann-all-out', maxEdge: 1280, note: 'Panther All-Out' },
-  { slot: 'party.mona.allOut', assetId: 'art-persona-5-characters-morgana-mona-all-out-and-finishing-touch-morgana-all-out', maxEdge: 1280, note: 'Mona All-Out' },
-  { slot: 'party.fox.allOut', assetId: 'art-persona-5-characters-yusuke-kitagawa-fox-all-out-and-finishing-touch-yusuke-all-out', maxEdge: 1280, note: 'Fox All-Out' },
-  { slot: 'party.queen.allOut', assetId: 'art-persona-5-characters-makoto-niijima-queen-all-out-and-finishing-touch-makoto-all-out', maxEdge: 1280, note: 'Queen All-Out' },
-  { slot: 'party.noir.allOut', assetId: 'art-persona-5-characters-haru-okumura-noir-all-out-and-finishing-touch-haru-all-out', maxEdge: 1280, note: 'Noir All-Out' },
-  { slot: 'party.crow.allOut', assetId: 'art-persona-5-characters-goro-akechi-crow-all-out-and-finishing-touch-akechi-all-out', maxEdge: 1280, note: 'Crow All-Out' },
+  // Desktop All-Out frame is min(86vw, 960px). 1920 stays sharp at 2× DPR. Build-time only.
+  { slot: 'party.joker.allOut', assetId: 'art-persona-5-characters-joker-protagonist-all-out-and-finishing-touch-persona-5-all-out-attack-protagonist', maxEdge: 1920, note: 'Joker All-Out' },
+  { slot: 'party.skull.allOut', assetId: 'art-persona-5-characters-ryuji-sakamoto-skull-all-out-and-finishing-touch-ryuji-all-out', maxEdge: 1920, note: 'Skull All-Out' },
+  { slot: 'party.panther.allOut', assetId: 'art-persona-5-characters-ann-takamaki-panther-all-out-and-finishing-touch-ann-all-out', maxEdge: 1920, note: 'Panther All-Out' },
+  { slot: 'party.mona.allOut', assetId: 'art-persona-5-characters-morgana-mona-all-out-and-finishing-touch-morgana-all-out', maxEdge: 1920, note: 'Mona All-Out' },
+  { slot: 'party.fox.allOut', assetId: 'art-persona-5-characters-yusuke-kitagawa-fox-all-out-and-finishing-touch-yusuke-all-out', maxEdge: 1920, note: 'Fox All-Out' },
+  { slot: 'party.queen.allOut', assetId: 'art-persona-5-characters-makoto-niijima-queen-all-out-and-finishing-touch-makoto-all-out', maxEdge: 1920, note: 'Queen All-Out' },
+  { slot: 'party.noir.allOut', assetId: 'art-persona-5-characters-haru-okumura-noir-all-out-and-finishing-touch-haru-all-out', maxEdge: 1920, note: 'Noir All-Out' },
+  { slot: 'party.crow.allOut', assetId: 'art-persona-5-characters-goro-akechi-crow-all-out-and-finishing-touch-akechi-all-out', maxEdge: 1920, note: 'Crow All-Out' },
 
   // —— Party Personas (apparition stills that exist in the manifest) ——
   { slot: 'persona.arsene', assetId: 'art-persona-5-personas-arsene', maxEdge: 720, note: 'Arsène' },
@@ -75,10 +76,13 @@ export const ART_SELECTION = [
   { slot: 'shadow.satanael', assetId: 'art-persona-5-personas-satanael', maxEdge: 720, note: 'Satanael' },
 
   // —— UI moments ——
-  { slot: 'ui.titleBg', assetId: 'art-spin-offs-persona-5-strikers-wallpapers-p5s-wallpaper-joker-sp', maxEdge: 1280, note: 'Portrait phone wallpaper for title' },
+  // Title source is 1080×1920. The desktop panel's long edge is 960 CSS px, so 1920 is the 2× pull.
+  // Menu art is already under 1280 on its long edge. Victory is at most ~460 CSS px wide.
+  // Arena backdrop covers a desktop stage; 2560 keeps a ~16:9 cover sharp near 2× (source is 4096×2304).
+  { slot: 'ui.titleBg', assetId: 'art-spin-offs-persona-5-strikers-wallpapers-p5s-wallpaper-joker-sp', maxEdge: 1920, note: 'Portrait phone wallpaper for title' },
   { slot: 'ui.menuBg', assetId: 'art-persona-5-key-visuals-and-promo-phantom-thieves-of-heart-group-2-p5', maxEdge: 1280, note: 'Phantom Thieves group key art' },
   { slot: 'ui.victory', assetId: 'art-persona-5-characters-joker-protagonist-all-out-and-finishing-touch-joker-finishingtouch', maxEdge: 1280, note: 'Joker Finishing Touch / victory' },
-  { slot: 'ui.battleBg', assetId: 'art-persona-5-promotional-and-seasonal-art-p5-stylizedtokyoskylinenight', maxEdge: 1280, note: 'Night city backdrop for the arena' },
+  { slot: 'ui.battleBg', assetId: 'art-persona-5-promotional-and-seasonal-art-p5-stylizedtokyoskylinenight', maxEdge: 2560, note: 'Night city backdrop for the arena' },
 ]
 
 /**
