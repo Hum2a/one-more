@@ -1,0 +1,247 @@
+/*
+  Desktop battle layout (≥1024px). Phone (≤767px) and tablet (768–1023px)
+  keep the vertical stack: the wrappers below generate no box.
+
+  Visual placement uses grid-template-areas only. The CSS `order` property
+  is not used, so tab order and screen-reader order stay the DOM order
+  (Desktop 08): header controls, arena units, inspect controls, commands,
+  then the log. The party-status cards are not focusable.
+
+  Areas: header across the top, left rail = party status (or inspect when
+  one is open), centre = turn order + arena, right = commands / hold up /
+  results, log across the bottom (taller than the phone's 168px).
+*/
+
+.battle-stage,
+.battle-rail,
+.battle-actions {
+  display: contents;
+}
+
+.party-status {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .app.battle:not(.preview-screen) {
+    max-width: none;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    margin: 0;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: clamp(200px, 18vw, 280px) minmax(0, 1fr) clamp(268px, 24vw, 360px);
+    grid-template-rows: auto minmax(0, 1fr) minmax(180px, 22vh) auto;
+    grid-template-areas:
+      "head head head"
+      "rail stage actions"
+      "log log log"
+      "foot foot foot";
+    gap: 12px 16px;
+    padding: 14px 18px 12px;
+    align-items: stretch;
+    --sprite-max: clamp(110px, calc((100dvh - 430px - max(0px, 22vh - 180px)) / 2 - 64px), 280px);
+    --sprite-col: calc(var(--sprite-max) * 110 / 130 + 20px);
+  }
+
+  .app.battle:not(.preview-screen) .battle-head { grid-area: head; align-self: center; }
+  .app.battle:not(.preview-screen) .battle-stage {
+    grid-area: stage;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .app.battle:not(.preview-screen) .battle-stage .turn-order {
+    flex: none;
+    max-width: 100%;
+    padding: 0 2px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  /* `.party` / `.enemies` are legacy grids and also match these chips. */
+  .app.battle:not(.preview-screen) .turn-chip.party,
+  .app.battle:not(.preview-screen) .turn-chip.enemies {
+    display: block;
+    grid-template-columns: none;
+    margin-top: 0;
+  }
+  .app.battle:not(.preview-screen) .battle-stage .boss-note { flex: none; margin: 0; }
+  .app.battle:not(.preview-screen) .battle-stage .arena {
+    flex: 1;
+    min-height: 0;
+    margin-top: 0;
+    padding: 8px 10px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    gap: 8px;
+  }
+
+  .app.battle:not(.preview-screen) .battle-rail {
+    grid-area: rail;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 10px;
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+    border: 2px solid #2c2c3a;
+    border-radius: 10px;
+  }
+  .app.battle:not(.preview-screen) .party-status {
+    display: grid;
+    gap: 8px;
+    flex: 1;
+    align-content: stretch;
+    grid-auto-rows: 1fr;
+  }
+  .app.battle:not(.preview-screen) .battle-rail:has(.inspect) .party-status { display: none; }
+  .app.battle:not(.preview-screen) .battle-rail .inspect { margin-top: 0; }
+
+  .app.battle:not(.preview-screen) .battle-actions {
+    grid-area: actions;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .app.battle:not(.preview-screen) .battle-actions > .commands,
+  .app.battle:not(.preview-screen) .battle-actions > .holdup-panel,
+  .app.battle:not(.preview-screen) .battle-actions > .results {
+    margin-top: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    transform: none;
+  }
+  .app.battle:not(.preview-screen) .battle-actions > .commands {
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+  }
+  .app.battle:not(.preview-screen) .battle-actions .command-grid { grid-template-columns: 1fr 1fr; }
+  .app.battle:not(.preview-screen) .battle-actions .negotiate-grid { grid-template-columns: 1fr; }
+  .app.battle:not(.preview-screen) .battle-actions .stock-grid { grid-template-columns: 1fr 1fr; }
+  .app.battle:not(.preview-screen) .battle-actions .command {
+    min-height: 48px;
+    padding: 8px 10px;
+    font-size: 0.92rem;
+  }
+  .app.battle:not(.preview-screen) .battle-actions .victory-art-img { max-height: 120px; }
+
+  .app.battle:not(.preview-screen) .log {
+    grid-area: log;
+    margin-top: 0;
+    max-height: none;
+    min-height: 0;
+    overflow: auto;
+    padding: 10px 12px;
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+    border: 2px solid #2c2c3a;
+    border-radius: 10px;
+    border-top: 2px solid #2c2c3a;
+  }
+  .app.battle:not(.preview-screen) footer {
+    grid-area: foot;
+    margin-top: 0;
+  }
+
+  .app.battle:not(.preview-screen) .arena-row { justify-content: center; align-items: end; width: 100%; }
+  .app.battle:not(.preview-screen) .enemies-row {
+    grid-template-columns: repeat(auto-fit, minmax(120px, calc(var(--sprite-col) * 1.2)));
+  }
+  .app.battle:not(.preview-screen) .party-row {
+    grid-template-columns: repeat(4, minmax(108px, var(--sprite-col)));
+    margin-top: 0;
+  }
+  .app.battle:not(.preview-screen) .sprite-wrap,
+  .app.battle:not(.preview-screen) .arena-unit.boss .sprite-wrap {
+    width: calc(var(--sprite-max) * 110 / 130);
+    max-width: none;
+    justify-self: center;
+  }
+  .app.battle:not(.preview-screen) .sprite-img,
+  .app.battle:not(.preview-screen) .art-frame.sprite-img {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: var(--sprite-max);
+  }
+  .app.battle:not(.preview-screen) .plate { padding: 4px 5px 5px; }
+  .app.battle:not(.preview-screen) .plate .c-name { font-size: 0.75rem; }
+  .app.battle:not(.preview-screen) .bar { height: 12px; }
+  .app.battle:not(.preview-screen) .all-out-art-img { width: min(92vw, 720px); }
+
+  [data-theme='persona-3'] .battle-rail,
+  [data-theme='persona-3'].app.battle:not(.preview-screen) .log,
+  .app.battle:not(.preview-screen)[data-theme='persona-3'] .battle-rail,
+  .app.battle:not(.preview-screen)[data-theme='persona-3'] .log {
+    border-color: #1d4b7a;
+    border-radius: 16px;
+  }
+  [data-theme='persona-4'] .battle-rail,
+  .app.battle:not(.preview-screen)[data-theme='persona-4'] .battle-rail,
+  .app.battle:not(.preview-screen)[data-theme='persona-4'] .log {
+    background: #fff;
+    border-color: #111;
+    color: #111;
+  }
+}
+
+@media (min-width: 1440px) {
+  .app.battle:not(.preview-screen) {
+    grid-template-columns: clamp(230px, 18vw, 320px) minmax(0, 1fr) clamp(300px, 22vw, 420px);
+    padding-inline: clamp(20px, 3vw, 56px);
+  }
+}
+
+@media (min-width: 1920px) {
+  .app.battle:not(.preview-screen) {
+    grid-template-columns: clamp(260px, 16vw, 360px) minmax(0, 1fr) clamp(340px, 20vw, 460px);
+    padding-inline: clamp(28px, 4vw, 80px);
+  }
+}
+
+.party-status-card {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 8px;
+  background: var(--panel-2);
+  border: 2px solid #2c2c3a;
+  border-radius: 8px;
+}
+.party-status-card .c-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.92rem;
+}
+.party-status-persona {
+  color: var(--muted);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.party-status-card.active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.party-status-card.dead { opacity: 0.4; }
+[data-theme='persona-3'] .party-status-card { border-radius: 12px; border-color: #1d4b7a; }
+[data-theme='persona-3'] .party-status-card.active { border-color: #eaf6ff; }
+[data-theme='persona-4'] .party-status-card {
+  background: #fff3b0;
+  border-color: #111;
+  border-radius: 12px;
+}
+[data-theme='persona-4'] .party-status-card .c-name { color: #111; }
+[data-theme='persona-4'] .party-status-card.active {
+  border-color: #111;
+  box-shadow: 0 0 0 2px #111;
+}
