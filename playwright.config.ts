@@ -18,7 +18,7 @@ export default defineConfig({
     colorScheme: 'dark',
   },
   webServer: {
-    command: 'npx vite preview --port 4173 --strictPort --host 127.0.0.1',
+    command: 'npx vite preview --port 4173 --strictPort --host 127.0.0.1 --bypass-lock',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
