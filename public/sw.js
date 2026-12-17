@@ -1,4 +1,4 @@
-const SHELL = 'one-more-shell-v4'
+const SHELL = 'one-more-shell-v5'
 const ART = 'one-more-art-v2'
 
 function isHeavyAsset(url) {

@@ -88,7 +88,7 @@ export function BattleScreen() {
 
       {/* Wrappers are display:contents below 1024px, so phone and tablet keep this order. */}
       <div className="battle-stage">
-        <div className="turn-order" aria-label="Turn order">
+        <div className="turn-order" aria-label="Turn order" tabIndex={0}>
           {turnOrder.slice(0, 8).map((unit, i) => (
             <span key={`${unit.uid}-${i}`} className={`turn-chip ${unit.side} ${i === 0 ? 'now' : ''}`} style={{ borderColor: unit.accent }}>{unit.name}</span>
           ))}
@@ -139,7 +139,13 @@ export function BattleScreen() {
         {!ended && battle.phase !== 'holdup' && <CommandMenu playerTurn={playerTurn} />}
       </div>
 
-      <section className="log" aria-label="Battle log" ref={logRef}>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {ended ? (battle.phase === 'won' ? 'Victory.' : battle.phase === 'escaped' ? 'Escaped.' : 'Defeat.')
+          : battle.phase === 'holdup' ? 'Hold Up. Choose an All-Out Attack, negotiate, or spare them.'
+          : battle.pendingOneMore ? `One More. ${active.name} acts again, or pass the baton.`
+          : playerTurn ? `${active.name}'s turn.` : `${active.name} is moving.`}
+      </p>
+      <section className="log" aria-label="Battle log" tabIndex={0} ref={logRef}>
         {battle.log.map((line, i) => <p key={`${i}-${line}`}>{line}</p>)}
       </section>
       <footer>Unofficial fan project, not affiliated with Atlus.</footer>

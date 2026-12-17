@@ -10,6 +10,7 @@ import { useSession } from '../../ui/SessionProvider'
 import type { Mode } from '../../ui/types'
 import { Shop } from '../shop/Shop'
 import { SaveSlots } from './SaveSlots'
+import { InstallButton } from './InstallButton'
 
 export function HomeScreen() {
   const {
@@ -25,9 +26,10 @@ export function HomeScreen() {
         <h1>ONE<br />MORE!</h1>
         <p className="tagline">Hit the weakness. Pass the baton.<br />Finish with an All-Out Attack.</p>
         <HelpButton />
+        <InstallButton />
       </header>
 
-      <section aria-label="Mode">
+      <section className="home-mode" aria-label="Mode">
         <h2>Mode</h2>
         <div className="mode-grid">
           {([
@@ -50,7 +52,7 @@ export function HomeScreen() {
       </section>
 
       {mode === 'boss' && (
-        <section aria-label="Boss select">
+        <section className="home-boss" aria-label="Boss select">
           <h2>Boss</h2>
           <div className="mode-grid">
             <button type="button" className={`mode-card ${bossId === 'satan' ? 'selected' : ''}`} aria-pressed={bossId === 'satan'} onClick={() => setBossId('satan')}>
@@ -63,7 +65,7 @@ export function HomeScreen() {
         </section>
       )}
 
-      <section aria-label="Theme">
+      <section className="home-theme" aria-label="Theme">
         <h2>Theme</h2>
         <div className="theme-grid">
           {THEMES.map((entry) => (
@@ -78,7 +80,7 @@ export function HomeScreen() {
 
       <SaveSlots />
 
-      <section aria-label="Team select">
+      <section className="home-team" aria-label="Team select">
         <h2>Phantom Thieves <span className="hint">pick 4 ({team.length}/4)</span></h2>
         <div className="team-grid">
           {PARTY.map((unit) => {
@@ -101,7 +103,7 @@ export function HomeScreen() {
 
       <section className="howto">
         <h2>How it works</h2>
-        <p>Units fight on screen in the arena — {pointLabel(finePointer, false)} any sprite to inspect stats, skills and affinities (enemy affinities reveal as you hit them, or use Analyze). Joker is a Wild Card: switch his Persona once per turn from the Persona menu. Guns use limited ammo; Down Shot guarantees one knockdown per battle. Weakness hits and criticals knock shadows down and grant <strong>One More</strong> — act again, or <strong>Baton Pass</strong> to an ally for bonus power and SP. Down every shadow for a <strong>Hold Up</strong> and an <strong>All-Out Attack</strong>. Guard halves damage and blocks knockdown. Burn, shock, freeze and dizzy set up <strong>Technical</strong> hits. Buffs and debuffs last three turns. In a Hold Up you can also <strong>negotiate</strong>: demand yen or an item, or recruit a shadow as a Persona card that teaches Joker a skill for the run — personalities matter, and refusal gives the shadows free turns. Battles earn yen for the item shop.</p>
+        <p>Units fight on screen in the arena — {pointLabel(finePointer, false)} any sprite to inspect stats, skills and affinities (enemy affinities reveal as you hit them, or use Analyze). Joker is a Wild Card: switch his Persona once per turn from the Persona menu. Guns use limited ammo; Down Shot guarantees one knockdown per battle. Weakness hits and criticals knock shadows down and grant <strong>One More</strong> — act again, or <strong>Baton Pass</strong> to an ally for bonus power and SP. Down every shadow for a <strong>Hold Up</strong> and an <strong>All-Out Attack</strong>. Guard halves damage and blocks knockdown. Burn, shock, freeze and dizzy set up <strong>Technical</strong> hits. Buffs and debuffs last three turns. In a Hold Up you can also <strong>negotiate</strong>: demand yen or an item, or recruit a shadow as a Persona card that teaches Joker a skill for the run — personalities matter, and refusal gives the shadows free turns. Battles earn yen for the item shop.{finePointer ? ' On desktop, hover previews affinities and every command has a keyboard shortcut — press ? for the list.' : ''}</p>
       </section>
       <footer>Unofficial fan project, not affiliated with Atlus. Original presentation and synthesized audio; names and game facts belong to their owners.</footer>
     </main>

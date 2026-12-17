@@ -22,7 +22,7 @@ export function HoldupPanel() {
         <div className="negotiate-box" data-kbd-list="">
           <div className="negotiate-targets" role="group" aria-label="Negotiation target">
             {negotiable.map((enemy, index) => (
-              <button key={enemy.uid} type="button" className={enemy.uid === target.uid ? 'selected' : ''} aria-pressed={enemy.uid === target.uid} data-kbd-item data-kbd-index={index} data-kbd-current={mark(index)} data-unit-uid={enemy.uid} onClick={() => setNegotiateTargetUid(enemy.uid)}>
+              <button key={enemy.uid} type="button" className={enemy.uid === target.uid ? 'selected' : ''} aria-pressed={enemy.uid === target.uid} data-kbd-item data-kbd-index={index} data-kbd-current={mark(index)} aria-current={mark(index)} data-unit-uid={enemy.uid} onClick={() => setNegotiateTargetUid(enemy.uid)}>
                 {enemy.name} · {enemy.personality}
               </button>
             ))}
@@ -34,7 +34,7 @@ export function HoldupPanel() {
               ['item', 'Demand an item'],
               ['recruit', 'Recruit Persona card'],
             ] as [DemandKind, string][]).map(([demand, label], index) => (
-              <button key={demand} type="button" className="command" data-kbd-item data-kbd-index={negotiable.length + index} data-kbd-current={mark(negotiable.length + index)} onClick={() => doAction({ type: 'negotiate', demand, targetUid: target.uid })}>
+              <button key={demand} type="button" className="command" data-kbd-item data-kbd-index={negotiable.length + index} data-kbd-current={mark(negotiable.length + index)} aria-current={mark(negotiable.length + index)} onClick={() => doAction({ type: 'negotiate', demand, targetUid: target.uid })}>
                 {label}<span>{Math.round(negotiationChance(battle, target, demand) * 100)}%</span>
               </button>
             ))}

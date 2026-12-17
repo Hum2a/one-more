@@ -13,7 +13,7 @@
 
 **Hit a weakness. Take One More. Pass the baton. Finish with an All-Out Attack.**
 
-Phone-first turn-based battle simulator in the spirit of Persona 5 — a portrait PWA you can install, with a seeded combat engine underneath and theatrical UI on top.
+Phone-first turn-based battle simulator in the spirit of Persona 5 — an installable PWA that expands into a full desktop layout (mouse hover, keyboard shortcuts, multi-column screens), with a seeded combat engine underneath and theatrical UI on top.
 
 **Play now → [one-more.humza.website](https://one-more.humza.website)**
 
@@ -46,11 +46,49 @@ Character sprites, portraits, All-Out cards, Persona stills and menu backgrounds
 
 Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty. Affinities: weak / resist / null / drain / repel (Almighty ignores affinities and barriers). Weakness hits and criticals knock down and grant **One More**; down every shadow for a **Hold Up**. Guard halves damage, blocks knockdown, and restores a little SP. Buffs/debuffs last three turns. Charge / Concentrate multiply the next physical / magic hit by 2.5×. Multi-hit skills strike repeatedly.
 
+## Desktop & responsive layout
+
+Phone portrait stays the reference design; wider windows expand instead of stretching it:
+
+| Width | Layout |
+| --- | --- |
+| ≤767px | Phone column (max 430px), unchanged |
+| 768–1023px | Tablet: centred column, 3-across mode/shop, 4-across team |
+| ≥1024px | Desktop: home setup column + 4-across team select with Start always reachable, preview arena beside inspect/Begin, battle party rail + arena + command rail + log, wider results rail |
+| ≥1440px / ≥1920px | Wide: content capped (1600px home/preview, ~1760px battle) and centred; themed background fills ultrawide sides |
+| Short windows (≤720px tall) | Compact spacing; the battle log gives room back so commands stay on screen |
+| Landscape phones | Compact pickers with a fixed Start button |
+
+Resizing live — including crossing breakpoints mid-battle — only restyles; battle, menu and targeting state are untouched. Tab order follows the DOM reading order at every width, focus is visible in all three themes, menus/help/inspect move and return focus, turn/One More/Hold Up/results are announced via a polite live region, and `prefers-reduced-motion` disables animation and hover lifts.
+
+### Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| `1`–`8` | Attack, Gun, Down Shot, Persona, Item, Guard, Baton Pass, Escape |
+| `↑ ↓ ← →` / WASD | Move the highlight (WASD except during a Hold Up) |
+| `Enter` / `Space` | Confirm the highlighted command, skill, item, target or ally; on home/preview/results, start/begin/rematch |
+| `Esc` / `Backspace` | Back out of a list, cancel a target, close inspect/help |
+| `← →` / `Tab` | Cycle valid targets or Baton Pass allies |
+| `B` | Open Baton Pass during One More |
+| `A` / `S` | Hold Up: All-Out Attack, or let them up |
+| `I` | Inspect the highlighted unit |
+| `M` | Mute (on results, back to menu) |
+| `?` / `H` | Shortcut list |
+
+### Install
+
+The PWA installs on phone and desktop (`orientation: any`, so desktop windows can be landscape). On desktop Chrome/Edge an **Install app** button appears on the home screen when the browser offers installation. The manifest deliberately has no screenshots: captures from the keyless build would show empty frames, and captures with licensed art must not be committed.
+
+### End-to-end tests
+
+`npm run test:e2e` builds the keyless empty-frame app and runs Playwright (`e2e/desktop.spec.ts`) at 390×844, 1024×768, 1366×768, 1920×1080 and 3440×1440: no horizontal scroll, desktop team/Start visibility, mouse and keyboard battles, help focus return, mid-battle resize, axe checks, and screenshot baselines for home/preview/battle at phone and desktop widths. Baselines under `e2e/desktop.spec.ts-snapshots/` come from the empty-frame build only — never regenerate them with licensed art present. CI runs the same command on pull requests.
+
 ## Tech stack
 
 | Layer | Choice |
 | --- | --- |
-| UI | React 19 + TypeScript, custom CSS (no Tailwind), 430px portrait PWA |
+| UI | React 19 + TypeScript, custom CSS (no Tailwind), phone-first responsive PWA (430px phone column, desktop grid ≥1024px) |
 | Build | Vite 8, Sharp WebP pipeline |
 | Engine | Seeded `src/engine/` combat module — `state + action → new state + events`. Plain JSON state, no clock, no React or DOM imports. |
 | Data | `src/game/data.ts` — real names/skills/affinities, original flavour text only |
@@ -104,12 +142,13 @@ The Shadow roster and Joker’s recruitable stock only include Personas that hav
 | `npm run preview` | Serve the production build locally |
 | `npm run perf` | Headless seeded battle; writes gitignored `perf-report.json` (see `docs/performance.md`) |
 | `npm run test` | Vitest — engine + art helpers (seeded RNG) |
+| `npm run test:e2e` | Playwright — layout/keyboard/mouse/axe/screenshot checks at phone, tablet, desktop and ultrawide viewports (keyless empty-frame build) |
 | `npm run test:watch` | Vitest watch mode |
 | `npm run typecheck` | `tsc -b` |
 | `npm run lint` | oxlint |
 | `npm run deploy` | Rebuild, confirm `dist/` contains every indexed art file, then `wrangler deploy -c wrangler.worker.toml` |
 
-Verify before shipping: `npm run check:assets`, `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build`, then `npm run preview`.
+Verify before shipping: `npm run check:assets`, `npm run test`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:e2e`, then `npm run preview`.
 
 ## CI
 
