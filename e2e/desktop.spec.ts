@@ -116,6 +116,9 @@ test('no serious or critical axe violations on home and battle', async ({ page }
 test('screenshots: home, preview and battle (empty-frame build)', async ({ page }, testInfo) => {
   test.skip(!['phone', 'desktop'].includes(testInfo.project.name), 'baselines at phone and desktop only')
   await gotoHome(page)
+  // Pin a font present on both dev machines and CI runners, or system-font
+  // metric differences swamp the pixel comparison.
+  await page.addStyleTag({ content: "* { font-family: 'DejaVu Sans', sans-serif !important; }" })
   await expect(page).toHaveScreenshot('home.png')
   await page.locator('.start-button').click()
   await expect(page.getByText('TEAM PREVIEW')).toBeVisible()
