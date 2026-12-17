@@ -1,5 +1,5 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 // The Worker on one-more.humza.website serves the app at /. BASE_PATH can
 // override the prefix; an unset value builds for the site root.
@@ -12,4 +12,8 @@ function basePath(): string {
 export default defineConfig({
   plugins: [react()],
   base: basePath(),
+  test: {
+    // Playwright specs under e2e/ run via `npm run test:e2e`, not Vitest.
+    exclude: ['**/node_modules/**', 'e2e/**'],
+  },
 })

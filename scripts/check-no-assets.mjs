@@ -4,6 +4,8 @@
  *
  * Allowlist — extend it only in ALLOW_PREFIXES, in a reviewed change:
  * - public/icons/  PWA icons shipped with the app (png, svg). Not character art.
+ * - e2e/desktop.spec.ts-snapshots/  Playwright baselines from the keyless
+ *   empty-frame build only. Never regenerate with licensed art present.
  *
  * Images (.webp, .png, .jpg, .jpeg, .gif, .svg, .avif, .ico, .bmp, .tga) are
  * forbidden outside that prefix. Model/archive extensions (.zip, .glb, .gltf,
@@ -18,7 +20,7 @@ import { extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Prefixes where non-model, non-audio images may be committed. */
-export const ALLOW_PREFIXES = ['public/icons/']
+export const ALLOW_PREFIXES = ['public/icons/', 'e2e/desktop.spec.ts-snapshots/']
 
 const IMAGE_EXT = new Set(['.webp', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.avif', '.ico', '.bmp', '.tga'])
 const MODEL_EXT = new Set(['.zip', '.glb', '.gltf', '.fbx'])

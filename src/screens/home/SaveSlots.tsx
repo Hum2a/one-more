@@ -7,7 +7,7 @@ export function SaveSlots() {
   const importRef = useRef<HTMLInputElement | null>(null)
 
   return (
-    <section aria-label="Save">
+    <section className="home-save" aria-label="Save">
       <h2>Save</h2>
       {saveNotice && <p className="recovery" role="status">{saveNotice}</p>}
       <p className="save-note">Autosaves after a shop purchase and between waves. Three manual slots stay on this device.</p>

@@ -82,6 +82,12 @@ jobs:
         continue-on-error: true
         run: npm run perf
 
+      # Desktop 10: Playwright layout/keyboard/axe/screenshot checks against
+      # the keyless empty-frame build (test:e2e rebuilds with --allow-missing,
+      # so snapshot baselines never contain licensed art).
+      - name: End-to-end tests
+        run: npm run test:e2e
+
       - name: Upload performance report
         if: always()
         uses: actions/upload-artifact@v4

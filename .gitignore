@@ -9,3 +9,7 @@ perf-report.json
 # Licensed Persona 5 art (pulled at build/dev time — never commit)
 public/p5/
 .p5-cache/
+
+# Playwright e2e output (baselines under e2e/ are committed)
+test-results/
+playwright-report/

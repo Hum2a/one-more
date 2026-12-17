@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AILMENT_LABEL, ELEMENT_LABEL, SKILLS, type Element } from '../game/data'
 import { effectiveAffinity, type BattleState, type Combatant } from '../engine'
 import { pointLabel, useFinePointer } from '../lib/useLayout'
@@ -116,8 +116,9 @@ export function ArenaUnit({ unit, active, targetable, onClick, popup, anim, kbd 
       data-kbd-item={kbd ? '' : undefined}
       data-kbd-index={kbd?.index}
       data-kbd-current={kbd?.current ? 'true' : undefined}
-      aria-label={`${unit.name}${unit.persona ? ` with ${unit.persona}` : ''}, HP ${unit.hp} of ${unit.maxHp}${unit.down ? ', knocked down' : ''}.${action}`}
+      aria-current={kbd?.current ? 'true' : undefined}
     >
+      <span className="sr-only">{`HP ${unit.hp} of ${unit.maxHp}${unit.side === 'party' ? `, SP ${unit.sp} of ${unit.maxSp}` : ''}${unit.down ? ', knocked down' : ''}.${action}`}</span>
       {known.length > 0 && (
         <span className="affinity-tip" aria-hidden="true">
           {known.map(([element, affinity]) => (
@@ -153,6 +154,12 @@ export function ArenaUnit({ unit, active, targetable, onClick, popup, anim, kbd 
 export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
   battle: BattleState; unit: Combatant; onClose: () => void; onAnalyze: () => void
 }) {
+  const closeRef = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    closeRef.current?.focus()
+    return () => { if (trigger?.isConnected) trigger.focus() }
+  }, [])
   const elements = Object.keys(ELEMENT_LABEL) as Element[]
   return (
     <section className="inspect" role="dialog" aria-modal="true" data-kbd-layer="inspect" aria-label={`${unit.name} details`}>
@@ -169,7 +176,7 @@ export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
           <p>St {unit.stats.st} · Ma {unit.stats.ma} · En {unit.stats.en} · Ag {unit.stats.ag} · Lu {unit.stats.lu}</p>
           {unitTags(unit).length > 0 && <p>{unitTags(unit).join(' · ')}</p>}
         </div>
-        <button type="button" className="ghost-btn" onClick={onClose} aria-label="Close details">✕</button>
+        <button ref={closeRef} type="button" className="ghost-btn" onClick={onClose} aria-label="Close details">✕</button>
       </div>
       <div className="affinity-grid" aria-label="Affinities">
         {elements.map((element) => {

@@ -267,7 +267,11 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
 
 function HelpOverlay({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement | null>(null)
-  useEffect(() => { closeRef.current?.focus() }, [])
+  useEffect(() => {
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    closeRef.current?.focus()
+    return () => { if (trigger?.isConnected) trigger.focus() }
+  }, [])
   return (
     <div className="help-layer" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <section

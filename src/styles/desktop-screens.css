@@ -1,0 +1,188 @@
+/*
+  Desktop 06-08: non-battle screens, resize/ultrawide/short-window handling.
+  Phone portrait (<=767px, tall) is untouched: every rule here is gated on
+  tablet/desktop width, landscape-phone shape, or short height.
+  DOM order never changes and CSS `order` is never used, so tab order and
+  screen-reader order stay the reading order. Resizing only restyles;
+  no layout state lives in React, so battle/menu/targeting state cannot
+  reset when a window crosses a breakpoint mid-battle.
+*/
+
+html, body { overflow-x: clip; }
+img, svg { max-width: 100%; }
+.app { min-height: 100svh; min-height: 100dvh; }
+.app > * { min-width: 0; }
+
+/* Visible focus on every interactive element, all themes. The keyline
+   (--focus-ring) keeps the edge visible on yellow Persona 4 fields and
+   white cards alike. */
+a:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid var(--focus-edge);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+[data-kbd-current='true'] {
+  outline: 3px solid var(--focus-edge);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .command:hover, .mode-card:hover, .team-card:hover, .theme-card:hover,
+  .shop-item:hover, .start-button:hover, .arena-unit:hover { translate: none !important; }
+}
+
+/* Tablet (768-1023px): centred wider column, compact multi-column pickers.
+   Landscape phones (short + wide, below tablet) get the same compact
+   pickers so nothing is a long narrow list on its side. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app { max-width: 1024px; padding: 20px 28px 36px; }
+  .app.home .mode-grid { grid-template-columns: repeat(3, 1fr); }
+  .app.home .team-grid { grid-template-columns: repeat(4, 1fr); }
+  .app.home .shop-grid, .results .shop-grid { grid-template-columns: repeat(3, 1fr); }
+  .app.battle.preview-screen .arena { max-width: 860px; margin-inline: auto; }
+}
+@media (min-width: 568px) and (max-width: 1023px) and (max-height: 500px) {
+  .app { max-width: 1024px; padding: 10px 18px 84px; }
+  .hero { padding-top: 4px; }
+  .hero h1 { font-size: 2.6rem; }
+  .tagline { margin-top: 8px; }
+  h2 { margin: 12px 0 6px; }
+  .app.home .mode-grid { grid-template-columns: repeat(3, 1fr); }
+  .app.home .team-grid { grid-template-columns: repeat(4, 1fr); }
+  .team-card { min-height: 0; }
+  .app.home .shop-grid { grid-template-columns: repeat(3, 1fr); }
+  .app.home .start-button {
+    position: fixed; z-index: 20; right: 16px; bottom: 12px;
+    width: min(380px, 55vw); margin: 0;
+  }
+}
+
+/* Desktop home (>=1024px): setup column left, team select right (4 across,
+   all eight visible), shop/save across the bottom, Start always reachable
+   as a fixed call to action. */
+@media (min-width: 1024px) {
+  .app.home {
+    display: grid;
+    grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr);
+    grid-template-areas:
+      "hero team"
+      "mode team"
+      "theme team"
+      "shop save"
+      "howto howto"
+      "foot foot";
+    gap: 4px 28px;
+    align-items: start;
+    padding: 22px 32px 120px;
+  }
+  .app.home:has(.home-boss) {
+    grid-template-areas:
+      "hero team"
+      "mode team"
+      "boss team"
+      "theme team"
+      "shop save"
+      "howto howto"
+      "foot foot";
+  }
+  /* Licensed title art becomes a backdrop at desktop widths instead of
+     reserving a side panel that would squeeze the two columns. */
+  .app.home:has(.home-art) { padding-right: 32px; }
+  .app.home:has(.home-art) .home-art {
+    position: absolute; inset: 0; width: auto; height: auto;
+  }
+  .app.home:has(.home-art) .home-art-img { object-fit: cover; opacity: 0.3; }
+  .app.home .hero { grid-area: hero; padding-top: 8px; }
+  .app.home .home-mode { grid-area: mode; }
+  .app.home .home-boss { grid-area: boss; }
+  .app.home .home-theme { grid-area: theme; }
+  .app.home .shop { grid-area: shop; }
+  .app.home .home-save { grid-area: save; }
+  .app.home .home-team { grid-area: team; position: sticky; top: 16px; }
+  .app.home .howto { grid-area: howto; max-width: 72ch; }
+  .app.home footer { grid-area: foot; }
+  .app.home h2 { margin: 14px 0 8px; }
+  .app.home .mode-grid { gap: 8px; }
+  .app.home .mode-card { min-height: 0; padding: 10px 12px; }
+  .app.home .team-grid { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .app.home .team-card { min-height: 0; padding: 10px; }
+  .app.home .shop-grid { grid-template-columns: repeat(3, 1fr); }
+  .app.home .start-button {
+    position: fixed; z-index: 20; margin: 0;
+    right: max(24px, calc((100vw - var(--layout-content-max)) / 2 + 24px));
+    bottom: 18px; width: min(480px, 38vw);
+  }
+  .install-button { margin-top: 14px; }
+
+  /* Preview: arena left and larger, inspect + Begin in a side column. */
+  .app.battle.preview-screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+    grid-template-areas:
+      "head head"
+      "note note"
+      "arena inspect"
+      "arena begin"
+      "foot foot";
+    gap: 10px 24px;
+    align-items: start;
+    padding: 18px 32px 28px;
+  }
+  .app.battle.preview-screen .battle-head { grid-area: head; }
+  .app.battle.preview-screen .preview-note { grid-area: note; margin: 0; }
+  .app.battle.preview-screen .arena {
+    grid-area: arena; max-width: none; width: 100%; margin: 0;
+  }
+  .app.battle.preview-screen .inspect { grid-area: inspect; margin-top: 0; }
+  .app.battle.preview-screen .start-button {
+    grid-area: begin; position: sticky; bottom: 18px; margin: 0; min-height: 68px;
+  }
+  .app.battle.preview-screen footer { grid-area: foot; }
+
+  /* Results get a wider action rail so stats, buttons, victory art and
+     shop sit side by side instead of one narrow stack. */
+  .app.battle:not(.preview-screen):has(.results) {
+    grid-template-columns: clamp(200px, 16vw, 280px) minmax(0, 1fr) clamp(420px, 34vw, 560px);
+  }
+  .results dl { grid-template-columns: repeat(3, 1fr); }
+  .results .shop-grid { grid-template-columns: repeat(3, 1fr); }
+  .results .command-row { flex-wrap: wrap; }
+}
+
+/* Short desktop windows: compact spacing, log gives room back so battle
+   commands are never pushed off-screen. Panels scroll internally. */
+@media (min-width: 1024px) and (max-height: 720px) {
+  .app.home { padding-top: 12px; }
+  .app.home .hero h1 { font-size: clamp(3rem, 2rem + 2vw, 4.2rem); }
+  .app.home .tagline { margin-top: 8px; }
+  .app.home h2 { margin: 10px 0 6px; }
+  .app.home .team-card { padding: 8px; gap: 2px; }
+  .app.home .team-sprite { width: 40px; }
+  .app.battle:not(.preview-screen) {
+    grid-template-rows: auto minmax(0, 1fr) minmax(104px, 16vh) auto;
+    gap: 6px 14px; padding-top: 8px; padding-bottom: 6px;
+  }
+  .app.battle:not(.preview-screen) .battle-actions .command { min-height: 44px; }
+  .app.battle.preview-screen { padding-top: 10px; }
+}
+@media (min-width: 1024px) and (max-height: 600px) {
+  .app.battle:not(.preview-screen) {
+    grid-template-rows: auto minmax(0, 1fr) minmax(84px, 14vh) auto;
+  }
+  .app.battle:not(.preview-screen) footer { display: none; }
+}
+
+/* Ultrawide: cap the working width and centre it; the themed page
+   background fills the sides. Battle keeps its full-height grid. */
+@media (min-width: 1920px) {
+  .app.battle:not(.preview-screen) {
+    padding-inline: max(80px, calc((100vw - 1760px) / 2));
+  }
+}
