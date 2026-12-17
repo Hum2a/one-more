@@ -10,7 +10,9 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   expect: {
-    toHaveScreenshot: { maxDiffPixelRatio: 0.02, animations: 'disabled' },
+    // 0.04: DejaVu Sans is pinned in the screenshot test, but font
+    // versions/antialiasing still differ slightly between dev and CI.
+    toHaveScreenshot: { maxDiffPixelRatio: 0.04, animations: 'disabled' },
   },
   use: {
     baseURL: 'http://127.0.0.1:4173',
