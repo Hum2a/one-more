@@ -7,6 +7,8 @@ import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
 import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 import { cssScale } from '../../lib/battleSpeed'
+import { useLayout } from '../../lib/useLayout'
+import { BattleLog } from './BattleLog'
 import { HoldupPanel } from './HoldupPanel'
 import { SkipButton, SpeedControl } from './SpeedControl'
 import { CommandMenu } from './CommandMenu'
@@ -18,6 +20,9 @@ export function BattleScreen() {
   const kbd = useKeyboardUi()
   const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, popups, pending, menu, inspectUid, setScreen, doAction, toggleInspect, closeInspect } = session
   const [pageHidden, setPageHidden] = useState(false)
+  const [logOpen, setLogOpen] = useState(false)
+  const layout = useLayout()
+  const sideLog = layout === 'desktop' || layout === 'wide'
   const logRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -78,10 +83,11 @@ export function BattleScreen() {
         </div>
       </header>
 
-      {!ended && (
+      {(!ended || !sideLog) && (
         <div className="battle-tools">
-          <SpeedControl />
-          <SkipButton />
+          {!ended && <SpeedControl />}
+          {!ended && <SkipButton />}
+          {!sideLog && <button type="button" className="ghost-btn" aria-expanded={logOpen} onClick={() => setLogOpen((open) => !open)}>Log</button>}
         </div>
       )}
 
@@ -154,9 +160,12 @@ export function BattleScreen() {
           : battle.pendingOneMore ? `One More. ${active.name} acts again, or pass the baton.`
           : playerTurn ? `${active.name}'s turn.` : `${active.name} is moving.`}
       </p>
-      <section className="log" aria-label="Battle log" tabIndex={0} ref={logRef}>
-        {battle.log.map((line, i) => <p key={`${i}-${line}`}>{line}</p>)}
-      </section>
+      {sideLog ? <BattleLog variant="panel" /> : (
+        <section className="log" aria-label="Recent log" tabIndex={0} ref={logRef}>
+          {battle.log.map((line, i) => <p key={`${i}-${line}`}>{line}</p>)}
+        </section>
+      )}
+      {!sideLog && logOpen && <BattleLog variant="sheet" onClose={() => setLogOpen(false)} />}
       <footer>Unofficial fan project, not affiliated with Atlus.</footer>
       <span className="sr-only">{living(battle.enemies).length} shadows remain.</span>
     </main>

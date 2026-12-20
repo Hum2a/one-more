@@ -24,6 +24,7 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     shareNote: '',
     inspectUid: 'x',
     speeds: { quick: '1x', waves: '1x', boss: '1x' },
+    record: null,
     ...partial,
   }
 }
@@ -177,5 +178,18 @@ describe('battle speed', () => {
     expect(instant.battle).toEqual(slow.battle)
     expect(instant.events).toEqual(slow.events)
     expect(slow.events.length).toBeGreaterThan(0)
+  })
+})
+
+describe('structured log record', () => {
+  it('starts a record with the setup and records each step', () => {
+    const started = sessionReducer(session(), { type: 'start-battle', seed: 42, mode: 'quick', wave: 1 }).state
+    expect(started.record?.setup).toMatchObject({ seed: 42, partyIds: started.team, difficulty: 'normal' })
+    expect(started.record?.steps).toEqual([])
+    expect(started.record?.entries.map((e) => e.text)).toEqual(started.battle?.log)
+    const target = started.battle!.enemies[0].uid
+    const step = sessionReducer(started, { type: 'apply', action: { type: 'attack', targetUid: target } })
+    expect(step.state.record?.steps).toEqual([{ kind: 'action', action: { type: 'attack', targetUid: target } }])
+    expect(step.state.record!.entries).toHaveLength(started.record!.entries.length + step.events.length)
   })
 })

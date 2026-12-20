@@ -3,6 +3,7 @@ import { applyAction, buyItem, createBattle, normalizeWallet, performEnemyTurn, 
 import { loadTheme, type ThemeId } from '../lib/theme'
 import type { SaveProgress, SaveSettings } from '../lib/save'
 import { readSpeeds, type BattleSpeed, type SpeedByMode } from '../lib/battleSpeed'
+import { recordStep, startRecord, type BattleRecord, type BattleSetup } from '../lib/battleLog'
 import type { Menu, Mode, Pending, Screen } from './types'
 
 const SHADOW_POOL = SHADOWS.filter((s) => !s.boss).map((s) => s.id)
@@ -34,6 +35,8 @@ export interface SessionState {
   inspectUid: string | null
   /** Battle speed per mode. Presentation only. */
   speeds: SpeedByMode
+  /** Structured log, setup and steps for the current battle. Null before one starts. */
+  record: BattleRecord | null
 }
 
 export type SessionAction =
@@ -93,6 +96,7 @@ export function initialSession(): SessionState {
     shareNote: '',
     inspectUid: null,
     speeds: readSpeeds(),
+    record: null,
   }
 }
 
@@ -153,6 +157,10 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return { state: { ...state, wallet: { ...state.wallet, yen: state.wallet.yen + action.delta } }, events: [] }
     case 'start-battle': {
       const enemyIds = enemyIdsFor(state, action.mode, action.wave, action.seed)
+      const setup: BattleSetup = {
+        seed: action.seed, partyIds: [...state.team], enemyIds, difficulty: state.difficulty,
+        items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? [],
+      }
       const battle = createBattle({
         partyIds: state.team,
         enemyIds,
@@ -166,6 +174,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         state: {
           ...state,
           battle,
+          record: startRecord(setup, battle),
           wave: action.wave,
           menu: 'main',
           pending: null,
@@ -177,6 +186,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     }
     case 'start-seeded': {
       const enemyIds = randomEnemyTeam(action.seed, 3, SHADOW_POOL)
+      const setup: BattleSetup = { seed: action.seed, partyIds: [...action.partyIds], enemyIds, difficulty: 'normal' }
       const battle = createBattle({
         partyIds: action.partyIds,
         enemyIds,
@@ -191,6 +201,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           difficulty: 'normal',
           muted: true,
           battle,
+          record: startRecord(setup, battle),
           wave: 1,
           menu: 'main',
           pending: null,
@@ -203,12 +214,14 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'apply': {
       if (!state.battle) return { state, events: [] }
       const { state: battle, events } = applyAction(state.battle, action.action)
-      return { state: { ...state, battle, menu: 'main', pending: null }, events }
+      const record = state.record ? recordStep(state.record, { kind: 'action', action: action.action }, events, state.battle.round) : null
+      return { state: { ...state, battle, record, menu: 'main', pending: null }, events }
     }
     case 'enemy-turn': {
       if (!state.battle || state.battle.phase !== 'enemy') return { state, events: [] }
       const { state: battle, events } = performEnemyTurn(state.battle)
-      return { state: { ...state, battle }, events }
+      const record = state.record ? recordStep(state.record, { kind: 'enemy-turn' }, events, state.battle.round) : null
+      return { state: { ...state, battle, record }, events }
     }
     case 'hydrate':
       return {
