@@ -60,3 +60,17 @@
   .log-panel .log-search select { max-width: 120px; }
   .log-panel .ghost-btn { padding: 2px 8px; font-size: 0.75rem; }
 }
+
+/* Desktop panel: filters on the left, entries on the right at the panel's full
+   height, since the log row is short and wide. */
+@media (min-width: 1024px) {
+  .app.battle:not(.preview-screen) .log-panel { flex-direction: row; gap: 12px; }
+  .log-panel .log-controls {
+    flex: 0 0 clamp(250px, 30%, 400px); flex-direction: column; align-items: stretch; flex-wrap: nowrap;
+    gap: 4px; min-height: 0; overflow-y: auto; padding-right: 2px;
+  }
+  .log-panel .log-filters, .log-panel .log-search, .log-panel .log-actions { flex-wrap: wrap; }
+  .log-panel .log-actions { margin-left: 0; }
+  .log-panel .log-search input { flex: 1 1 90px; }
+  .log-panel .log-scroll { flex: 1 1 0; min-width: 0; }
+}
