@@ -23,6 +23,7 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: 'x',
+    speeds: { quick: '1x', waves: '1x', boss: '1x' },
     ...partial,
   }
 }
@@ -140,5 +141,41 @@ describe('initial session', () => {
     expect(state.screen).toBe('home')
     expect(state.team).toHaveLength(4)
     expect(state.wallet.yen).toBeGreaterThan(0)
+  })
+})
+
+describe('battle speed', () => {
+  it('sets speed for the current mode only', () => {
+    const next = sessionReducer(session({ mode: 'boss' }), { type: 'set-speed', speed: '4x' }).state
+    expect(next.speeds).toEqual({ quick: '1x', waves: '1x', boss: '4x' })
+    const other = sessionReducer(next, { type: 'set-speed', speed: 'instant', mode: 'waves' }).state
+    expect(other.speeds).toEqual({ quick: '1x', waves: 'instant', boss: '4x' })
+  })
+
+  it('keeps the same state object when the speed does not change', () => {
+    const before = session()
+    expect(sessionReducer(before, { type: 'set-speed', speed: '1x' }).state).toBe(before)
+  })
+
+  it('never changes engine outcomes', () => {
+    const start = createBattle({ partyIds: ['joker', 'skull', 'panther', 'mona'], enemyIds: ['slime', 'jack-frost'], seed: 7, id: 'fixed' })
+    const run = (speed: '1x' | 'instant') => {
+      let state = session({ battle: start, screen: 'battle', speeds: { quick: speed, waves: '1x', boss: '1x' } })
+      const events: BattleEvent[] = []
+      for (let i = 0; i < 12 && state.battle && !['won', 'lost'].includes(state.battle.phase); i++) {
+        const battle = state.battle
+        const step = battle.phase === 'enemy'
+          ? sessionReducer(state, { type: 'enemy-turn' })
+          : sessionReducer(state, { type: 'apply', action: { type: 'attack', targetUid: battle.enemies.find((e) => e.hp > 0)!.uid } })
+        state = step.state
+        events.push(...step.events)
+      }
+      return { battle: state.battle, events }
+    }
+    const slow = run('1x')
+    const instant = run('instant')
+    expect(instant.battle).toEqual(slow.battle)
+    expect(instant.events).toEqual(slow.events)
+    expect(slow.events.length).toBeGreaterThan(0)
   })
 })

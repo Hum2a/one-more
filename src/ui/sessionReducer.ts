@@ -2,6 +2,7 @@ import { SHADOWS } from '../game/data'
 import { applyAction, buyItem, createBattle, normalizeWallet, performEnemyTurn, randomEnemyTeam, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
 import { loadTheme, type ThemeId } from '../lib/theme'
 import type { SaveProgress, SaveSettings } from '../lib/save'
+import { readSpeeds, type BattleSpeed, type SpeedByMode } from '../lib/battleSpeed'
 import type { Menu, Mode, Pending, Screen } from './types'
 
 const SHADOW_POOL = SHADOWS.filter((s) => !s.boss).map((s) => s.id)
@@ -31,6 +32,8 @@ export interface SessionState {
   negotiateTargetUid: string | null
   shareNote: string
   inspectUid: string | null
+  /** Battle speed per mode. Presentation only. */
+  speeds: SpeedByMode
 }
 
 export type SessionAction =
@@ -42,6 +45,7 @@ export type SessionAction =
   | { type: 'set-theme'; theme: ThemeId }
   | { type: 'set-muted'; muted: boolean }
   | { type: 'set-music'; musicOn: boolean }
+  | { type: 'set-speed'; speed: BattleSpeed; mode?: Mode }
   | { type: 'set-menu'; menu: Menu; clearPending?: boolean }
   | { type: 'set-pending'; pending: Pending | null }
   | { type: 'toggle-inspect'; uid: string }
@@ -88,6 +92,7 @@ export function initialSession(): SessionState {
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: null,
+    speeds: readSpeeds(),
   }
 }
 
@@ -122,6 +127,11 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return { state: { ...state, muted: action.muted }, events: [] }
     case 'set-music':
       return { state: { ...state, musicOn: action.musicOn }, events: [] }
+    case 'set-speed': {
+      const mode = action.mode ?? state.mode
+      if (state.speeds[mode] === action.speed) return { state, events: [] }
+      return { state: { ...state, speeds: { ...state.speeds, [mode]: action.speed } }, events: [] }
+    }
     case 'set-menu':
       return { state: { ...state, menu: action.menu, pending: action.clearPending ? null : state.pending }, events: [] }
     case 'set-pending':

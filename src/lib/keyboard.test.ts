@@ -209,3 +209,22 @@ describe('typing and activatable targets', () => {
     expect(isActivatableTarget({ tagName: 'SPAN', closest: () => null })).toBe(false)
   })
 })
+
+describe('battle speed shortcuts', () => {
+  it('cycles speed with F and skips with K, including during enemy turns', () => {
+    expect(resolveShortcut(keys({ key: 'f' }))).toEqual({ type: 'speed-cycle' })
+    expect(resolveShortcut(keys({ key: 'k', phase: 'enemy', hasList: false }))).toEqual({ type: 'skip' })
+    expect(resolveShortcut(keys({ key: 'f', phase: 'holdup' }))).toEqual({ type: 'speed-cycle' })
+  })
+
+  it('lets a held K repeat but not F', () => {
+    expect(resolveShortcut(keys({ key: 'k', repeat: true }))).toEqual({ type: 'skip' })
+    expect(resolveShortcut(keys({ key: 'f', repeat: true }))).toEqual({ type: 'none' })
+  })
+
+  it('ignores them off the battle screen, after the fight, and while typing', () => {
+    expect(resolveShortcut(keys({ key: 'k', screen: 'home', phase: null }))).toEqual({ type: 'none' })
+    expect(resolveShortcut(keys({ key: 'f', phase: 'won' }))).toEqual({ type: 'none' })
+    expect(resolveShortcut(keys({ key: 'k', typing: true }))).toEqual({ type: 'none' })
+  })
+})

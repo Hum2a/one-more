@@ -80,6 +80,8 @@ export type ShortcutIntent =
   | { type: 'all-out' }
   | { type: 'spare' }
   | { type: 'menu' }
+  | { type: 'speed-cycle' }
+  | { type: 'skip' }
 
 export interface ShortcutInput {
   key: string
@@ -119,6 +121,8 @@ export const SHORTCUT_HELP: { keys: string; action: string }[] = [
   { keys: 'B', action: 'Open Baton Pass during One More' },
   { keys: 'A / S', action: 'Hold Up: All-Out Attack, or let them up. Esc does not spare' },
   { keys: 'I', action: 'Inspect the highlighted unit. Esc closes it' },
+  { keys: 'F', action: 'Cycle battle speed: 1x, 2x, 4x, Instant' },
+  { keys: 'K (hold)', action: 'Skip the current animation or enemy turn. Hold to keep skipping' },
   { keys: 'M', action: 'Mute. On the results screen, M returns to the menu' },
   { keys: '? / H', action: 'Open or close this list' },
   { keys: 'Enter', action: 'Home: start with four thieves. Preview: begin. Results: rematch or the next wave' },
@@ -230,6 +234,10 @@ function intentFor(input: ShortcutInput, key: string): ShortcutIntent {
 
   if (key === 'm') return isEnded(input.phase) && input.screen === 'battle' ? { type: 'menu' } : { type: 'mute' }
   if (key === 'h' || key === '?') return { type: 'help-open' }
+  if (input.screen === 'battle' && input.phase != null && !isEnded(input.phase)) {
+    if (key === 'f') return { type: 'speed-cycle' }
+    if (key === 'k') return { type: 'skip' }
+  }
   if (input.phase === 'enemy') return { type: 'none' }
 
   if (input.screen === 'home') {
@@ -284,7 +292,7 @@ function intentFor(input: ShortcutInput, key: string): ShortcutIntent {
 export function resolveShortcut(input: ShortcutInput): ShortcutIntent {
   const key = token(input.key)
   const intent = intentFor(input, key)
-  if (input.repeat && intent.type !== 'move') return { type: 'none' }
+  if (input.repeat && intent.type !== 'move' && intent.type !== 'skip') return { type: 'none' }
   return intent
 }
 

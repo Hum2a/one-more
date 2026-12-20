@@ -5,6 +5,7 @@ import {
   type SaveAdapter, type SaveDocument, type SaveProgress, type SaveSettings,
 } from '../lib/save'
 import type { Action, BattleState } from '../engine'
+import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
 import { useBattleFx } from './useBattleFx'
@@ -21,6 +22,12 @@ interface SessionApi extends SessionState {
   popups: ReturnType<typeof useBattleFx>['popups']
   banner: string | null
   anim: ReturnType<typeof useBattleFx>['anim']
+  /** Battle speed for the current mode. */
+  speed: BattleSpeed
+  setSpeed: (speed: BattleSpeed) => void
+  cycleSpeed: () => void
+  /** Finish the running effects now; during an enemy turn, also play that turn. */
+  skipFx: () => void
   startBattle: StartBattle
   doAction: (action: Action) => void
   buy: (itemId: string) => void
@@ -64,7 +71,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [saveNotice, setSaveNotice] = useState('')
   const [autosaveAt, setAutosaveAt] = useState(0)
   const [audioTick, setAudioTick] = useState(0)
-  const { popups, banner, anim, showEvents, clearAnim } = useBattleFx()
+  const getSpeed = useCallback((): BattleSpeed => stateRef.current.speeds[stateRef.current.mode], [])
+  const { popups, banner, anim, showEvents, clearAnim, skip: clearFx } = useBattleFx(getSpeed)
 
   const dispatch = useCallback((action: Parameters<typeof sessionReducer>[1]) => {
     const next = sessionReducer(stateRef.current, action)
@@ -75,6 +83,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [showEvents, clearAnim])
 
   useEffect(() => { setMuted(state.muted) }, [state.muted])
+  useEffect(() => { writeSpeeds(state.speeds) }, [state.speeds])
   useEffect(() => installAudioUnlock(), [])
   useEffect(() => subscribeAudioSettings(() => setAudioTick((tick) => tick + 1)), [])
   useEffect(() => {
@@ -145,9 +154,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const battle = state.battle
     if (!battle || battle.phase !== 'enemy') return
-    const timer = window.setTimeout(() => dispatch({ type: 'enemy-turn' }), 1250)
+    const timer = window.setTimeout(() => dispatch({ type: 'enemy-turn' }), scaleMs(1250, state.speeds[state.mode]))
     return () => window.clearTimeout(timer)
-  }, [state.battle, dispatch])
+  }, [state.battle, state.speeds, state.mode, dispatch])
 
   useEffect(() => {
     const battle = state.battle
@@ -178,11 +187,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     })
   }, [dispatch])
 
+  const skipFx = useCallback(() => {
+    if (stateRef.current.battle?.phase === 'enemy') dispatch({ type: 'enemy-turn' })
+    clearFx()
+  }, [dispatch, clearFx])
+
   const api = useMemo<SessionApi>(() => ({
     ...state,
     popups,
     banner,
     anim,
+    speed: state.speeds[state.mode],
+    setSpeed: (speed) => dispatch({ type: 'set-speed', speed }),
+    cycleSpeed: () => dispatch({ type: 'set-speed', speed: nextSpeed(stateRef.current.speeds[stateRef.current.mode]) }),
+    skipFx,
     startBattle,
     doAction: (action) => dispatch({ type: 'apply', action }),
     buy: (itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'buy', itemId }); playSfx('select') },
@@ -250,7 +268,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return message
       }
     },
-  }), [state, popups, banner, anim, startBattle, dispatch, saveDoc, saveReady, saveNotice])
+  }), [state, popups, banner, anim, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice])
 
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }

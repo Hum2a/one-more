@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ELEMENT_LABEL } from '../../game/data'
 import { activeCombatant, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
@@ -6,7 +6,9 @@ import { resolveAllOutArt } from '../../lib/p5Art'
 import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
 import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
+import { cssScale } from '../../lib/battleSpeed'
 import { HoldupPanel } from './HoldupPanel'
+import { SkipButton, SpeedControl } from './SpeedControl'
 import { CommandMenu } from './CommandMenu'
 import { isTargetable } from './targeting'
 import { ResultsPanel } from '../results/ResultsPanel'
@@ -14,7 +16,7 @@ import { ResultsPanel } from '../results/ResultsPanel'
 export function BattleScreen() {
   const session = useSession()
   const kbd = useKeyboardUi()
-  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, setMutedUi, musicOn, toggleMusic, banner, anim, popups, pending, menu, inspectUid, setScreen, doAction, toggleInspect, closeInspect } = session
+  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, popups, pending, menu, inspectUid, setScreen, doAction, toggleInspect, closeInspect } = session
   const [pageHidden, setPageHidden] = useState(false)
   const logRef = useRef<HTMLElement | null>(null)
 
@@ -62,7 +64,7 @@ export function BattleScreen() {
   }
 
   return (
-    <main className="app battle" data-theme={theme} data-phase={battle.phase}>
+    <main className="app battle" data-theme={theme} data-phase={battle.phase} data-speed={speed} style={{ '--fx-scale': cssScale(speed) } as CSSProperties}>
       <header className="battle-head">
         <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
         <div className="battle-title">
@@ -75,6 +77,13 @@ export function BattleScreen() {
           <HelpButton />
         </div>
       </header>
+
+      {!ended && (
+        <div className="battle-tools">
+          <SpeedControl />
+          <SkipButton />
+        </div>
+      )}
 
       {banner && <div className="banner" role="status">{banner}</div>}
       {anim?.kind === 'all-out' && (() => {

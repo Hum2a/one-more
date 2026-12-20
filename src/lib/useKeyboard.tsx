@@ -238,6 +238,12 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         case 'menu':
           api.setScreen('home')
           break
+        case 'speed-cycle':
+          api.cycleSpeed()
+          break
+        case 'skip':
+          api.skipFx()
+          break
         default:
           break
       }
