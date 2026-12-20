@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createBattle, normalizeWallet } from '../engine'
 import { defaultAudioSettings } from '../lib/audioSettings'
-import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
+import { initialAuto, initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import { animFromEvents, bannerFromEvents, popupsFromEvents, sfxForEvents } from './battleFx'
 import type { BattleEvent } from '../engine'
 
@@ -23,6 +23,9 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: 'x',
+    speeds: { quick: '1x', waves: '1x', boss: '1x' },
+    record: null,
+    auto: initialAuto(),
     ...partial,
   }
 }
@@ -140,5 +143,110 @@ describe('initial session', () => {
     expect(state.screen).toBe('home')
     expect(state.team).toHaveLength(4)
     expect(state.wallet.yen).toBeGreaterThan(0)
+  })
+})
+
+describe('battle speed', () => {
+  it('sets speed for the current mode only', () => {
+    const next = sessionReducer(session({ mode: 'boss' }), { type: 'set-speed', speed: '4x' }).state
+    expect(next.speeds).toEqual({ quick: '1x', waves: '1x', boss: '4x' })
+    const other = sessionReducer(next, { type: 'set-speed', speed: 'instant', mode: 'waves' }).state
+    expect(other.speeds).toEqual({ quick: '1x', waves: 'instant', boss: '4x' })
+  })
+
+  it('keeps the same state object when the speed does not change', () => {
+    const before = session()
+    expect(sessionReducer(before, { type: 'set-speed', speed: '1x' }).state).toBe(before)
+  })
+
+  it('never changes engine outcomes', () => {
+    const start = createBattle({ partyIds: ['joker', 'skull', 'panther', 'mona'], enemyIds: ['slime', 'jack-frost'], seed: 7, id: 'fixed' })
+    const run = (speed: '1x' | 'instant') => {
+      let state = session({ battle: start, screen: 'battle', speeds: { quick: speed, waves: '1x', boss: '1x' } })
+      const events: BattleEvent[] = []
+      for (let i = 0; i < 12 && state.battle && !['won', 'lost'].includes(state.battle.phase); i++) {
+        const battle = state.battle
+        const step = battle.phase === 'enemy'
+          ? sessionReducer(state, { type: 'enemy-turn' })
+          : sessionReducer(state, { type: 'apply', action: { type: 'attack', targetUid: battle.enemies.find((e) => e.hp > 0)!.uid } })
+        state = step.state
+        events.push(...step.events)
+      }
+      return { battle: state.battle, events }
+    }
+    const slow = run('1x')
+    const instant = run('instant')
+    expect(instant.battle).toEqual(slow.battle)
+    expect(instant.events).toEqual(slow.events)
+    expect(slow.events.length).toBeGreaterThan(0)
+  })
+})
+
+describe('structured log record', () => {
+  it('starts a record with the setup and records each step', () => {
+    const started = sessionReducer(session(), { type: 'start-battle', seed: 42, mode: 'quick', wave: 1 }).state
+    expect(started.record?.setup).toMatchObject({ seed: 42, partyIds: started.team, difficulty: 'normal' })
+    expect(started.record?.steps).toEqual([])
+    expect(started.record?.entries.map((e) => e.text)).toEqual(started.battle?.log)
+    const target = started.battle!.enemies[0].uid
+    const step = sessionReducer(started, { type: 'apply', action: { type: 'attack', targetUid: target } })
+    expect(step.state.record?.steps).toEqual([{ kind: 'action', action: { type: 'attack', targetUid: target } }])
+    expect(step.state.record!.entries).toHaveLength(started.record!.entries.length + step.events.length)
+  })
+})
+
+describe('auto-battle in the session', () => {
+  const started = () => sessionReducer(session(), { type: 'start-battle', seed: 11, mode: 'quick', wave: 1 }).state
+  const onBattle = () => ({ ...started(), screen: 'battle' as const })
+
+  it('starts, plays a party move per step, and can be interrupted at once', () => {
+    const state = onBattle()
+    const on = sessionReducer(state, { type: 'auto-start' }).state
+    expect(on.auto.enabled).toBe(true)
+    expect(on.auto.stopped).toBeNull()
+    const stepped = sessionReducer(on, { type: 'auto-step' })
+    expect(stepped.events.length).toBeGreaterThan(0)
+    expect(stepped.state.record!.steps).toHaveLength(1)
+    const off = sessionReducer(stepped.state, { type: 'auto-stop', reason: 'manual' }).state
+    expect(off.auto).toMatchObject({ enabled: false, stopped: 'manual' })
+    const after = sessionReducer(off, { type: 'auto-step' })
+    expect(after.state).toBe(off)
+    expect(after.events).toEqual([])
+  })
+
+  it('refuses to start and says why when a stop condition already holds', () => {
+    const state = onBattle()
+    state.battle!.party[1].hp = 1
+    const next = sessionReducer(state, { type: 'auto-start' }).state
+    expect(next.auto).toMatchObject({ enabled: false, stopped: 'low-hp' })
+  })
+
+  it('stops itself at a boss and never negotiates at a Hold Up', () => {
+    const boss = sessionReducer(onBattle(), { type: 'start-battle', seed: 1, mode: 'boss', wave: 1 }).state
+    const bossOn = sessionReducer({ ...boss, screen: 'battle' }, { type: 'auto-start' }).state
+    expect(bossOn.auto.stopped).toBe('boss')
+
+    let state = sessionReducer(onBattle(), { type: 'auto-config', config: { lowHpFraction: null, roundLimit: null } }).state
+    state = sessionReducer(state, { type: 'auto-start' }).state
+    const kinds = new Set<string>()
+    for (let i = 0; i < 300 && state.auto.enabled; i++) {
+      if (state.battle!.phase === 'enemy') { state = sessionReducer(state, { type: 'enemy-turn' }).state; continue }
+      const before = state.record!.steps.length
+      state = sessionReducer(state, { type: 'auto-step' }).state
+      for (const step of state.record!.steps.slice(before)) if (step.kind === 'action') kinds.add(step.action.type)
+    }
+    expect(kinds.has('negotiate')).toBe(false)
+    expect(['won', 'lost']).toContain(state.battle!.phase)
+  })
+
+  it('stops auto when leaving the battle screen and when a new battle starts', () => {
+    const on = sessionReducer(onBattle(), { type: 'auto-start' }).state
+    expect(sessionReducer(on, { type: 'set-screen', screen: 'home' }).state.auto.enabled).toBe(false)
+    expect(sessionReducer(on, { type: 'start-battle', seed: 3, mode: 'quick', wave: 1 }).state.auto.enabled).toBe(false)
+  })
+
+  it('merges settings into the config', () => {
+    const next = sessionReducer(session(), { type: 'auto-config', config: { stopOnAilment: true, roundLimit: 5 } }).state
+    expect(next.auto.config).toMatchObject({ stopOnAilment: true, roundLimit: 5, stopOnBoss: true })
   })
 })

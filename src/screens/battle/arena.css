@@ -9,7 +9,7 @@
   overflow: hidden; position: relative;
 }
 .arena.paused *, .arena.paused *::before, .arena.paused *::after { animation-play-state: paused !important; }
-.arena.shake { animation: arena-shake 380ms ease-in-out; }
+.arena.shake { animation: arena-shake calc(380ms * var(--fx-scale, 1)) ease-in-out; }
 @keyframes arena-shake {
   0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-5px, 2px) rotate(-0.4deg); }
   45% { transform: translate(5px, -2px) rotate(0.4deg); } 70% { transform: translate(-3px, 1px); }
@@ -62,11 +62,11 @@
 .arena-unit:nth-child(3) .sprite-bob { animation-delay: 0.7s; }
 .arena-unit:nth-child(4) .sprite-bob { animation-delay: 1.05s; }
 @keyframes idle-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-.arena-unit.party.lunging .sprite-bob { animation: lunge-up 720ms ease-in-out; }
-.arena-unit.enemy.lunging .sprite-bob { animation: lunge-down 720ms ease-in-out; }
+.arena-unit.party.lunging .sprite-bob { animation: lunge-up calc(720ms * var(--fx-scale, 1)) ease-in-out; }
+.arena-unit.enemy.lunging .sprite-bob { animation: lunge-down calc(720ms * var(--fx-scale, 1)) ease-in-out; }
 @keyframes lunge-up { 0% { transform: translateY(0); } 35% { transform: translateY(-34px) scale(1.08); } 60% { transform: translateY(-26px); } 100% { transform: translateY(0); } }
 @keyframes lunge-down { 0% { transform: translateY(0); } 35% { transform: translateY(34px) scale(1.08); } 60% { transform: translateY(26px); } 100% { transform: translateY(0); } }
-.arena-unit.hit .sprite-bob { animation: hit-shake 520ms ease-in-out; }
+.arena-unit.hit .sprite-bob { animation: hit-shake calc(520ms * var(--fx-scale, 1)) ease-in-out; }
 @keyframes hit-shake {
   0% { transform: translateX(0); filter: brightness(2.4) saturate(0.2); }
   25% { transform: translateX(-7px) rotate(-3deg); filter: brightness(1.7); }
@@ -75,7 +75,7 @@
 }
 .apparition {
   position: absolute; inset: -46% -18% auto; z-index: 2; pointer-events: none;
-  animation: apparition-rise 900ms ease-out forwards;
+  animation: apparition-rise calc(900ms * var(--fx-scale, 1)) ease-out forwards;
 }
 .apparition .art-frame { background: transparent; box-shadow: none; }
 @keyframes apparition-rise {
@@ -86,7 +86,7 @@
 }
 .fx {
   position: absolute; inset: 8% 0 auto; z-index: 3; text-align: center; font-size: 2.6rem; font-weight: 900;
-  pointer-events: none; animation: fx-burst 780ms ease-out forwards;
+  pointer-events: none; animation: fx-burst calc(780ms * var(--fx-scale, 1)) ease-out forwards;
 }
 @keyframes fx-burst {
   0% { opacity: 0; transform: scale(0.4) rotate(-14deg); }
@@ -121,7 +121,7 @@
 .arena.holdup-pose .arena-unit.enemy .sprite-bob { transform: rotate(64deg) translateY(14px); }
 .all-out-art {
   position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
-  background: rgba(0,0,0,0.72); pointer-events: none; animation: all-out-flash 820ms ease-in-out both;
+  background: rgba(0,0,0,0.72); pointer-events: none; animation: all-out-flash calc(820ms * var(--fx-scale, 1)) ease-in-out both;
 }
 .all-out-art-img {
   width: min(100%, 430px); max-height: 70dvh; object-fit: contain;
@@ -138,7 +138,7 @@
   transform: rotate(-1deg); background: #000;
 }
 .victory-art-img { display: block; width: 100%; height: auto; max-height: 220px; object-fit: cover; object-position: center top; }
-.arena.all-out-rush .arena-unit.party .sprite-bob { animation: all-out-rush 820ms ease-in-out; }
+.arena.all-out-rush .arena-unit.party .sprite-bob { animation: all-out-rush calc(820ms * var(--fx-scale, 1)) ease-in-out; }
 @keyframes all-out-rush {
   0% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-52px) rotate(-9deg) scale(1.12); }
   65% { transform: translateY(-44px) rotate(7deg); } 100% { transform: translateY(0); }

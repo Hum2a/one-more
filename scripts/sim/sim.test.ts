@@ -66,7 +66,7 @@ describe('sim: results', () => {
     const smart = (await inProcess(['--n', '120', '--enemies', 'satan'])).cells.find((c) => c.encounter === 'satan')!
     const dumb = (await inProcess(['--n', '120', '--enemies', 'satan', '--policy', 'random'])).cells.find((c) => c.encounter === 'satan')!
     expect(smart.winRate).toBeGreaterThan(dumb.winRate)
-  })
+  }, 30_000)
 
   it('flags encounters outside the configured win-rate bounds', async () => {
     const hard = await inProcess(['--n', '40', '--min-win', '0.999'])

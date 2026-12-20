@@ -58,3 +58,4 @@
 .save-slot button:disabled, .save-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
 .save-actions { display: flex; gap: 8px; margin-top: 4px; }
 .save-actions button { flex: 1; }
+.speed-heading { margin: 14px 0 6px; font-size: 0.9rem; letter-spacing: 0.08em; text-transform: uppercase; }

@@ -56,6 +56,8 @@ export interface BattleEvent {
   actorUid?: string
   element?: Element
   skillId?: string
+  /** Battle round when the event happened. Stamped by the engine. */
+  round?: number
 }
 
 /** Bump when BattleState's shape changes in a way old JSON cannot be read. */

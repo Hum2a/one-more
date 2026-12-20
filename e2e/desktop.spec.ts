@@ -92,14 +92,16 @@ test('help overlay takes focus and returns it on close', async ({ page }) => {
 
 test('resizing across breakpoints mid-battle keeps battle state', async ({ page }) => {
   await startBattle(page)
-  const logBefore = await page.locator('.log').innerText()
+  // The desktop log is a structured panel and the phone log is a recent-lines
+  // list, so check the entry text they share rather than their whole chrome.
+  await expect(page.locator('.log')).toContainText('The shadows stir…')
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByLabel('Commands')).toBeVisible()
   await expectNoHorizontalScroll(page)
   await page.setViewportSize({ width: 3440, height: 1440 })
   await expect(page.getByLabel('Commands')).toBeVisible()
   await expectNoHorizontalScroll(page)
-  expect(await page.locator('.log').innerText()).toBe(logBefore)
+  await expect(page.locator('.log')).toContainText('The shadows stir…')
 })
 
 test('no serious or critical axe violations on home and battle', async ({ page }) => {

@@ -9,6 +9,7 @@ import { HomeBackdrop } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 import type { Mode } from '../../ui/types'
 import { Shop } from '../shop/Shop'
+import { SpeedControl } from '../battle/SpeedControl'
 import { SaveSlots } from './SaveSlots'
 import { InstallButton } from './InstallButton'
 
@@ -49,6 +50,8 @@ export function HomeScreen() {
             </button>
           ))}
         </div>
+        <h3 className="speed-heading">Battle speed</h3>
+        <SpeedControl label="Settings: battle speed" />
       </section>
 
       {mode === 'boss' && (
