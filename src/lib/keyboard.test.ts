@@ -228,3 +228,13 @@ describe('battle speed shortcuts', () => {
     expect(resolveShortcut(keys({ key: 'k', typing: true }))).toEqual({ type: 'none' })
   })
 })
+
+describe('auto-battle shortcut', () => {
+  it('T toggles auto during any live battle phase, but not after it ends or on repeat', () => {
+    expect(resolveShortcut(keys({ key: 't' }))).toEqual({ type: 'auto-toggle' })
+    expect(resolveShortcut(keys({ key: 't', phase: 'enemy', hasList: false }))).toEqual({ type: 'auto-toggle' })
+    expect(resolveShortcut(keys({ key: 't', phase: 'holdup' }))).toEqual({ type: 'auto-toggle' })
+    expect(resolveShortcut(keys({ key: 't', phase: 'won' }))).toEqual({ type: 'none' })
+    expect(resolveShortcut(keys({ key: 't', repeat: true }))).toEqual({ type: 'none' })
+  })
+})

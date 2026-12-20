@@ -244,6 +244,10 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         case 'skip':
           api.skipFx()
           break
+        case 'auto-toggle':
+          if (api.auto.enabled) api.stopAuto()
+          else api.startAuto()
+          break
         default:
           break
       }

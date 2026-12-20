@@ -107,7 +107,7 @@
 
 
 /* Speed control and skip */
-.battle-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.battle-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin-top: 6px; }
 .speed-control { display: flex; gap: 4px; }
 .speed-control button {
   min-height: 44px; min-width: 44px; padding: 6px 10px; background: transparent; border: 2px solid #2c2c3a;
@@ -115,3 +115,22 @@
 }
 .speed-control button.selected { background: #fff; color: #000; border-color: #fff; }
 .skip-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* Auto-battle */
+.auto-controls { display: flex; align-items: center; gap: 6px; }
+.auto-config { position: relative; }
+.auto-config summary { min-height: 44px; display: inline-flex; align-items: center; padding: 0 8px; cursor: pointer; font-weight: 700; font-size: 0.8rem; }
+.auto-config-body {
+  position: absolute; right: 0; top: 100%; z-index: 20; display: grid; gap: 8px; min-width: 240px; padding: 10px 12px;
+  background: var(--panel-2); border: 2px solid #2c2c3a; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.5);
+}
+.auto-config-body label { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.auto-config-body input[type='number'] { width: 4.5em; min-height: 36px; background: var(--panel); color: inherit; border: 2px solid #2c2c3a; border-radius: 4px; padding: 2px 6px; }
+.auto-hud {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; padding: 6px 10px;
+  border: 2px solid var(--accent); border-radius: 6px; background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+}
+.auto-hud strong { letter-spacing: 0.12em; font-style: italic; }
+.auto-hud span { flex: 1 1 auto; color: var(--muted); font-size: 0.85rem; }
+.auto-hud.on .take-over { background: #fff; color: #000; border-color: #fff; }
+.auto-hud.stopped { border-color: #2c2c3a; background: var(--panel); }

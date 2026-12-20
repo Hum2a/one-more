@@ -1,4 +1,5 @@
 import { SHADOWS } from '../game/data'
+import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, normalizeWallet, performEnemyTurn, randomEnemyTeam, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
 import { loadTheme, type ThemeId } from '../lib/theme'
 import type { SaveProgress, SaveSettings } from '../lib/save'
@@ -15,6 +16,19 @@ export const WAVE_TIERS: string[][] = [
   ['quetzalcoatl', 'cendrillon', 'gorokichi', 'valjean', 'lucy', 'fafnir', 'celestine'],
   ['valjean', 'lucy', 'gorokichi', 'cendrillon', 'quetzalcoatl', 'hereward', 'fafnir'],
 ]
+
+export interface AutoState {
+  enabled: boolean
+  config: AutoConfig
+  /** Round auto was switched on, for the round limit. */
+  startRound: number
+  /** Why auto last stopped. Cleared when it starts again. */
+  stopped: AutoStopReason | 'manual' | 'no-action' | null
+}
+
+export function initialAuto(): AutoState {
+  return { enabled: false, config: { ...DEFAULT_AUTO_CONFIG }, startRound: 1, stopped: null }
+}
 
 export interface SessionState {
   screen: Screen
@@ -37,6 +51,7 @@ export interface SessionState {
   speeds: SpeedByMode
   /** Structured log, setup and steps for the current battle. Null before one starts. */
   record: BattleRecord | null
+  auto: AutoState
 }
 
 export type SessionAction =
@@ -49,6 +64,10 @@ export type SessionAction =
   | { type: 'set-muted'; muted: boolean }
   | { type: 'set-music'; musicOn: boolean }
   | { type: 'set-speed'; speed: BattleSpeed; mode?: Mode }
+  | { type: 'auto-start' }
+  | { type: 'auto-stop'; reason: AutoState['stopped'] }
+  | { type: 'auto-config'; config: Partial<AutoConfig> }
+  | { type: 'auto-step' }
   | { type: 'set-menu'; menu: Menu; clearPending?: boolean }
   | { type: 'set-pending'; pending: Pending | null }
   | { type: 'toggle-inspect'; uid: string }
@@ -97,6 +116,7 @@ export function initialSession(): SessionState {
     inspectUid: null,
     speeds: readSpeeds(),
     record: null,
+    auto: initialAuto(),
   }
 }
 
@@ -112,7 +132,30 @@ function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number
 export function sessionReducer(state: SessionState, action: SessionAction): ReduceResult {
   switch (action.type) {
     case 'set-screen':
-      return { state: { ...state, screen: action.screen }, events: [] }
+      return { state: { ...state, screen: action.screen, auto: action.screen === 'battle' ? state.auto : { ...state.auto, enabled: false } }, events: [] }
+    case 'auto-config':
+      return { state: { ...state, auto: { ...state.auto, config: { ...state.auto.config, ...action.config } } }, events: [] }
+    case 'auto-start': {
+      if (!state.battle || state.screen !== 'battle') return { state, events: [] }
+      const auto: AutoState = { ...state.auto, enabled: true, startRound: state.battle.round, stopped: null }
+      const reason = autoStopReason(state.battle, auto.config, auto.startRound)
+      return { state: { ...state, auto: reason ? { ...auto, enabled: false, stopped: reason } : auto }, events: [] }
+    }
+    case 'auto-stop':
+      if (!state.auto.enabled) return { state, events: [] }
+      return { state: { ...state, auto: { ...state.auto, enabled: false, stopped: action.reason } }, events: [] }
+    case 'auto-step': {
+      if (!state.auto.enabled || !state.battle) return { state, events: [] }
+      const reason = autoStopReason(state.battle, state.auto.config, state.auto.startRound)
+      if (reason) return { state: { ...state, auto: { ...state.auto, enabled: false, stopped: reason } }, events: [] }
+      const move = choosePartyAction(state.battle)
+      if (!move) {
+        // Enemy turns are driven elsewhere; only a party phase with no move is a dead end.
+        if (state.battle.phase === 'enemy') return { state, events: [] }
+        return { state: { ...state, auto: { ...state.auto, enabled: false, stopped: 'no-action' } }, events: [] }
+      }
+      return sessionReducer(state, { type: 'apply', action: move })
+    }
     case 'set-mode':
       return { state: { ...state, mode: action.mode }, events: [] }
     case 'set-difficulty':
@@ -175,6 +218,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           ...state,
           battle,
           record: startRecord(setup, battle),
+          auto: { ...state.auto, enabled: false, stopped: null },
           wave: action.wave,
           menu: 'main',
           pending: null,
@@ -202,6 +246,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           muted: true,
           battle,
           record: startRecord(setup, battle),
+          auto: { ...state.auto, enabled: false, stopped: null },
           wave: 1,
           menu: 'main',
           pending: null,

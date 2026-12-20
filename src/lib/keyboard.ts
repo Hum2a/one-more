@@ -82,6 +82,7 @@ export type ShortcutIntent =
   | { type: 'menu' }
   | { type: 'speed-cycle' }
   | { type: 'skip' }
+  | { type: 'auto-toggle' }
 
 export interface ShortcutInput {
   key: string
@@ -123,6 +124,7 @@ export const SHORTCUT_HELP: { keys: string; action: string }[] = [
   { keys: 'I', action: 'Inspect the highlighted unit. Esc closes it' },
   { keys: 'F', action: 'Cycle battle speed: 1x, 2x, 4x, Instant' },
   { keys: 'K (hold)', action: 'Skip the current animation or enemy turn. Hold to keep skipping' },
+  { keys: 'T', action: 'Toggle auto-battle. While it runs, T takes over at once' },
   { keys: 'M', action: 'Mute. On the results screen, M returns to the menu' },
   { keys: '? / H', action: 'Open or close this list' },
   { keys: 'Enter', action: 'Home: start with four thieves. Preview: begin. Results: rematch or the next wave' },
@@ -237,6 +239,7 @@ function intentFor(input: ShortcutInput, key: string): ShortcutIntent {
   if (input.screen === 'battle' && input.phase != null && !isEnded(input.phase)) {
     if (key === 'f') return { type: 'speed-cycle' }
     if (key === 'k') return { type: 'skip' }
+    if (key === 't') return { type: 'auto-toggle' }
   }
   if (input.phase === 'enemy') return { type: 'none' }
 

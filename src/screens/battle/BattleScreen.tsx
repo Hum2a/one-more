@@ -11,6 +11,7 @@ import { useLayout } from '../../lib/useLayout'
 import { BattleLog } from './BattleLog'
 import { HoldupPanel } from './HoldupPanel'
 import { SkipButton, SpeedControl } from './SpeedControl'
+import { AutoControls, AutoHud } from './AutoControls'
 import { CommandMenu } from './CommandMenu'
 import { isTargetable } from './targeting'
 import { ResultsPanel } from '../results/ResultsPanel'
@@ -87,9 +88,12 @@ export function BattleScreen() {
         <div className="battle-tools">
           {!ended && <SpeedControl />}
           {!ended && <SkipButton />}
+          {!ended && <AutoControls />}
           {!sideLog && <button type="button" className="ghost-btn" aria-expanded={logOpen} onClick={() => setLogOpen((open) => !open)}>Log</button>}
         </div>
       )}
+
+      {!ended && <AutoHud />}
 
       {banner && <div className="banner" role="status">{banner}</div>}
       {anim?.kind === 'all-out' && (() => {

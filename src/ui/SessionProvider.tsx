@@ -4,7 +4,7 @@ import {
   clearSlot, exportSave, importSave, loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
   type SaveAdapter, type SaveDocument, type SaveProgress, type SaveSettings,
 } from '../lib/save'
-import type { Action, BattleState } from '../engine'
+import type { Action, AutoConfig, BattleState } from '../engine'
 import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
@@ -28,6 +28,10 @@ interface SessionApi extends SessionState {
   cycleSpeed: () => void
   /** Finish the running effects now; during an enemy turn, also play that turn. */
   skipFx: () => void
+  startAuto: () => void
+  /** Take over: stops auto at once. */
+  stopAuto: () => void
+  setAutoConfig: (config: Partial<AutoConfig>) => void
   startBattle: StartBattle
   doAction: (action: Action) => void
   buy: (itemId: string) => void
@@ -158,6 +162,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [state.battle, state.speeds, state.mode, dispatch])
 
+  // Auto-battle: one party move per tick. Enemy turns keep their own timer above.
+  useEffect(() => {
+    const battle = state.battle
+    if (!state.auto.enabled || !battle || state.screen !== 'battle') return
+    if (battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped') {
+      dispatch({ type: 'auto-stop', reason: 'ended' })
+      return
+    }
+    if (battle.phase !== 'player' && battle.phase !== 'holdup') return
+    const timer = window.setTimeout(() => dispatch({ type: 'auto-step' }), scaleMs(700, state.speeds[state.mode]))
+    return () => window.clearTimeout(timer)
+  }, [state.battle, state.auto.enabled, state.screen, state.speeds, state.mode, dispatch])
+
   useEffect(() => {
     const battle = state.battle
     if (!battle) return
@@ -202,7 +219,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     cycleSpeed: () => dispatch({ type: 'set-speed', speed: nextSpeed(stateRef.current.speeds[stateRef.current.mode]) }),
     skipFx,
     startBattle,
-    doAction: (action) => dispatch({ type: 'apply', action }),
+    doAction: (action) => {
+      if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
+      dispatch({ type: 'apply', action })
+    },
+    startAuto: () => dispatch({ type: 'auto-start' }),
+    stopAuto: () => dispatch({ type: 'auto-stop', reason: 'manual' }),
+    setAutoConfig: (config) => dispatch({ type: 'auto-config', config }),
     buy: (itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'buy', itemId }); playSfx('select') },
     toggleTeam: (id) => { playSfx('select'); dispatch({ type: 'toggle-team', id }) },
     setMode: (mode) => dispatch({ type: 'set-mode', mode }),

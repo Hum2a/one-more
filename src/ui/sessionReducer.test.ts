@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createBattle, normalizeWallet } from '../engine'
 import { defaultAudioSettings } from '../lib/audioSettings'
-import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
+import { initialAuto, initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import { animFromEvents, bannerFromEvents, popupsFromEvents, sfxForEvents } from './battleFx'
 import type { BattleEvent } from '../engine'
 
@@ -25,6 +25,7 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     inspectUid: 'x',
     speeds: { quick: '1x', waves: '1x', boss: '1x' },
     record: null,
+    auto: initialAuto(),
     ...partial,
   }
 }
@@ -191,5 +192,61 @@ describe('structured log record', () => {
     const step = sessionReducer(started, { type: 'apply', action: { type: 'attack', targetUid: target } })
     expect(step.state.record?.steps).toEqual([{ kind: 'action', action: { type: 'attack', targetUid: target } }])
     expect(step.state.record!.entries).toHaveLength(started.record!.entries.length + step.events.length)
+  })
+})
+
+describe('auto-battle in the session', () => {
+  const started = () => sessionReducer(session(), { type: 'start-battle', seed: 11, mode: 'quick', wave: 1 }).state
+  const onBattle = () => ({ ...started(), screen: 'battle' as const })
+
+  it('starts, plays a party move per step, and can be interrupted at once', () => {
+    const state = onBattle()
+    const on = sessionReducer(state, { type: 'auto-start' }).state
+    expect(on.auto.enabled).toBe(true)
+    expect(on.auto.stopped).toBeNull()
+    const stepped = sessionReducer(on, { type: 'auto-step' })
+    expect(stepped.events.length).toBeGreaterThan(0)
+    expect(stepped.state.record!.steps).toHaveLength(1)
+    const off = sessionReducer(stepped.state, { type: 'auto-stop', reason: 'manual' }).state
+    expect(off.auto).toMatchObject({ enabled: false, stopped: 'manual' })
+    const after = sessionReducer(off, { type: 'auto-step' })
+    expect(after.state).toBe(off)
+    expect(after.events).toEqual([])
+  })
+
+  it('refuses to start and says why when a stop condition already holds', () => {
+    const state = onBattle()
+    state.battle!.party[1].hp = 1
+    const next = sessionReducer(state, { type: 'auto-start' }).state
+    expect(next.auto).toMatchObject({ enabled: false, stopped: 'low-hp' })
+  })
+
+  it('stops itself at a boss and never negotiates at a Hold Up', () => {
+    const boss = sessionReducer(onBattle(), { type: 'start-battle', seed: 1, mode: 'boss', wave: 1 }).state
+    const bossOn = sessionReducer({ ...boss, screen: 'battle' }, { type: 'auto-start' }).state
+    expect(bossOn.auto.stopped).toBe('boss')
+
+    let state = sessionReducer(onBattle(), { type: 'auto-config', config: { lowHpFraction: null, roundLimit: null } }).state
+    state = sessionReducer(state, { type: 'auto-start' }).state
+    const kinds = new Set<string>()
+    for (let i = 0; i < 300 && state.auto.enabled; i++) {
+      if (state.battle!.phase === 'enemy') { state = sessionReducer(state, { type: 'enemy-turn' }).state; continue }
+      const before = state.record!.steps.length
+      state = sessionReducer(state, { type: 'auto-step' }).state
+      for (const step of state.record!.steps.slice(before)) if (step.kind === 'action') kinds.add(step.action.type)
+    }
+    expect(kinds.has('negotiate')).toBe(false)
+    expect(['won', 'lost']).toContain(state.battle!.phase)
+  })
+
+  it('stops auto when leaving the battle screen and when a new battle starts', () => {
+    const on = sessionReducer(onBattle(), { type: 'auto-start' }).state
+    expect(sessionReducer(on, { type: 'set-screen', screen: 'home' }).state.auto.enabled).toBe(false)
+    expect(sessionReducer(on, { type: 'start-battle', seed: 3, mode: 'quick', wave: 1 }).state.auto.enabled).toBe(false)
+  })
+
+  it('merges settings into the config', () => {
+    const next = sessionReducer(session(), { type: 'auto-config', config: { stopOnAilment: true, roundLimit: 5 } }).state
+    expect(next.auto.config).toMatchObject({ stopOnAilment: true, roundLimit: 5, stopOnBoss: true })
   })
 })
