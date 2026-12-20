@@ -29,7 +29,7 @@ export function SkipButton() {
   const { anim, banner, battle, skipFx } = useSession()
   const busy = anim != null || banner != null || battle?.phase === 'enemy'
   return (
-    <button type="button" className="ghost-btn skip-btn" disabled={!busy} aria-label="Skip animation" aria-keyshortcuts="K" onClick={skipFx}>
+    <button type="button" className="ghost-btn skip-btn" disabled={!busy} aria-keyshortcuts="K" onClick={skipFx}>
       Skip<KeyHint>K</KeyHint>
     </button>
   )
