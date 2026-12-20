@@ -15,5 +15,19 @@ export default defineConfig({
   test: {
     // Playwright specs under e2e/ run via `npm run test:e2e`, not Vitest.
     exclude: ['**/node_modules/**', 'e2e/**'],
+    // Only `npm run test:coverage` (and CI) collects coverage; plain `npm run test` stays fast.
+    // The gate covers the pure engine only. UI is out of scope (see docs/testing.md).
+    coverage: {
+      provider: 'v8',
+      include: ['src/engine/**/*.ts'],
+      exclude: ['src/engine/**/*.test.ts', 'src/engine/test-utils.ts'],
+      reporter: ['text-summary', 'text', 'json-summary', 'lcov'],
+      reportsDirectory: 'coverage',
+      // Ratchet: measured 99.3% lines / 98.3% statements / 95.0% branches / 98.0% functions
+      // when this gate landed. Floors sit a little below so unrelated refactors do not trip
+      // them, but dropping a mechanic's tests will. Raise them when coverage rises; never lower
+      // them to land a change.
+      thresholds: { lines: 95, statements: 95, functions: 95, branches: 90 },
+    },
   },
 })
