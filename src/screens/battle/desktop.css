@@ -375,3 +375,22 @@
   border-color: #111;
   box-shadow: 0 0 0 2px #111;
 }
+
+/* The speed, skip, and auto controls live inside the header row on desktop, so
+   they never add a grid row or take height from the stage. */
+@media (min-width: 1024px) {
+  .app.battle:not(.preview-screen) .battle-head { gap: 6px 10px; flex-wrap: wrap; }
+  .app.battle:not(.preview-screen) .battle-head .battle-tools {
+    margin-top: 0; flex: 0 1 auto; flex-wrap: nowrap; justify-content: center; gap: 6px;
+  }
+  .app.battle:not(.preview-screen) .battle-head .ghost-btn,
+  .app.battle:not(.preview-screen) .battle-head .speed-control button,
+  .app.battle:not(.preview-screen) .battle-head .auto-config summary { min-height: 34px; padding-block: 3px; }
+  .app.battle:not(.preview-screen) .battle-head .speed-control button { min-width: 38px; padding-inline: 8px; }
+  .app.battle:not(.preview-screen) .battle-head .auto-hud {
+    margin-top: 0; padding: 2px 8px; gap: 8px; flex-wrap: nowrap; flex: 0 1 auto;
+  }
+  .app.battle:not(.preview-screen) .battle-head .auto-hud span {
+    flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22ch;
+  }
+}

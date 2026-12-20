@@ -69,6 +69,15 @@ export function BattleScreen() {
     playSfx('select')
   }
 
+  const toolsEl = (!ended || !sideLog) ? (
+    <div className="battle-tools">
+      {!ended && <SpeedControl />}
+      {!ended && <SkipButton />}
+      {!ended && <AutoControls />}
+      {!sideLog && <button type="button" className="ghost-btn" aria-expanded={logOpen} onClick={() => setLogOpen((open) => !open)}>Log</button>}
+    </div>
+  ) : null
+
   return (
     <main className="app battle" data-theme={theme} data-phase={battle.phase} data-speed={speed} style={{ '--fx-scale': cssScale(speed) } as CSSProperties}>
       <header className="battle-head">
@@ -77,6 +86,8 @@ export function BattleScreen() {
           <strong>{mode === 'boss' ? (bossId === 'satanael' ? 'BOSS: SATANAEL' : 'BOSS: SATAN') : mode === 'waves' ? `WAVE ${wave}` : 'QUICK BATTLE'}</strong>
           <span>Round {battle.round} · {difficulty} · ¥{wallet.yen.toLocaleString()}</span>
         </div>
+        {sideLog && toolsEl}
+        {sideLog && !ended && <AutoHud />}
         <div className="head-toggles">
           <button type="button" className="ghost-btn" aria-pressed={musicOn} onClick={toggleMusic}>{musicOn ? '♪ On' : '♪ Off'}</button>
           <button type="button" className="ghost-btn" aria-pressed={muted} onClick={() => setMutedUi(!muted)}>{muted ? 'Muted' : 'Sound'}{!ended && <KeyHint>M</KeyHint>}</button>
@@ -84,16 +95,8 @@ export function BattleScreen() {
         </div>
       </header>
 
-      {(!ended || !sideLog) && (
-        <div className="battle-tools">
-          {!ended && <SpeedControl />}
-          {!ended && <SkipButton />}
-          {!ended && <AutoControls />}
-          {!sideLog && <button type="button" className="ghost-btn" aria-expanded={logOpen} onClick={() => setLogOpen((open) => !open)}>Log</button>}
-        </div>
-      )}
-
-      {!ended && <AutoHud />}
+      {!sideLog && toolsEl}
+      {!sideLog && !ended && <AutoHud />}
 
       {banner && <div className="banner" role="status">{banner}</div>}
       {anim?.kind === 'all-out' && (() => {
