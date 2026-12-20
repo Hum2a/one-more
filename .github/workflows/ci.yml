@@ -46,8 +46,19 @@ jobs:
       - name: Install Chromium for geometry and perf
         run: npx playwright install --with-deps chromium
 
-      - name: Test
-        run: npm run test
+      # Runs the whole suite with v8 coverage and fails the job if src/engine drops
+      # below the thresholds in vite.config.ts, then writes the table to the job summary.
+      - name: Test with engine coverage gate
+        run: npm run test:coverage
+
+      - name: Engine coverage summary
+        if: always()
+        run: npm run coverage:summary
+
+      # 100 seeded AI-vs-AI battles per encounter on worker threads. Fails only if a
+      # battle throws (an engine crash); win rates are reported, not gated. See docs/balance-sim.md.
+      - name: Balance simulation smoke
+        run: npm run sim -- --smoke --difficulty hard --enemies cendrillon,slime,diego --enemies black-frost,quetzalcoatl,cendrillon --enemies satan --enemies satanael
 
       # GitHub Actions sets CI=true. prebuild would stop without a licence key
       # unless --allow-missing is passed, so this step does not call `npm run build`
