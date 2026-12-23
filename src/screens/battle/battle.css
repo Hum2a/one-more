@@ -134,3 +134,65 @@
 .auto-hud span { flex: 1 1 auto; color: var(--muted); font-size: 0.85rem; }
 .auto-hud.on .take-over { background: #fff; color: #000; border-color: #fff; }
 .auto-hud.stopped { border-color: #2c2c3a; background: var(--panel); }
+
+/* Phone and tablet: the speed / skip / auto / log toolbar must not push
+   commands off the viewport. Lock the battle column to 100dvh and let the
+   arena give up height (wrappers are display:contents below 1024px). Sprites
+   scale with the remaining arena height so plates stay inside the clip. */
+@media (max-width: 1023px) {
+  .app.battle:not(.preview-screen) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    padding-bottom: 12px;
+  }
+  .app.battle:not(.preview-screen) .battle-tools {
+    flex: 0 0 auto;
+    margin-top: 4px;
+    gap: 4px 6px;
+  }
+  .app.battle:not(.preview-screen) .speed-control { flex: 1 1 auto; }
+  .app.battle:not(.preview-screen) .speed-control button,
+  .app.battle:not(.preview-screen) .battle-tools .ghost-btn,
+  .app.battle:not(.preview-screen) .auto-config summary {
+    min-height: 36px;
+    min-width: 36px;
+    padding: 4px 8px;
+  }
+  .app.battle:not(.preview-screen) .speed-control button {
+    flex: 1 1 0;
+    padding-inline: 6px;
+  }
+  .app.battle:not(.preview-screen) .turn-order {
+    flex: 0 0 auto;
+    padding-top: 8px;
+  }
+  .app.battle:not(.preview-screen) .arena {
+    flex: 1 1 0;
+    min-height: 0;
+    margin-top: 6px;
+    padding: 8px 6px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+  .app.battle:not(.preview-screen) .arena-row { flex: 0 1 auto; min-height: 0; }
+  .app.battle:not(.preview-screen) .party-row { margin-top: 4px; }
+  .app.battle:not(.preview-screen) .plate { padding: 4px 4px 5px; gap: 2px; }
+  .app.battle:not(.preview-screen) .sprite-img,
+  .app.battle:not(.preview-screen) .art-frame.sprite-img {
+    max-height: 44px;
+  }
+  .app.battle:not(.preview-screen) .commands {
+    flex: 0 0 auto;
+    margin-top: 8px;
+  }
+  .app.battle:not(.preview-screen) .log {
+    flex: 0 0 auto;
+    margin-top: 6px;
+    max-height: 40px;
+  }
+  .app.battle:not(.preview-screen) footer { display: none; }
+}

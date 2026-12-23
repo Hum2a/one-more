@@ -56,7 +56,23 @@ test('a battle can be played with the mouse', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Cancel target/ })).toBeVisible()
   await page.locator('.arena-unit.targetable').first().click()
   await expect(page.getByRole('button', { name: /Cancel target/ })).toHaveCount(0)
-  await expect(page.locator('.log p').first()).toBeVisible()
+  await expect(page.locator('.log')).toContainText('The shadows stir')
+})
+
+test('phone battle keeps the command menu in the viewport', async ({ page }) => {
+  const viewport = page.viewportSize()!
+  test.skip(viewport.width > 767, 'phone column only')
+  await startBattle(page)
+  const commands = page.getByLabel('Commands')
+  await expect(commands).toBeVisible()
+  const box = await commands.boundingBox()
+  expect(box).not.toBeNull()
+  expect(box!.y).toBeGreaterThanOrEqual(0)
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height)
+  const escape = page.getByRole('button', { name: /Escape/ })
+  const escapeBox = await escape.boundingBox()
+  expect(escapeBox).not.toBeNull()
+  expect(escapeBox!.y + escapeBox!.height).toBeLessThanOrEqual(viewport.height)
 })
 
 test('a battle can be played with the keyboard only', async ({ page }) => {
