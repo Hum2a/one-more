@@ -44,3 +44,6 @@ export type {
   ReplayTimelineStep,
   ReplayVerifyResult,
 } from './replay'
+
+export { MatchClient, reconnectDelayMs } from './client'
+export type { ConnectionStatus, MatchClientOptions } from './client'
