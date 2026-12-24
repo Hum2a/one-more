@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ELEMENT_LABEL } from '../../game/data'
+import { ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { activeCombatant, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { resolveAllOutArt } from '../../lib/p5Art'
@@ -15,11 +15,12 @@ import { AutoControls, AutoHud } from './AutoControls'
 import { CommandMenu } from './CommandMenu'
 import { isTargetable } from './targeting'
 import { ResultsPanel } from '../results/ResultsPanel'
+import { TipToast, TutorialCoach } from '../meta/TutorialCoach'
 
 export function BattleScreen() {
   const session = useSession()
   const kbd = useKeyboardUi()
-  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, popups, pending, menu, inspectUid, setScreen, doAction, toggleInspect, closeInspect } = session
+  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
   const [pageHidden, setPageHidden] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const layout = useLayout()
@@ -47,6 +48,12 @@ export function BattleScreen() {
   const ended = battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped'
   const inspectUnit = inspectUid ? [...battle.party, ...battle.enemies].find((c) => c.uid === inspectUid) : undefined
   const targetable = (unit: Combatant) => isTargetable(battle, menu, pending, active, unit)
+  const pendingElement = pending?.action === 'skill' && pending.skillId
+    ? SKILLS[pending.skillId]?.element
+    : pending?.action === 'gun' || pending?.action === 'down-shot'
+      ? 'gun' as const
+      : pending?.action === 'attack' ? 'phys' as const : undefined
+  const recommended = (unit: Combatant) => Boolean(prefs.recommendWeak && pendingElement && unit.discovered[pendingElement] === 'weak')
   const keyboardList = Boolean(pending) || menu === 'baton'
   const kbdIndexByUid = new Map<string, number>()
   if (keyboardList) {
@@ -60,9 +67,9 @@ export function BattleScreen() {
     if (pending && targetable(unit)) {
       if (pending.action === 'attack') doAction({ type: 'attack', targetUid: unit.uid })
       else if (pending.action === 'gun') doAction({ type: 'gun', targetUid: unit.uid })
-      else if (pending.action === 'down-shot') doAction({ type: 'down-shot', targetUid: unit.uid })
+      else if (pending.action === 'down-shot') requestAction({ type: 'down-shot', targetUid: unit.uid })
       else if (pending.action === 'skill' && pending.skillId) doAction({ type: 'skill', skillId: pending.skillId, targetUid: unit.uid })
-      else if (pending.action === 'item' && pending.itemId) doAction({ type: 'item', itemId: pending.itemId, targetUid: unit.uid })
+      else if (pending.action === 'item' && pending.itemId) requestAction({ type: 'item', itemId: pending.itemId, targetUid: unit.uid })
       return
     }
     toggleInspect(unit.uid)
@@ -79,7 +86,18 @@ export function BattleScreen() {
   ) : null
 
   return (
-    <main className="app battle" data-theme={theme} data-phase={battle.phase} data-speed={speed} style={{ '--fx-scale': cssScale(speed) } as CSSProperties}>
+    <main
+      className="app battle"
+      data-theme={theme}
+      data-phase={battle.phase}
+      data-speed={speed}
+      data-fx={prefs.effectsOn ? 'on' : 'off'}
+      style={{ '--fx-scale': cssScale(speed) } as CSSProperties}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        goBack()
+      }}
+    >
       <header className="battle-head">
         <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
         <div className="battle-title">
@@ -91,6 +109,16 @@ export function BattleScreen() {
         <div className="head-toggles">
           <button type="button" className="ghost-btn" aria-pressed={musicOn} onClick={toggleMusic}>{musicOn ? '♪ On' : '♪ Off'}</button>
           <button type="button" className="ghost-btn" aria-pressed={muted} onClick={() => setMutedUi(!muted)}>{muted ? 'Muted' : 'Sound'}{!ended && <KeyHint>M</KeyHint>}</button>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => {
+              const target = living(battle.enemies)[0] ?? battle.enemies[0]
+              if (target) toggleInspect(target.uid)
+            }}
+          >
+            Analysis
+          </button>
           <HelpButton />
         </div>
       </header>
@@ -126,13 +154,13 @@ export function BattleScreen() {
           <div className="arena-row enemies-row">
             {battle.enemies.map((unit) => {
               const kbdIndex = kbdIndexByUid.get(unit.uid)
-              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
+              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
             })}
           </div>
           <div className="arena-row party-row">
             {battle.party.map((unit) => {
               const kbdIndex = kbdIndexByUid.get(unit.uid)
-              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
+              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
             })}
           </div>
         </section>
@@ -175,6 +203,8 @@ export function BattleScreen() {
       {!sideLog && logOpen && <BattleLog variant="sheet" onClose={() => setLogOpen(false)} />}
       <footer>Unofficial fan project, not affiliated with Atlus.</footer>
       <span className="sr-only">{living(battle.enemies).length} shadows remain.</span>
+      <TipToast />
+      {session.tutorialActive && <TutorialCoach />}
     </main>
   )
 }
