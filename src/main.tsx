@@ -1,7 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { clearChunkReloadGuard } from './lib/chunkReload'
+import { recordError } from './lib/telemetry'
 import './styles.css'
 
 try {
@@ -10,9 +12,18 @@ try {
   // Private mode can throw when storage is read. The reload guard already no-ops then.
 }
 
+window.addEventListener('error', (event) => {
+  recordError(event.error ?? event.message)
+})
+window.addEventListener('unhandledrejection', (event) => {
+  recordError(event.reason)
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 )
 

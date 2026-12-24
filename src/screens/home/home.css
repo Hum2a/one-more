@@ -59,3 +59,14 @@
 .save-actions { display: flex; gap: 8px; margin-top: 4px; }
 .save-actions button { flex: 1; }
 .speed-heading { margin: 14px 0 6px; font-size: 0.9rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.privacy-opt-in {
+  display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 10px;
+  font-weight: 700; line-height: 1.35; cursor: pointer;
+}
+.privacy-opt-in input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.app.crash { padding-top: 48px; }
+.crash-note { color: var(--muted); line-height: 1.5; }
+.crash-message {
+  background: var(--panel); border: 2px solid #2c2c3a; padding: 12px; overflow: auto;
+  white-space: pre-wrap; word-break: break-word;
+}

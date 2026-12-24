@@ -1,6 +1,6 @@
 # Skill effect primitives
 
-Skills in `src/game/data.ts` resolve through composable primitives. Set `effects` on a skill to author behaviour as data. If `effects` is omitted, the engine compiles the same primitives from the legacy `kind` fields (`damage`, `heal`, `buff`, …) so existing skills keep parity.
+Skills in `content/skills.json` resolve through composable primitives. Set `effects` on a skill to author behaviour as data. If `effects` is omitted, the engine compiles the same primitives from the legacy `kind` fields (`damage`, `heal`, `buff`, …) so existing skills keep parity.
 
 The resolver lives in `src/engine/effects.ts`. It is pure, seeded, and emits the same `BattleEvent` kinds the UI already animates.
 
@@ -23,7 +23,7 @@ The resolver lives in `src/engine/effects.ts`. It is pure, seeded, and emits the
 
 ## Authoring a new skill
 
-1. Add a row in `SKILLS` with `kind` (for menus) and an `effects` array.
+1. Add a row in `content/skills.json` with `kind` (for menus) and an optional `effects` array.
 2. Combine primitives — a drain is `damage` then `heal` with `fromDamage: 1`.
 3. Add a scenario in `src/engine/effects.test.ts` (or `scenarios.test.ts`).
 4. Bump `CONTENT_VERSION` if the table changed.

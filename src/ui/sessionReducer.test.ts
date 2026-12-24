@@ -17,6 +17,7 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     pending: { action: 'attack', side: 'enemy' },
     muted: false,
     musicOn: false,
+    telemetryOptIn: false,
     bossId: 'satan',
     theme: 'persona-5',
     wallet: normalizeWallet({ yen: 5000, items: { medicine: 1 } }),
@@ -50,7 +51,7 @@ describe('session reducer', () => {
         bossId: 'satanael',
         wave: 3,
       },
-      settings: { theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings() },
+      settings: { theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings(), telemetryOptIn: true },
     }).state
     expect(next.screen).toBe('battle')
     expect(next.wallet.yen).toBe(8800)
@@ -59,6 +60,7 @@ describe('session reducer', () => {
     expect(next.wave).toBe(3)
     expect(next.theme).toBe('persona-4')
     expect(next.muted).toBe(true)
+    expect(next.telemetryOptIn).toBe(true)
   })
 
   it('buys an item only when the wallet can pay', () => {
