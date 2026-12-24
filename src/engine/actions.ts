@@ -1,7 +1,10 @@
 import { ITEMS, SHADOW_BY_ID, SKILLS, type Skill } from '../game/data'
-import { forcedAilmentAction } from './ailments'
+import { ailmentBlocksSkills, forcedAilmentAction } from './ailments'
 import { analyzeTarget } from './affinity'
+import { allOutScale, BATON_RANK_CAP, batonSpRestore, canReceiveBaton } from './baton'
+import { applyBuff } from './buffs'
 import { formatYen } from './format'
+import { cureAilment } from './inflict'
 import { pushLog } from './log'
 import { demandYen, negotiationChance } from './negotiation'
 import { personaFromShadow } from './combatants'
@@ -23,13 +26,18 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
     if (action.type === 'all-out') {
       state.stats.allOuts++
       const attackers = living(state.party)
-      const power = 55 + attackers.reduce((sum, c) => sum + c.stats.st, 0) / attackers.length
-      pushLog(state, events, { kind: 'all-out', text: 'All-Out Attack!' })
+      const participantUids = attackers.map((member) => member.uid)
+      const power = 55 + attackers.reduce((sum, c) => sum + c.stats.st, 0) / Math.max(1, attackers.length)
+      const scale = allOutScale(attackers.length)
+      pushLog(state, events, { kind: 'all-out', text: 'All-Out Attack!', participantUids, amount: attackers.length })
+      for (const member of attackers) {
+        pushLog(state, events, { kind: 'all-out', text: `${member.name} joins the All-Out Attack!`, actorUid: member.uid, participantUids })
+      }
       for (const enemy of living(state.enemies)) {
-        const amount = Math.max(1, Math.round(power * (0.85 + rng(state) * 0.3) * (50 / (50 + enemy.stats.en)) * 1.4))
+        const amount = Math.max(1, Math.round(power * (0.85 + rng(state) * 0.3) * (50 / (50 + enemy.stats.en)) * scale))
         enemy.hp = Math.max(0, enemy.hp - amount)
         state.stats.damageDealt += amount
-        pushLog(state, events, { kind: 'damage', text: `${enemy.name} takes ${amount} from the All-Out Attack.`, targetUid: enemy.uid, amount })
+        pushLog(state, events, { kind: 'damage', text: `${enemy.name} takes ${amount} from the All-Out Attack.`, targetUid: enemy.uid, amount, participantUids })
       }
     } else if (action.type === 'negotiate') {
       const target = findCombatant(state, action.targetUid)
@@ -76,7 +84,7 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
       }
       pushLog(state, events, { kind: 'negotiate', text: `${target.name} refuses! The shadows scramble up angry.`, targetUid: target.uid })
       for (const enemy of living(state.enemies)) enemy.down = false
-      if (target.personality === 'irritable') target.buffs.atk = { stage: 1, turns: 3 }
+      if (target.personality === 'irritable') applyBuff(target, 'atk', 1)
       const freeTurns = living(state.enemies).map((enemy) => enemy.uid)
       state.queue.splice(state.queueIndex + 1, 0, ...freeTurns)
       advanceTurn(state, events)
@@ -125,18 +133,28 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
   if (action.type === 'baton') {
     if (!state.pendingOneMore) return { state, events }
     const target = findCombatant(state, action.targetUid)
-    if (!target || target.side !== 'party' || target.hp <= 0 || target.uid === actor.uid) return { state, events }
-    if (state.actedUids.includes(target.uid)) return { state, events }
+    if (!canReceiveBaton(state, actor, target)) return { state, events }
     if (!state.actedUids.includes(actor.uid)) state.actedUids.push(actor.uid)
     // The recipient takes their turn now, so drop their later queue slot.
-    const laterSlot = state.queue.indexOf(target.uid, state.queueIndex + 1)
+    const laterSlot = state.queue.indexOf(target!.uid, state.queueIndex + 1)
     if (laterSlot >= 0) state.queue.splice(laterSlot, 1)
-    state.activeUid = target.uid
+    state.activeUid = target!.uid
     state.switchedUid = undefined
     state.pendingOneMore = false
-    state.batonRank = Math.min(3, state.batonRank + 1)
-    target.sp = Math.min(target.maxSp, target.sp + 10 * state.batonRank)
-    pushLog(state, events, { kind: 'baton', text: `Baton Pass to ${target.name}! (Rank ${state.batonRank} — power up, SP restored)`, targetUid: target.uid })
+    state.batonRank = Math.min(BATON_RANK_CAP, state.batonRank + 1)
+    state.batonChain = [...state.batonChain, actor.uid]
+    const restored = batonSpRestore(state.batonRank)
+    const gained = Math.min(target!.maxSp - target!.sp, restored)
+    target!.sp += gained
+    pushLog(state, events, {
+      kind: 'baton',
+      text: `Baton Pass to ${target!.name}! (Rank ${state.batonRank} — power up, SP restored)`,
+      targetUid: target!.uid,
+      actorUid: actor.uid,
+      fromUid: actor.uid,
+      rank: state.batonRank,
+      amount: gained,
+    })
     return { state, events }
   }
 
@@ -167,7 +185,7 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
       pushLog(state, events, { kind: 'item', text: `${actor.name} revives ${target.name} with a Revival Bead!`, targetUid: target.uid })
     }
     else if (action.itemId === 'amrita-soda') {
-      target.status = undefined
+      cureAilment(target, 'amrita')
       pushLog(state, events, { kind: 'item', text: `${actor.name} uses Amrita Soda on ${target.name}; the ailment clears.`, targetUid: target.uid })
     } else if (action.itemId === 'life-ointment') {
       const amount = target.maxHp - target.hp
@@ -201,7 +219,12 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
   }
   const skill = action.type === 'attack' ? BASIC_ATTACK : action.type === 'skill' ? SKILLS[action.skillId] : undefined
   if (!skill) return { state, events }
-  if (action.type === 'skill' && !payCost(actor, skill)) {
+  if (action.type === 'skill' && ailmentBlocksSkills(actor)) {
+    pushLog(state, events, { kind: 'status', text: `${actor.name} has forgotten how to use skills!`, targetUid: actor.uid, actorUid: actor.uid, ailment: actor.status?.kind })
+    advanceTurn(state, events)
+    return { state, events }
+  }
+  if (action.type === 'skill' && !payCost(actor, skill, actor.side === 'party' ? state.batonRank : 0)) {
     pushLog(state, events, { kind: 'info', text: `${actor.name} can't pay the cost of ${skill.name}.` })
     return { state, events }
   }

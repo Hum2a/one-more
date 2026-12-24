@@ -1,13 +1,37 @@
 export type Element = 'phys' | 'gun' | 'fire' | 'ice' | 'elec' | 'wind' | 'psy' | 'nuke' | 'bless' | 'curse' | 'almighty'
 export type Affinity = 'weak' | 'resist' | 'null' | 'drain' | 'repel'
-export type Ailment = 'burn' | 'shock' | 'freeze' | 'dizzy' | 'sleep' | 'confuse' | 'fear' | 'despair' | 'rage' | 'brainwash'
+export type Ailment = 'burn' | 'shock' | 'freeze' | 'dizzy' | 'forget' | 'sleep' | 'confuse' | 'fear' | 'despair' | 'rage' | 'brainwash' | 'hunger'
 export type BuffStat = 'atk' | 'def' | 'agi'
 export type TargetKind = 'enemy' | 'allEnemies' | 'ally' | 'allAllies' | 'self'
 export type Personality = 'timid' | 'gloomy' | 'upbeat' | 'irritable'
 export type ChargeKind = 'phys' | 'magic'
 
 /** Bump when skill, persona, shadow or item data changes. Stamped onto every battle. */
-export const CONTENT_VERSION = 'roster-1'
+export const CONTENT_VERSION = 'sim-2'
+
+/** How a buff/debuff stack is stored on a combatant. Stages are capped at ±BUFF_STAGE_CAP. */
+export const BUFF_STAGE_CAP = 2
+export const BUFF_DURATION = 3
+
+export type EffectCondition =
+  | { if: 'weak'; element?: Element }
+  | { if: 'ailment'; ailment?: Ailment }
+  | { if: 'hpBelow'; ratio: number }
+
+/** Data-driven skill primitives. Author these on a skill; the engine compiles legacy `kind` fields when `effects` is omitted. */
+export type SkillEffect =
+  | { type: 'damage'; element?: Element; power?: number; hits?: [number, number]; critBonus?: number; ailment?: Ailment; ailmentChance?: number }
+  | { type: 'heal'; power?: number; fromDamage?: number }
+  | { type: 'revive'; ratio?: number }
+  | { type: 'ailment'; ailment: Ailment; chance?: number }
+  | { type: 'cureAilment'; ailments?: Ailment[] }
+  | { type: 'buff'; stat: BuffStat; delta: number; turns?: number }
+  | { type: 'cleanse'; of: 'buffs' | 'debuffs' | 'all' }
+  | { type: 'sp'; amount: number }
+  | { type: 'charge'; chargeKind: ChargeKind }
+  | { type: 'barrier'; barrierKind: 'phys' | 'magic' }
+  | { type: 'instant'; element?: Element; chance?: number }
+  | { type: 'if'; when: EffectCondition; do: SkillEffect[]; else?: SkillEffect[] }
 
 export const ELEMENT_LABEL: Record<Element, string> = {
   phys: 'Physical', gun: 'Gun', fire: 'Fire', ice: 'Ice', elec: 'Electric', wind: 'Wind',
@@ -35,6 +59,8 @@ export interface Skill {
   instantChance?: number
   barrierKind?: 'phys' | 'magic'
   passive?: string
+  /** Composable primitives. When omitted, the engine compiles them from `kind` and the fields above. */
+  effects?: SkillEffect[]
   blurb: string
 }
 
@@ -84,13 +110,14 @@ export const SKILLS: Record<string, Skill> = Object.fromEntries([
   dmg('kouha', 'Kouha', 'bless', 46, 4, 'A light bless strike on one foe.'),
   dmg('kouga', 'Kouga', 'bless', 72, 8, 'A heavier bless strike on one foe.'),
   dmg('makouha', 'Makouha', 'bless', 40, 10, 'Bless damage to every foe.', { target: 'allEnemies' }),
-  support('tarukaja', 'Tarukaja', 'buff', 8, 'ally', 'Raises one ally’s attack for three turns.', { buffStat: 'atk' }),
-  support('rakukaja', 'Rakukaja', 'buff', 8, 'ally', 'Raises one ally’s defence for three turns.', { buffStat: 'def' }),
-  support('sukukaja', 'Sukukaja', 'buff', 8, 'ally', 'Raises one ally’s agility for three turns.', { buffStat: 'agi' }),
-  support('tarunda', 'Tarunda', 'debuff', 8, 'enemy', 'Lowers one foe’s attack for three turns.', { buffStat: 'atk' }),
-  support('rakunda', 'Rakunda', 'debuff', 8, 'enemy', 'Lowers one foe’s defence for three turns.', { buffStat: 'def' }),
-  support('sukunda', 'Sukunda', 'debuff', 8, 'enemy', 'Lowers one foe’s agility for three turns.', { buffStat: 'agi' }),
-  support('patra', 'Patra', 'status', 4, 'ally', 'Clears a status ailment from an ally.'),
+  support('tarukaja', 'Tarukaja', 'buff', 8, 'ally', 'Raises one ally’s attack by one stage (cap +2) for three turns.', { buffStat: 'atk' }),
+  support('rakukaja', 'Rakukaja', 'buff', 8, 'ally', 'Raises one ally’s defence by one stage (cap +2) for three turns.', { buffStat: 'def' }),
+  support('sukukaja', 'Sukukaja', 'buff', 8, 'ally', 'Raises one ally’s agility by one stage (cap +2) for three turns.', { buffStat: 'agi' }),
+  support('tarunda', 'Tarunda', 'debuff', 8, 'enemy', 'Lowers one foe’s attack by one stage (cap −2) for three turns.', { buffStat: 'atk' }),
+  support('rakunda', 'Rakunda', 'debuff', 8, 'enemy', 'Lowers one foe’s defence by one stage (cap −2) for three turns.', { buffStat: 'def' }),
+  support('sukunda', 'Sukunda', 'debuff', 8, 'enemy', 'Lowers one foe’s agility by one stage (cap −2) for three turns.', { buffStat: 'agi' }),
+  support('patra', 'Patra', 'status', 4, 'ally', 'Clears a status ailment from an ally (not Hunger).'),
+  support('me-patra', 'Me Patra', 'status', 8, 'allAllies', 'Clears status ailments from the whole party (not Hunger).'),
   support('recarm', 'Recarm', 'revive', 8, 'ally', 'Brings a fallen ally back at half HP.'),
   support('charge', 'Charge', 'charge', 15, 'self', 'Next physical attack deals 2.5× damage.', { chargeKind: 'phys' }),
   support('concentrate', 'Concentrate', 'charge', 15, 'self', 'Next magic attack deals 2.5× damage.', { chargeKind: 'magic' }),
@@ -115,7 +142,9 @@ export const SKILLS: Record<string, Skill> = Object.fromEntries([
   support('makarakarn', 'Makarakarn', 'barrier', 24, 'ally', 'Reflects the next magic attack on an ally.', { barrierKind: 'magic' }),
   support('dekaja', 'Dekaja', 'debuff', 10, 'allEnemies', 'Strips stat boosts from every foe.'),
   support('dekunda', 'Dekunda', 'buff', 10, 'allAllies', 'Clears stat drops from the whole party.'),
-  support('amrita-drop', 'Amrita Drop', 'status', 6, 'ally', 'Cures one ally of every ailment.'),
+  support('amrita-drop', 'Amrita Drop', 'status', 6, 'ally', 'Cures one ally of every ailment, including Hunger.'),
+  support('makajama', 'Makajama', 'status', 5, 'enemy', 'A silencing hex that can make one foe forget skills.', { ailment: 'forget', ailmentChance: 0.55, accuracy: 86 }),
+  support('famish', 'Famish', 'status', 5, 'enemy', 'A gnawing curse that can leave one foe starving.', { ailment: 'hunger', ailmentChance: 0.55, accuracy: 86 }),
   support('pulina', 'Pulinpa', 'status', 5, 'enemy', 'A bewildering wave that can confuse one foe.', { ailment: 'confuse', ailmentChance: 0.6, accuracy: 88 }),
   support('evil-touch', 'Evil Touch', 'status', 5, 'enemy', 'A dreadful touch that can inflict fear.', { ailment: 'fear', ailmentChance: 0.6, accuracy: 88 }),
   support('ghastly-wail', 'Ghastly Wail', 'status', 8, 'allEnemies', 'A hollow wail that can plunge foes into despair.', { ailment: 'despair', ailmentChance: 0.45, accuracy: 82 }),
@@ -147,6 +176,9 @@ export const SKILLS: Record<string, Skill> = Object.fromEntries([
   support('null-psy', 'Null Psy', 'passive', 0, 'self', 'Nullifies psychic damage.', { passive: 'null-psy' }),
   support('arms-master', 'Arms Master', 'passive', 0, 'self', 'Halves HP costs of physical skills.', { passive: 'arms-master' }),
   support('spell-master', 'Spell Master', 'passive', 0, 'self', 'Halves SP costs.', { passive: 'spell-master' }),
+  support('resist-burn', 'Resist Burn', 'passive', 0, 'self', 'Halves the chance of being burned.', { passive: 'resist-burn' }),
+  support('null-sleep', 'Null Sleep', 'passive', 0, 'self', 'Prevents sleep.', { passive: 'null-sleep' }),
+  support('null-ailment', 'Null Ailment', 'passive', 0, 'self', 'Prevents every status ailment.', { passive: 'null-ailment' }),
 ].map((s) => [s.id, s]))
 
 export interface UnitDef {
@@ -264,23 +296,55 @@ export const ITEMS: ItemDef[] = [
   { id: 'soul-food', name: 'Soul Food', blurb: 'Restores 100 SP to an ally.', stock: 0, price: 2400 },
 ]
 
-export const AILMENT_ELEMENT: Record<Ailment, Element> = { burn: 'fire', shock: 'elec', freeze: 'ice', dizzy: 'psy', sleep: 'psy', confuse: 'psy', fear: 'curse', despair: 'curse', rage: 'phys', brainwash: 'psy' }
-export const TECHNICAL_AGAINST: Record<Ailment, Element[]> = {
-  burn: ['wind', 'nuke'],
-  shock: ['phys', 'gun'],
-  freeze: ['phys', 'gun'],
-  dizzy: ['psy'],
-  sleep: ['psy'],
-  confuse: ['psy'],
-  fear: ['psy'],
-  despair: ['psy'],
-  rage: ['psy'],
-  brainwash: ['psy'],
+export interface AilmentRule {
+  label: string
+  /** Matching element for riders and inspect tint. */
+  element: Element
+  technical: Element[]
+  duration: number
+  icon: string
+  tint: string
+  /** Patra / Me Patra clear this. Amrita always does. */
+  patraCures: boolean
+  removedByHit?: boolean
+  skipChance?: number
+  accPenalty?: number
+  accBonusVs?: number
+  damageDealtMod?: number
+  damageTakenMod?: number
+  blocksSkills?: boolean
+  forceAction?: 'attack-foe' | 'attack-anyone' | 'confuse'
+  tick?: 'burn' | 'despair'
+  resistPassive?: string
+  nullPassive?: string
 }
-export const AILMENT_LABEL: Record<Ailment, string> = {
-  burn: 'Burn', shock: 'Shock', freeze: 'Freeze', dizzy: 'Dizzy', sleep: 'Sleep',
-  confuse: 'Confuse', fear: 'Fear', despair: 'Despair', rage: 'Rage', brainwash: 'Brainwash',
+
+export const AILMENT_RULES: Record<Ailment, AilmentRule> = {
+  burn: { label: 'Burn', element: 'fire', technical: ['wind', 'nuke'], duration: 3, icon: 'burn', tint: '#ff6b35', patraCures: true, tick: 'burn', damageDealtMod: 1, resistPassive: 'resist-burn' },
+  shock: { label: 'Shock', element: 'elec', technical: ['phys', 'gun'], duration: 3, icon: 'shock', tint: '#ffd60a', patraCures: true, skipChance: 0.45, accBonusVs: 15 },
+  freeze: { label: 'Freeze', element: 'ice', technical: ['phys', 'gun'], duration: 3, icon: 'freeze', tint: '#9be7ff', patraCures: true, skipChance: 0.45, accBonusVs: 15 },
+  dizzy: { label: 'Dizzy', element: 'psy', technical: ['psy'], duration: 3, icon: 'dizzy', tint: '#c77dff', patraCures: true, accPenalty: 20, accBonusVs: 15 },
+  forget: { label: 'Forget', element: 'psy', technical: ['psy'], duration: 3, icon: 'forget', tint: '#90a4ae', patraCures: true, blocksSkills: true },
+  sleep: { label: 'Sleep', element: 'psy', technical: ['psy'], duration: 3, icon: 'sleep', tint: '#7e57c2', patraCures: true, skipChance: 0.55, accBonusVs: 15, removedByHit: true, nullPassive: 'null-sleep' },
+  confuse: { label: 'Confuse', element: 'psy', technical: ['psy'], duration: 3, icon: 'confuse', tint: '#ff8a80', patraCures: true, accPenalty: 15, forceAction: 'confuse' },
+  fear: { label: 'Fear', element: 'curse', technical: ['psy'], duration: 3, icon: 'fear', tint: '#37474f', patraCures: true, accPenalty: 10, skipChance: 0.4 },
+  despair: { label: 'Despair', element: 'curse', technical: ['psy'], duration: 3, icon: 'despair', tint: '#5e35b1', patraCures: true, tick: 'despair' },
+  rage: { label: 'Rage', element: 'phys', technical: ['psy'], duration: 3, icon: 'rage', tint: '#e60012', patraCures: true, accPenalty: 15, damageDealtMod: 1.4, damageTakenMod: 1.25, forceAction: 'attack-foe' },
+  brainwash: { label: 'Brainwash', element: 'psy', technical: ['psy'], duration: 3, icon: 'brainwash', tint: '#35c4ff', patraCures: true, accPenalty: 15, forceAction: 'attack-anyone' },
+  hunger: { label: 'Hunger', element: 'fire', technical: ['fire'], duration: 3, icon: 'hunger', tint: '#bf360c', patraCures: false, accPenalty: 25, damageDealtMod: 0.65 },
 }
+
+export const AILMENT_ELEMENT: Record<Ailment, Element> = Object.fromEntries(
+  (Object.keys(AILMENT_RULES) as Ailment[]).map((kind) => [kind, AILMENT_RULES[kind].element]),
+) as Record<Ailment, Element>
+
+export const TECHNICAL_AGAINST: Record<Ailment, Element[]> = Object.fromEntries(
+  (Object.keys(AILMENT_RULES) as Ailment[]).map((kind) => [kind, AILMENT_RULES[kind].technical]),
+) as Record<Ailment, Element[]>
+
+export const AILMENT_LABEL: Record<Ailment, string> = Object.fromEntries(
+  (Object.keys(AILMENT_RULES) as Ailment[]).map((kind) => [kind, AILMENT_RULES[kind].label]),
+) as Record<Ailment, string>
 
 // Joker's Wild Card stock. Stats/affinities/skills swap with the active Persona;
 // Joker's HP/SP pools stay his own (documented simplification).

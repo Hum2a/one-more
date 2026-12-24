@@ -33,7 +33,7 @@ Character sprites, portraits, All-Out cards, Persona stills and menu backgrounds
 - **Party of four** from eight Phantom Thieves (Joker, Skull, Panther, Mona, Fox, Queen, Noir, Crow), each with their initial Persona, real skills and affinities
 - **Difficulty** Easy / Normal / Hard — scales shadow stats and how eagerly the AI hunts weaknesses
 - **Arena UI** — team preview, inspect panels, affinity discovery (`???` → revealed), persistent battle log, idle motion, attack lunges, Persona apparitions, element FX and damage popups
-- **One More / Baton Pass / Hold Up / All-Out Attack** — knockdown chains, pass ranks, and finishers
+- **One More / Baton Pass / Hold Up / All-Out Attack** — knockdown chains, Baton ranks 1–3 (damage/heal bonus, SP discount, SP restore), All-Out scaling by standing thieves
 - **Negotiation** — demand yen, demand an item, or recruit a shadow as a Persona card for Joker; personalities and wounds change the odds
 - **Joker Wild Card** — switch Personas once per turn (stock grows from recruits); other Thieves keep a fixed Persona
 - **Guns & ammo**, **Down Shot**, **instant kill** (Hama/Mudo), **barriers**, **ailments** + Technicals, **passives**, accuracy/evasion, and chance-based escape (blocked on bosses)
@@ -44,7 +44,7 @@ Character sprites, portraits, All-Out cards, Persona stills and menu backgrounds
 
 ### Battle rules (short)
 
-Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty. Affinities: weak / resist / null / drain / repel (Almighty ignores affinities and barriers). Weakness hits and criticals knock down and grant **One More**; down every shadow for a **Hold Up**. Guard halves damage, blocks knockdown, and restores a little SP. Buffs/debuffs last three turns. Charge / Concentrate multiply the next physical / magic hit by 2.5×. Multi-hit skills strike repeatedly.
+Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty. Affinities: weak / resist / null / drain / repel (Almighty ignores affinities and barriers). Weakness hits and criticals knock down and grant **One More**; down every shadow for a **Hold Up**. Guard halves damage, blocks knockdown, and restores a little SP. Attack/Defence/Agility buffs and debuffs stack in stages (cap ±2), last three turns, and refresh on reapply; Dekaja strips boosts, Dekunda clears drops, Charge/Concentrate and barriers are separate. Charge / Concentrate multiply the next physical / magic hit by 2.5×. Multi-hit skills strike repeatedly. **Baton Pass** ranks 1–3 add 25%/50%/75% damage, 15%/30%/45% healing, 20%/40%/60% SP discount, and restore 10 SP per rank; you cannot pass to a downed or skip-locked ally. **All-Out Attack** damage scales with how many thieves are standing (a solo finisher is weaker than a full party). Skills are authored as composable effect primitives — see `docs/skill-effects.md`.
 
 ## Desktop & responsive layout
 
