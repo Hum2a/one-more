@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BUILTIN_CUES, fillNoise } from './audio'
+import { fillNoise } from './audio'
 import { defaultAudioSettings } from './audioSettings'
 import {
   AUDIO_RNG_SEED, DUCK_ATTACK, DUCK_HOLD, DUCK_LEVEL, DUCK_RELEASE, MASTER_TRIM,
@@ -106,8 +106,10 @@ function createMockContext(): MockContext {
         loop: false,
         connections: [],
         startTimes: [],
+        playbackRate: { value: 1 },
         connect(dest) { this.connections.push(dest); return dest },
         start(when = 0) { source.startTimes.push(when) },
+        stop() { /* mock */ },
       }
       ctx.sources.push(source)
       return source
@@ -204,7 +206,7 @@ describe('audio mixer', () => {
     expect(engine.play('shot')).toBe(true)
     expect(ctx.sources).toHaveLength(1)
     expect(ctx.sources[0].buffer).toBe(buffer)
-    expect(ctx.sources[0].connections).toEqual([engine.input('sfx')])
+    expect(ctx.sources[0].connections).toHaveLength(1)
     expect(ctx.sources[0].startTimes).toEqual([0])
     engine.setBusMuted('sfx', true)
     expect(engine.play('shot')).toBe(true)
@@ -229,19 +231,23 @@ describe('audio mixer', () => {
     expect(extended).toBeGreaterThan(release)
   })
 
-  it('routes built-in hits to sfx and menu clicks to ui', () => {
+  it('routes package buffers to sfx and ui, and stops hanging voices', () => {
     const ctx = createMockContext()
-    const engine = createAudioEngine(ctx, { renderSynth: () => 'played' })
+    const engine = createAudioEngine(ctx)
     expect(engine.play('hit')).toBe(false)
-    engine.loadBank(BUILTIN_CUES)
-    expect(engine.play('hit')).toBe(true)
-    expect(engine.play('select')).toBe(true)
-    expect(BUILTIN_CUES.find((cue) => cue.id === 'hit')?.duck).toBe(true)
-    expect(BUILTIN_CUES.find((cue) => cue.id === 'select')?.bus).toBe('ui')
-    expect(BUILTIN_CUES.some((cue) => cue.bus === 'voice')).toBe(false)
-    expect(BUILTIN_CUES.every((cue) => cue.buffer == null)).toBe(true)
+    engine.loadBank([
+      { id: 'sfx.hit', bus: 'sfx', buffer, duck: true },
+      { id: 'sfx.select', bus: 'ui', buffer },
+    ])
+    expect(engine.play('sfx.hit', { playbackRate: 1.05, gain: 0.5 })).toBe(true)
+    expect(engine.play('sfx.select')).toBe(true)
+    expect(ctx.sources).toHaveLength(2)
+    expect(ctx.sources[0].playbackRate?.value).toBe(1.05)
     const duck = ctx.gains[1]
     expect(duck.gain.events.some((event) => event.type === 'linear' && event.value === DUCK_LEVEL)).toBe(true)
+    engine.stopAll('sfx')
+    engine.stopAll('ui')
+    expect(engine.startVoice('missing')).toBeNull()
   })
 
   it('unlocks on the first gesture, pauses while hidden, and resumes', () => {

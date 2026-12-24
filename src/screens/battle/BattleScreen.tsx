@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { activeCombatant, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
+import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
 import { resolveAllOutArt } from '../../lib/p5Art'
 import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
 import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
@@ -20,8 +21,9 @@ import { TipToast, TutorialCoach } from '../meta/TutorialCoach'
 export function BattleScreen() {
   const session = useSession()
   const kbd = useKeyboardUi()
-  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
+  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, juice, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
   const [pageHidden, setPageHidden] = useState(false)
+  const [juiceOn, setJuiceOn] = useState(() => readJuiceSettings().enabled)
   const [logOpen, setLogOpen] = useState(false)
   const layout = useLayout()
   const sideLog = layout === 'desktop' || layout === 'wide'
@@ -79,6 +81,14 @@ export function BattleScreen() {
   const toolsEl = (!ended || !sideLog) ? (
     <div className="battle-tools">
       {!ended && <SpeedControl />}
+      {!ended && (
+        <button type="button" className="ghost-btn" aria-pressed={juiceOn} onClick={() => {
+          const next = { ...readJuiceSettings(), enabled: !juiceOn }
+          writeJuiceSettings(next)
+          setJuiceOn(next.enabled)
+          playSfx('select')
+        }}>{juiceOn ? 'Juice On' : 'Juice Off'}</button>
+      )}
       {!ended && <SkipButton />}
       {!ended && <AutoControls />}
       {!sideLog && <button type="button" className="ghost-btn" aria-expanded={logOpen} onClick={() => setLogOpen((open) => !open)}>Log</button>}
@@ -149,7 +159,7 @@ export function BattleScreen() {
         {battle.enemies.some((e) => e.defId === 'satanael' && e.hp > 0) && battle.phase !== 'won' && (
           <p className="boss-note">Satanael summons rebels at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
         )}
-        <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${anim && ['weak', 'crit'].includes(anim.kind) ? 'shake' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
+        <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${juice.shake || (anim && ['weak', 'crit'].includes(anim.impact ?? anim.kind)) ? 'shake' : ''} ${juice.hitStop ? 'hit-stop' : ''} ${juice.flash ? 'flash' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
           <ArenaBackdrop />
           <div className="arena-row enemies-row">
             {battle.enemies.map((unit) => {
