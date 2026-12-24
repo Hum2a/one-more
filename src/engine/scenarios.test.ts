@@ -8,7 +8,7 @@
  * barriers and instant kill.
  */
 import { describe, expect, it } from 'vitest'
-import { AILMENT_LABEL, ITEMS, type Ailment } from '../game/data'
+import { AILMENT_LABEL, CONSUMABLES, type Ailment } from '../game/data'
 import {
   activeCombatant, applyAction, chooseEnemyAction, createBattle, deserialize, hashState, performEnemyTurn,
   randomEnemyTeam, serialize, SCHEMA_VERSION, type Action, type BattleEvent, type BattleState,
@@ -105,7 +105,7 @@ describe('Action variants', () => {
     expect(applyAction(state, { type: 'analyze', targetUid: state.party[1].uid }).events).toHaveLength(0)
   })
 
-  it.each(ITEMS.map((i) => i.id))('item: %s is consumed and takes effect', (itemId) => {
+  it.each(CONSUMABLES.map((i) => i.id))('item: %s is consumed and takes effect', (itemId) => {
     const state = battle()
     state.items[itemId] = 2
     const target = state.party[1]
@@ -114,6 +114,7 @@ describe('Action variants', () => {
     target.status = { kind: 'burn', turns: 2 }
     const hpBefore = target.hp
     if (itemId === 'revival-bead') { target.hp = 0; target.down = true }
+    if (itemId === 'ammo-clip') target.ammo = 0
     const { state: next } = applyAction(state, { type: 'item', itemId, targetUid: target.uid })
     expect(next.items[itemId]).toBe(1)
     const after = next.party[1]
@@ -122,6 +123,7 @@ describe('Action variants', () => {
     if (itemId === 'revival-bead') expect(after.hp).toBe(Math.round(after.maxHp / 2))
     if (itemId === 'amrita-soda') expect(after.status).toBeUndefined()
     if (itemId === 'life-ointment') expect(after.hp).toBe(after.maxHp)
+    if (itemId === 'ammo-clip') expect(after.ammo).toBeGreaterThan(0)
   })
 
   it('item: with no stock, or an unknown target, nothing happens', () => {

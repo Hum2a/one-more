@@ -172,8 +172,11 @@ export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
         <div>
           <h3>{unit.name}{unit.persona ? ` — ${unit.persona}` : ''}</h3>
           <p>{unit.role}{unit.personality ? ` · ${unit.personality}` : ''}</p>
-          <p>HP {unit.hp}/{unit.maxHp} · SP {unit.sp}/{unit.maxSp}{unit.side === 'party' ? ` · Ammo ${unit.ammo}/${unit.maxAmmo}` : ''}</p>
+          <p>Lv {unit.level} · HP {unit.hp}/{unit.maxHp} · SP {unit.sp}/{unit.maxSp}{unit.side === 'party' ? ` · Ammo ${unit.ammo}/${unit.maxAmmo}` : ''}</p>
           <p>St {unit.stats.st} · Ma {unit.stats.ma} · En {unit.stats.en} · Ag {unit.stats.ag} · Lu {unit.stats.lu}</p>
+          {unit.loadout && Object.values(unit.loadout).some(Boolean) && (
+            <p>Gear: {Object.values(unit.loadout).filter(Boolean).join(' · ')}</p>
+          )}
           {unitTags(unit).length > 0 && <p>{unitTags(unit).join(' · ')}</p>}
         </div>
         <button ref={closeRef} type="button" className="ghost-btn" onClick={onClose} aria-label="Close details">✕</button>

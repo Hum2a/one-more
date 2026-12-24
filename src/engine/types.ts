@@ -1,11 +1,39 @@
 import type {
-  Affinity, Ailment, BuffStat, ChargeKind, Element, PersonaDef, Personality, Stats,
+  Affinity, Ailment, BuffStat, ChargeKind, Element, EquipSlot, PersonaDef, Personality, Stats,
 } from '../game/data'
+import type { ShadowMood } from '../game/talk'
 
 export type Side = 'party' | 'enemy'
 export type Difficulty = 'easy' | 'normal' | 'hard'
-export type DemandKind = 'money' | 'item' | 'recruit'
+export type DemandKind = 'money' | 'item' | 'recruit' | 'group' | 'talk'
 export type Phase = 'player' | 'enemy' | 'holdup' | 'won' | 'lost' | 'escaped'
+
+export type EquipmentLoadout = Partial<Record<EquipSlot, string>>
+
+export interface PersonaProgress {
+  id: string
+  level: number
+  xp: number
+  skills: string[]
+}
+
+export interface ThiefProgress {
+  id: string
+  level: number
+  xp: number
+}
+
+export interface NegotiationRecord {
+  attempts: number
+  successes: number
+}
+
+export interface PendingLearn {
+  ownerUid: string
+  personaId: string
+  skillId: string
+  skillName: string
+}
 
 export interface Combatant {
   uid: string
@@ -46,10 +74,13 @@ export interface Combatant {
   personaAccent?: string
   personaGlyph?: string
   bonusSkills: string[]
+  loadout?: EquipmentLoadout
+  level: number
+  xp: number
 }
 
 export interface BattleEvent {
-  kind: 'damage' | 'heal' | 'miss' | 'weak' | 'crit' | 'resist' | 'null' | 'drain' | 'repel' | 'down' | 'one-more' | 'baton' | 'holdup' | 'all-out' | 'buff' | 'status' | 'guard' | 'item' | 'info' | 'win' | 'lose' | 'technical' | 'negotiate' | 'charge' | 'summon' | 'switch' | 'escape' | 'instant' | 'barrier' | 'counter' | 'gun'
+  kind: 'damage' | 'heal' | 'miss' | 'weak' | 'crit' | 'resist' | 'null' | 'drain' | 'repel' | 'down' | 'one-more' | 'baton' | 'holdup' | 'all-out' | 'buff' | 'status' | 'guard' | 'item' | 'info' | 'win' | 'lose' | 'technical' | 'negotiate' | 'charge' | 'summon' | 'switch' | 'escape' | 'instant' | 'barrier' | 'counter' | 'gun' | 'telegraph' | 'level-up' | 'learn'
   text: string
   targetUid?: string
   amount?: number
@@ -87,6 +118,15 @@ export interface BattleState {
   victoryYenAwarded?: boolean
   downShotUsed: boolean
   switchedUid?: string
+  negotiationHistory: Record<string, NegotiationRecord>
+  moods: Record<string, ShadowMood>
+  talkBonus: Record<string, number>
+  pendingTalkUid?: string
+  compendium: string[]
+  personaXp: Record<string, PersonaProgress>
+  thiefXp: Record<string, ThiefProgress>
+  xpAwarded?: boolean
+  pendingLearn?: PendingLearn
 }
 
 export type Action =
@@ -98,7 +138,8 @@ export type Action =
   | { type: 'baton'; targetUid: string }
   | { type: 'all-out' }
   | { type: 'spare' }
-  | { type: 'negotiate'; demand: DemandKind; targetUid: string }
+  | { type: 'negotiate'; demand: DemandKind; targetUid: string; answerId?: string }
+  | { type: 'learn-skill'; forgetSkillId?: string }
   | { type: 'switch'; personaId: string }
   | { type: 'escape' }
   | { type: 'analyze'; targetUid: string }
@@ -116,6 +157,10 @@ export interface CreateOptions {
   carry?: Record<string, { hp: number; sp: number }>
   items?: Record<string, number>
   recruited?: BattleState['recruited']
+  loadouts?: Record<string, EquipmentLoadout>
+  personaXp?: Record<string, PersonaProgress>
+  thiefXp?: Record<string, ThiefProgress>
+  compendium?: string[]
   /** When set, this string is the battle id. Otherwise the id is derived from the seed and roster. */
   id?: string
 }

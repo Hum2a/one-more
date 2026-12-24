@@ -24,6 +24,7 @@ const CATEGORY_BY_KIND: Record<BattleEvent['kind'], LogCategory> = {
   'one-more': 'pass', baton: 'pass',
   negotiate: 'negotiation',
   holdup: 'turn', info: 'turn', win: 'turn', lose: 'turn', escape: 'turn',
+  telegraph: 'status', 'level-up': 'status', learn: 'status',
 }
 
 export function categoryOf(kind: BattleEvent['kind']): LogCategory {

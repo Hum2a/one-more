@@ -96,21 +96,54 @@ describe('save format', () => {
   })
 
   it('migrates a schema 1 document and keeps the captured wallet', () => {
-    const current = JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-3', muted: '0' }))) as Record<string, unknown>
-    const settings = { ...(current.settings as Record<string, unknown>) }
-    delete settings.audio
-    const legacy: Record<string, unknown> = { ...current, schemaVersion: 1, settings }
-    delete legacy.checksum
-    legacy.checksum = fnv1a(canonicalize(legacy))
+    const sealed = fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-3', muted: '0' })
+    const progress = {
+      bossId: sealed.progress.bossId,
+      difficulty: sealed.progress.difficulty,
+      mode: sealed.progress.mode,
+      team: sealed.progress.team,
+      wallet: { items: sealed.progress.wallet.items, yen: sealed.progress.wallet.yen },
+      wave: sealed.progress.wave,
+    }
+    const settings = { theme: 'persona-3' as const, muted: false, musicOn: false }
+    const body = { schemaVersion: 1, settings, progress, slots: [null, null, null], autosave: null }
+    const legacy = { ...body, checksum: fnv1a(canonicalize(body)) }
     const migrated = importSave(JSON.stringify(legacy))
-    expect(migrated.schemaVersion).toBe(2)
+    expect(migrated.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
     expect(migrated.settings.theme).toBe('persona-3')
     expect(migrated.settings.muted).toBe(false)
     expect(migrated.settings.audio).toEqual(defaultAudioSettings())
     expect(migrated.progress.wallet.yen).toBe(8800)
+    expect(migrated.progress.wallet.loadouts).toEqual({})
+    expect(migrated.progress.compendium).toEqual([])
     expect(importSave(exportSave(migrated)).settings.audio.sfx.volume).toBe(1)
     legacy.checksum = '00000000'
     expect(() => importSave(JSON.stringify(legacy))).toThrow(/checksum/)
+  })
+
+  it('migrates a schema 2 document into equipment and XP fields', () => {
+    const sealed = fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-4', muted: '1' })
+    const progress = {
+      bossId: sealed.progress.bossId,
+      difficulty: sealed.progress.difficulty,
+      mode: sealed.progress.mode,
+      team: sealed.progress.team,
+      wallet: { items: sealed.progress.wallet.items, yen: sealed.progress.wallet.yen },
+      wave: sealed.progress.wave,
+    }
+    const body = {
+      schemaVersion: 2,
+      settings: sealed.settings,
+      progress,
+      slots: [null, null, null],
+      autosave: null,
+    }
+    const legacy = { ...body, checksum: fnv1a(canonicalize(body)) }
+    const migrated = importSave(JSON.stringify(legacy))
+    expect(migrated.schemaVersion).toBe(3)
+    expect(migrated.progress.thiefXp).toEqual({})
+    expect(migrated.progress.personaXp).toEqual({})
+    expect(migrated.settings.muted).toBe(true)
   })
 
   it('checksums the canonical body', () => {

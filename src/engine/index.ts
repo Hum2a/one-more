@@ -16,11 +16,15 @@ export {
 } from './affinity'
 export { skillCosts } from './skills'
 export { escapeChance } from './turn'
-export { negotiationChance, demandYen } from './negotiation'
-export { chooseEnemyAction, performEnemyTurn } from './ai'
+export { negotiationChance, demandYen, groupYen, negotiationTables, moodOf } from './negotiation'
+export { chooseEnemyAction, dataEnemyPolicy, performEnemyTurn } from './ai'
+export type { EnemyPolicy } from './ai'
 export { randomEnemyTeam } from './rng'
-export { buyItem, defaultWallet, normalizeWallet } from './wallet'
+export { buyItem, defaultWallet, equipItem, normalizeWallet, sellItem, shopStock, unequipItem } from './wallet'
 export type { Wallet } from './wallet'
+export { compareGear } from './equipment'
+export { awardBattleXp, battleXpFor, resolveLearn, xpToNext } from './xp'
+export { bossScriptOf } from './boss'
 export type {
   Action,
   BattleEvent,
@@ -28,6 +32,7 @@ export type {
   Combatant,
   CreateOptions,
   DemandKind,
+  EquipmentLoadout,
   Difficulty,
   Phase,
   Side,

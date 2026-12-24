@@ -3,7 +3,7 @@
  * a list of integer choices. No randomness lives here: the choices come from
  * fast-check (seeded) or from literals, so runs are reproducible.
  */
-import { ITEMS, PARTY, SHADOWS, SKILLS } from '../game/data'
+import { CONSUMABLES, PARTY, SHADOWS, SKILLS } from '../game/data'
 import { activeCombatant, applyAction, createBattle, living, performEnemyTurn } from './index'
 import type { Action, BattleEvent, BattleState, CreateOptions, Difficulty } from './index'
 
@@ -26,7 +26,7 @@ export function candidateActions(state: BattleState): Action[] {
   const out: Action[] = []
   if (state.phase === 'holdup') {
     out.push({ type: 'all-out' }, { type: 'spare' })
-    for (const foe of foes) for (const demand of ['money', 'item', 'recruit'] as const) out.push({ type: 'negotiate', demand, targetUid: foe.uid })
+    for (const foe of foes) for (const demand of ['money', 'item', 'recruit', 'group', 'talk'] as const) out.push({ type: 'negotiate', demand, targetUid: foe.uid })
     return out
   }
   if (state.phase !== 'player') return out
@@ -41,7 +41,8 @@ export function candidateActions(state: BattleState): Action[] {
     else out.push({ type: 'skill', skillId: id, targetUid: actor.uid })
   }
   out.push({ type: 'guard' }, { type: 'escape' })
-  for (const item of ITEMS) for (const ally of state.party) out.push({ type: 'item', itemId: item.id, targetUid: ally.uid })
+  for (const item of CONSUMABLES) for (const ally of state.party) out.push({ type: 'item', itemId: item.id, targetUid: ally.uid })
+  if (state.pendingLearn) out.push({ type: 'learn-skill' }, { type: 'learn-skill', forgetSkillId: state.pendingLearn.skillId })
   if (state.pendingOneMore) for (const ally of allies) out.push({ type: 'baton', targetUid: ally.uid })
   for (const persona of actor.personaStock ?? []) out.push({ type: 'switch', personaId: persona.id })
   return out

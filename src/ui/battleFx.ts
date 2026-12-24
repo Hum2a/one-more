@@ -18,7 +18,7 @@ export function sfxForEvents(events: BattleEvent[]): Sfx | null {
   if (kinds.has('heal')) return 'heal'
   if (kinds.has('negotiate')) return 'heal'
   if (kinds.has('summon')) return 'summon'
-  if (kinds.has('charge')) return 'buff'
+  if (kinds.has('charge') || kinds.has('telegraph') || kinds.has('level-up')) return 'buff'
   if (kinds.has('buff') || kinds.has('barrier') || kinds.has('counter')) return 'buff'
   if (kinds.has('down')) return 'down'
   if (kinds.has('damage')) return 'hit'
@@ -59,13 +59,16 @@ export function animFromEvents(events: BattleEvent[], nextKey: () => number): An
 }
 
 export function bannerFromEvents(events: BattleEvent[]): string | null {
-  const big = events.find((e) => ['one-more', 'baton', 'holdup', 'all-out', 'negotiate', 'charge', 'summon'].includes(e.kind))
+  const big = events.find((e) => ['one-more', 'baton', 'holdup', 'all-out', 'negotiate', 'charge', 'telegraph', 'summon', 'level-up', 'learn'].includes(e.kind))
   if (!big) return null
   if (big.kind === 'one-more') return 'ONE MORE!'
   if (big.kind === 'baton') return 'BATON PASS!'
   if (big.kind === 'holdup') return 'HOLD UP!'
   if (big.kind === 'negotiate') return 'NEGOTIATION!'
   if (big.kind === 'charge') return 'CHARGED!'
+  if (big.kind === 'telegraph') return 'TELEGRAPH!'
+  if (big.kind === 'level-up') return 'LEVEL UP!'
+  if (big.kind === 'learn') return 'NEW SKILL!'
   if (big.kind === 'summon') return 'REINFORCEMENTS!'
   return 'ALL-OUT ATTACK!'
 }

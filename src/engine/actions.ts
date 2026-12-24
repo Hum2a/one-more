@@ -1,20 +1,59 @@
-import { ITEMS, SHADOW_BY_ID, SKILLS, type Skill } from '../game/data'
+import { CONSUMABLES, ITEM_BY_ID, ITEMS, SKILLS, UNIT_BY_ID, type Skill } from '../game/data'
+import { TALK_PROMPTS } from '../game/talk'
 import { forcedAilmentAction } from './ailments'
 import { analyzeTarget } from './affinity'
 import { formatYen } from './format'
 import { pushLog } from './log'
-import { demandYen, negotiationChance } from './negotiation'
+import { demandYen, groupYen, moodOf, negotiationChance, reactionCopy } from './negotiation'
 import { personaFromShadow } from './combatants'
 import { switchPersona } from './persona'
 import { rng } from './rng'
 import { activeCombatant, findCombatant, living } from './selectors'
 import { GUN_ATTACK, BASIC_ATTACK, executeSkill, payCost } from './skills'
 import { advanceTurn, afterAction, escapeChance } from './turn'
-import type { Action, BattleEvent, BattleState } from './types'
+import { resolveLearn } from './xp'
+import type { Action, BattleEvent, BattleState, Combatant } from './types'
+
+function noteHistory(state: BattleState, target: Combatant, success: boolean) {
+  const current = state.negotiationHistory[target.defId] ?? { attempts: 0, successes: 0 }
+  current.attempts += 1
+  if (success) current.successes += 1
+  state.negotiationHistory[target.defId] = current
+}
+
+function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combatant, target: Combatant) {
+  const owner = state.party.find((member) => member.defId === 'joker' && member.hp > 0) ?? actor
+  const candidates = target.skills.filter((skillId) => !owner.skills.includes(skillId) && SKILLS[skillId]?.kind !== 'charge')
+  const joker = state.party.find((member) => member.defId === 'joker')
+  if (joker?.personaStock && !joker.personaStock.some((persona) => persona.id === target.defId) && !state.recruited.some((card) => card.shadowId === target.defId)) {
+    const skillId = candidates[0] ?? target.skills[0]
+    joker.personaStock.push(personaFromShadow(UNIT_BY_ID[target.defId]))
+    state.recruited.push({ shadowId: target.defId, shadowName: target.name, skillId, ownerDefId: 'joker' })
+    if (!state.compendium.includes(target.defId)) state.compendium.push(target.defId)
+    pushLog(state, events, { kind: 'negotiate', text: `${target.name} joins Joker's Persona stock! Switch to it from the Persona menu.`, targetUid: target.uid })
+    return
+  }
+  if (candidates.length && !state.recruited.some((card) => card.shadowId === target.defId)) {
+    const skillId = candidates[Math.floor(rng(state) * candidates.length)]
+    owner.skills.push(skillId)
+    owner.bonusSkills.push(skillId)
+    state.recruited.push({ shadowId: target.defId, shadowName: target.name, skillId, ownerDefId: owner.defId })
+    if (!state.compendium.includes(target.defId)) state.compendium.push(target.defId)
+    pushLog(state, events, { kind: 'negotiate', text: `${target.name} becomes a Persona card! ${owner.name} gains ${SKILLS[skillId].name} for this run.`, targetUid: target.uid })
+    return
+  }
+  const yen = demandYen(state, target)
+  state.stats.yenEarned += yen
+  pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power, so it leaves ¥${formatYen(yen)} instead.`, targetUid: target.uid, amount: yen })
+}
 
 export function applyAction(input: BattleState, action: Action): { state: BattleState; events: BattleEvent[] } {
   const state = structuredClone(input)
   const events: BattleEvent[] = []
+  if (action.type === 'learn-skill') {
+    resolveLearn(state, events, action.forgetSkillId)
+    return { state, events }
+  }
   if (state.phase === 'won' || state.phase === 'lost' || state.phase === 'escaped') return { state, events }
   const actor = activeCombatant(state)
 
@@ -34,49 +73,64 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
     } else if (action.type === 'negotiate') {
       const target = findCombatant(state, action.targetUid)
       if (!target || target.side !== 'enemy' || target.boss || target.hp <= 0 || target.fled) return { state, events }
+      if (action.demand === 'talk') {
+        const personality = target.personality ?? 'gloomy'
+        const prompt = TALK_PROMPTS[personality]
+        const answer = prompt.answers.find((entry) => entry.id === action.answerId)
+        if (!answer) {
+          state.pendingTalkUid = target.uid
+          pushLog(state, events, { kind: 'negotiate', text: `${target.name}: ${prompt.question}`, targetUid: target.uid })
+          return { state, events }
+        }
+        state.moods[target.uid] = answer.mood
+        state.talkBonus[target.uid] = (state.talkBonus[target.uid] ?? 0) + answer.chanceDelta
+        state.pendingTalkUid = undefined
+        pushLog(state, events, { kind: 'negotiate', text: answer.reply, targetUid: target.uid })
+        return { state, events }
+      }
       const chance = negotiationChance(state, target, action.demand)
       if (rng(state) < chance) {
         state.stats.negotiationsWon++
-        target.fled = true
-        target.down = false
-        if (action.demand === 'money') {
-          const yen = Math.round(demandYen(state, target) * (0.85 + rng(state) * 0.45))
+        noteHistory(state, target, true)
+        if (action.demand === 'group') {
+          const yen = Math.round(groupYen(state) * (0.85 + rng(state) * 0.45))
           state.stats.yenEarned += yen
-          pushLog(state, events, { kind: 'negotiate', text: `${target.name} hands over ¥${formatYen(yen)} and slips away.`, targetUid: target.uid, amount: yen })
-        } else if (action.demand === 'item') {
-          const loot = ['medicine', 'medicine', 'snuff-soul', 'amrita-soda', 'life-ointment', 'soul-food', 'revival-bead']
-          const itemId = loot[Math.floor(rng(state) * loot.length)]
-          state.items[itemId] = (state.items[itemId] ?? 0) + 1
-          const item = ITEMS.find((i) => i.id === itemId)
-          pushLog(state, events, { kind: 'negotiate', text: `${target.name} gives up a ${item?.name ?? 'gift'} and slips away.`, targetUid: target.uid })
+          for (const enemy of living(state.enemies)) {
+            if (enemy.boss) continue
+            enemy.fled = true
+            enemy.down = false
+          }
+          pushLog(state, events, { kind: 'negotiate', text: `The pack folds. They leave ¥${formatYen(yen)} and scatter.`, amount: yen })
         } else {
-          const owner = state.party.find((member) => member.defId === 'joker' && member.hp > 0) ?? actor
-          const candidates = target.skills.filter((skillId) => !owner.skills.includes(skillId) && SKILLS[skillId]?.kind !== 'charge')
-          const joker = state.party.find((member) => member.defId === 'joker')
-          if (joker?.personaStock && !joker.personaStock.some((persona) => persona.id === target.defId) && !state.recruited.some((card) => card.shadowId === target.defId)) {
-            const skillId = candidates[0] ?? target.skills[0]
-            joker.personaStock.push(personaFromShadow(SHADOW_BY_ID[target.defId]))
-            state.recruited.push({ shadowId: target.defId, shadowName: target.name, skillId, ownerDefId: 'joker' })
-            pushLog(state, events, { kind: 'negotiate', text: `${target.name} joins Joker's Persona stock! Switch to it from the Persona menu.`, targetUid: target.uid })
-          } else if (candidates.length && !state.recruited.some((card) => card.shadowId === target.defId)) {
-            const skillId = candidates[Math.floor(rng(state) * candidates.length)]
-            owner.skills.push(skillId)
-            owner.bonusSkills.push(skillId)
-            state.recruited.push({ shadowId: target.defId, shadowName: target.name, skillId, ownerDefId: owner.defId })
-            pushLog(state, events, { kind: 'negotiate', text: `${target.name} becomes a Persona card! ${owner.name} gains ${SKILLS[skillId].name} for this run.`, targetUid: target.uid })
-          } else {
-            const yen = demandYen(state, target)
+          target.fled = true
+          target.down = false
+          if (action.demand === 'money') {
+            const yen = Math.round(demandYen(state, target) * (0.85 + rng(state) * 0.45))
             state.stats.yenEarned += yen
-            pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power, so it leaves ¥${formatYen(yen)} instead.`, targetUid: target.uid, amount: yen })
+            pushLog(state, events, { kind: 'negotiate', text: `${target.name} hands over ¥${formatYen(yen)} and slips away. ${reactionCopy(target, 'money')}`, targetUid: target.uid, amount: yen })
+          } else if (action.demand === 'item') {
+            const loot = CONSUMABLES.map((item) => item.id)
+            const itemId = loot[Math.floor(rng(state) * loot.length)]
+            state.items[itemId] = (state.items[itemId] ?? 0) + 1
+            const item = ITEMS.find((i) => i.id === itemId)
+            pushLog(state, events, { kind: 'negotiate', text: `${target.name} gives up a ${item?.name ?? 'gift'} and slips away. ${reactionCopy(target, 'item')}`, targetUid: target.uid })
+          } else {
+            pushLog(state, events, { kind: 'negotiate', text: reactionCopy(target, 'recruit'), targetUid: target.uid })
+            recruitShadow(state, events, actor, target)
           }
         }
         for (const enemy of living(state.enemies)) enemy.down = false
         advanceTurn(state, events)
         return { state, events }
       }
-      pushLog(state, events, { kind: 'negotiate', text: `${target.name} refuses! The shadows scramble up angry.`, targetUid: target.uid })
+      noteHistory(state, target, false)
+      pushLog(state, events, { kind: 'negotiate', text: `${target.name} refuses! The shadows scramble up angry. ${reactionCopy(target, 'refuse')}`, targetUid: target.uid })
       for (const enemy of living(state.enemies)) enemy.down = false
-      if (target.personality === 'irritable') target.buffs.atk = { stage: 1, turns: 3 }
+      if (target.personality === 'irritable' || moodOf(state, target) === 'angry') target.buffs.atk = { stage: 1, turns: 3 }
+      if (target.personality === 'timid' && rng(state) < 0.2) {
+        target.fled = true
+        pushLog(state, events, { kind: 'negotiate', text: `${target.name} panics and flees!`, targetUid: target.uid })
+      }
       const freeTurns = living(state.enemies).map((enemy) => enemy.uid)
       state.queue.splice(state.queueIndex + 1, 0, ...freeTurns)
       advanceTurn(state, events)
@@ -150,33 +204,34 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
 
   if (action.type === 'item') {
     if ((state.items[action.itemId] ?? 0) <= 0) return { state, events }
+    const def = ITEM_BY_ID[action.itemId]
+    if (!def || (def.category !== 'consumable' && def.category !== 'ammo')) return { state, events }
     const target = findCombatant(state, action.targetUid)
     if (!target) return { state, events }
     state.items[action.itemId]--
-    if (action.itemId === 'medicine') {
-      const amount = Math.min(target.maxHp - target.hp, 120)
-      target.hp += amount
-      pushLog(state, events, { kind: 'item', text: `${actor.name} uses Medicine on ${target.name} (+${amount} HP).`, targetUid: target.uid, amount })
-    } else if (action.itemId === 'snuff-soul') {
-      const amount = Math.min(target.maxSp - target.sp, 50)
-      target.sp += amount
-      pushLog(state, events, { kind: 'item', text: `${actor.name} uses Snuff Soul on ${target.name} (+${amount} SP).`, targetUid: target.uid, amount })
-    } else if (action.itemId === 'revival-bead') {
+    if (def.reload) {
+      const amount = Math.min(def.reload, target.maxAmmo - target.ammo)
+      target.ammo += amount
+      pushLog(state, events, { kind: 'item', text: `${actor.name} reloads ${target.name} with ${def.name} (+${amount} ammo).`, targetUid: target.uid, amount })
+    } else if (def.revive) {
       target.hp = Math.max(target.hp, Math.round(target.maxHp / 2))
       target.down = false
-      pushLog(state, events, { kind: 'item', text: `${actor.name} revives ${target.name} with a Revival Bead!`, targetUid: target.uid })
-    }
-    else if (action.itemId === 'amrita-soda') {
+      pushLog(state, events, { kind: 'item', text: `${actor.name} revives ${target.name} with a ${def.name}!`, targetUid: target.uid })
+    } else if (def.cure) {
       target.status = undefined
-      pushLog(state, events, { kind: 'item', text: `${actor.name} uses Amrita Soda on ${target.name}; the ailment clears.`, targetUid: target.uid })
-    } else if (action.itemId === 'life-ointment') {
+      pushLog(state, events, { kind: 'item', text: `${actor.name} uses ${def.name} on ${target.name}; the ailment clears.`, targetUid: target.uid })
+    } else if (def.fullHeal) {
       const amount = target.maxHp - target.hp
       target.hp = target.maxHp
-      pushLog(state, events, { kind: 'item', text: `${actor.name} uses Life Ointment on ${target.name} (+${amount} HP).`, targetUid: target.uid, amount })
-    } else if (action.itemId === 'soul-food') {
-      const amount = Math.min(target.maxSp - target.sp, 100)
+      pushLog(state, events, { kind: 'item', text: `${actor.name} uses ${def.name} on ${target.name} (+${amount} HP).`, targetUid: target.uid, amount })
+    } else if (def.healHp) {
+      const amount = Math.min(target.maxHp - target.hp, def.healHp)
+      target.hp += amount
+      pushLog(state, events, { kind: 'item', text: `${actor.name} uses ${def.name} on ${target.name} (+${amount} HP).`, targetUid: target.uid, amount })
+    } else if (def.healSp) {
+      const amount = Math.min(target.maxSp - target.sp, def.healSp)
       target.sp += amount
-      pushLog(state, events, { kind: 'item', text: `${actor.name} uses Soul Food on ${target.name} (+${amount} SP).`, targetUid: target.uid, amount })
+      pushLog(state, events, { kind: 'item', text: `${actor.name} uses ${def.name} on ${target.name} (+${amount} SP).`, targetUid: target.uid, amount })
     }
     afterAction(state, events, actor, false)
     return { state, events }

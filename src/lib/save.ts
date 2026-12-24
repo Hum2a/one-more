@@ -1,10 +1,11 @@
 import { normalizeWallet, type Wallet } from '../engine'
+import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { PARTY } from '../game/data'
 import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
 import { normalizeTheme, type ThemeId } from './theme'
 
 /** Current on-disk save schema. Bump only with a migration in `MIGRATIONS`. */
-export const SAVE_SCHEMA_VERSION = 2
+export const SAVE_SCHEMA_VERSION = 3
 export type SaveSchemaVersion = typeof SAVE_SCHEMA_VERSION
 
 export const SAVE_KEY = 'one-more:save'
@@ -38,6 +39,9 @@ export interface SaveProgress {
   difficulty: GameDifficulty
   bossId: BossId
   wave: number
+  personaXp: Record<string, PersonaProgress>
+  thiefXp: Record<string, ThiefProgress>
+  compendium: string[]
 }
 
 export interface SaveSlot {
@@ -95,6 +99,19 @@ const MIGRATIONS: Record<number, (raw: Loose) => Loose> = {
       settings: { ...previous, audio: previous.audio ?? defaultAudioSettings() },
     }
   },
+  2: (raw) => {
+    const previous = asLoose(raw.progress) ?? {}
+    return {
+      ...raw,
+      schemaVersion: 3,
+      progress: {
+        ...previous,
+        personaXp: previous.personaXp ?? {},
+        thiefXp: previous.thiefXp ?? {},
+        compendium: previous.compendium ?? [],
+      },
+    }
+  },
 }
 
 export function defaultProgress(): SaveProgress {
@@ -105,6 +122,9 @@ export function defaultProgress(): SaveProgress {
     difficulty: 'normal',
     bossId: 'satan',
     wave: 1,
+    personaXp: {},
+    thiefXp: {},
+    compendium: [],
   }
 }
 
@@ -116,7 +136,14 @@ function cloneProgress(progress: SaveProgress): SaveProgress {
   return {
     ...progress,
     team: [...progress.team],
-    wallet: { yen: progress.wallet.yen, items: { ...progress.wallet.items } },
+    wallet: {
+      yen: progress.wallet.yen,
+      items: { ...progress.wallet.items },
+      loadouts: Object.fromEntries(Object.entries(progress.wallet.loadouts ?? {}).map(([id, loadout]) => [id, { ...loadout }])),
+    },
+    personaXp: structuredClone(progress.personaXp ?? {}),
+    thiefXp: structuredClone(progress.thiefXp ?? {}),
+    compendium: [...progress.compendium],
   }
 }
 
@@ -134,7 +161,37 @@ export function normalizeProgress(value: unknown): SaveProgress {
     difficulty: DIFFICULTIES.includes(raw.difficulty as GameDifficulty) ? raw.difficulty as GameDifficulty : fallback.difficulty,
     bossId: BOSSES.includes(raw.bossId as BossId) ? raw.bossId as BossId : fallback.bossId,
     wave: typeof raw.wave === 'number' && Number.isFinite(raw.wave) ? Math.max(1, Math.floor(raw.wave)) : 1,
+    personaXp: normalizePersonaXp(raw.personaXp),
+    thiefXp: normalizeThiefXp(raw.thiefXp),
+    compendium: Array.isArray(raw.compendium) ? raw.compendium.filter((id): id is string => typeof id === 'string') : [],
   }
+}
+
+function normalizePersonaXp(value: unknown): Record<string, PersonaProgress> {
+  if (!value || typeof value !== 'object') return {}
+  const out: Record<string, PersonaProgress> = {}
+  for (const [id, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (!entry || typeof entry !== 'object') continue
+    const raw = entry as Partial<PersonaProgress>
+    const level = typeof raw.level === 'number' ? Math.max(1, Math.floor(raw.level)) : 1
+    const xp = typeof raw.xp === 'number' ? Math.max(0, Math.floor(raw.xp)) : 0
+    const skills = Array.isArray(raw.skills) ? raw.skills.filter((skill): skill is string => typeof skill === 'string') : []
+    out[id] = { id, level, xp, skills }
+  }
+  return out
+}
+
+function normalizeThiefXp(value: unknown): Record<string, ThiefProgress> {
+  if (!value || typeof value !== 'object') return {}
+  const out: Record<string, ThiefProgress> = {}
+  for (const [id, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (!entry || typeof entry !== 'object') continue
+    const raw = entry as Partial<ThiefProgress>
+    const level = typeof raw.level === 'number' ? Math.max(1, Math.floor(raw.level)) : 1
+    const xp = typeof raw.xp === 'number' ? Math.max(0, Math.floor(raw.xp)) : 0
+    out[id] = { id, level, xp }
+  }
+  return out
 }
 
 export function normalizeSettings(value: unknown): SaveSettings {
@@ -215,8 +272,9 @@ export function parseDocument(value: unknown): SaveDocument {
   const declared = current.schemaVersion
   if (typeof declared !== 'number' || !Number.isInteger(declared) || declared < 1) throw new SaveError('Save has no schemaVersion.')
   let version = declared
+  if (declared > SAVE_SCHEMA_VERSION) throw new SaveError(`Save schema ${String(declared)} is newer than this app.`)
+  verifyChecksum(current, declared)
   while (version < SAVE_SCHEMA_VERSION) {
-    verifyChecksum(current, version)
     const step = MIGRATIONS[version]
     if (!step) throw new SaveError(`No migration from save schema ${version}.`)
     const next = asLoose(step(current))
@@ -227,7 +285,6 @@ export function parseDocument(value: unknown): SaveDocument {
     version = nextVersion
   }
   if (version !== SAVE_SCHEMA_VERSION) throw new SaveError(`Save schema ${String(version)} is newer than this app.`)
-  if (declared === SAVE_SCHEMA_VERSION) verifyChecksum(current, version)
   return seal(documentBody(current))
 }
 
@@ -238,17 +295,52 @@ function verifyChecksum(raw: Loose, version: number) {
   if (fnv1a(canonicalize(body)) !== checksum) throw new SaveError('Save checksum does not match.')
 }
 
-/** Body hashed by schema 1. Bus levels are not part of that checksum. */
-function legacyChecksumBody(raw: Loose, version: number) {
-  if (version !== 1) throw new SaveError(`No checksum rules for save schema ${version}.`)
-  const slotsRaw = Array.isArray(raw.slots) ? raw.slots : []
+function progressV2(value: unknown) {
+  const progress = normalizeProgress(value)
   return {
-    schemaVersion: 1,
-    settings: legacySettings(raw.settings),
-    progress: normalizeProgress(raw.progress),
-    slots: Array.from({ length: SLOT_COUNT }, (_, index) => normalizeSlot(slotsRaw[index])),
-    autosave: normalizeSlot(raw.autosave),
+    bossId: progress.bossId,
+    difficulty: progress.difficulty,
+    mode: progress.mode,
+    team: progress.team,
+    wallet: { items: progress.wallet.items, yen: progress.wallet.yen },
+    wave: progress.wave,
   }
+}
+
+/** Body hashed by an older schema. New fields must not be part of that checksum. */
+function legacyChecksumBody(raw: Loose, version: number) {
+  const slotsRaw = Array.isArray(raw.slots) ? raw.slots : []
+  if (version === 1) {
+    return {
+      schemaVersion: 1,
+      settings: legacySettings(raw.settings),
+      progress: progressV2(raw.progress),
+      slots: Array.from({ length: SLOT_COUNT }, (_, index) => {
+        const slot = normalizeSlot(slotsRaw[index])
+        return slot ? { savedAt: slot.savedAt, progress: progressV2(slot.progress) } : null
+      }),
+      autosave: (() => {
+        const slot = normalizeSlot(raw.autosave)
+        return slot ? { savedAt: slot.savedAt, progress: progressV2(slot.progress) } : null
+      })(),
+    }
+  }
+  if (version === 2) {
+    return {
+      schemaVersion: 2,
+      settings: normalizeSettings(raw.settings),
+      progress: progressV2(raw.progress),
+      slots: Array.from({ length: SLOT_COUNT }, (_, index) => {
+        const slot = normalizeSlot(slotsRaw[index])
+        return slot ? { savedAt: slot.savedAt, progress: progressV2(slot.progress) } : null
+      }),
+      autosave: (() => {
+        const slot = normalizeSlot(raw.autosave)
+        return slot ? { savedAt: slot.savedAt, progress: progressV2(slot.progress) } : null
+      })(),
+    }
+  }
+  throw new SaveError(`No checksum rules for save schema ${version}.`)
 }
 
 function documentBody(raw: Loose): Omit<SaveDocument, 'checksum'> {

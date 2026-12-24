@@ -5,7 +5,7 @@ import { useSession } from '../../ui/SessionProvider'
 import { Shop } from '../shop/Shop'
 
 export function ResultsPanel() {
-  const { battle, mode, wave, bossId, theme, wallet, buy, startBattle, setScreen, shareNote, setShareNote, markAutosave } = useSession()
+  const { battle, mode, wave, bossId, theme, wallet, buy, sell, equip, unequip, team, startBattle, setScreen, shareNote, setShareNote, markAutosave, doAction } = useSession()
   if (!battle) return null
   const nextWave = () => {
     markAutosave()
@@ -26,7 +26,17 @@ export function ResultsPanel() {
         <div><dt>All-Out Attacks</dt><dd>{battle.stats.allOuts}</dd></div>
         {mode === 'waves' && <div><dt>Wave reached</dt><dd>{wave}</dd></div>}
         <div><dt>Yen earned</dt><dd>¥{battle.stats.yenEarned.toLocaleString()}</dd></div>
+        {battle.party[0] && <div><dt>{battle.party[0].name} Lv</dt><dd>{battle.thiefXp[battle.party[0].defId]?.level ?? battle.party[0].level}</dd></div>}
       </dl>
+      {battle.pendingLearn && (
+        <div className="learn-box" data-kbd-list="">
+          <p>{battle.pendingLearn.skillName} is ready. Pick a skill to forget, or skip.</p>
+          {(battle.personaXp[battle.pendingLearn.personaId]?.skills ?? []).map((skillId) => (
+            <button key={skillId} type="button" className="command" data-kbd-item onClick={() => doAction({ type: 'learn-skill', forgetSkillId: skillId })}>Forget {skillId}</button>
+          ))}
+          <button type="button" className="command" data-kbd-item onClick={() => doAction({ type: 'learn-skill' })}>Skip</button>
+        </div>
+      )}
       <div className="command-row">
         {battle.phase === 'won' && mode === 'waves' && <button type="button" className="command primary" data-kbd-primary onClick={nextWave}>Wave {wave + 1} →<KeyHint>Enter</KeyHint></button>}
         <button type="button" className="command primary" data-kbd-primary={battle.phase === 'won' && mode === 'waves' ? undefined : ''} onClick={() => startBattle(mode, mode === 'waves' ? 1 : wave)}>Rematch{battle.phase === 'won' && mode === 'waves' ? null : <KeyHint>Enter</KeyHint>}</button>
@@ -45,7 +55,7 @@ export function ResultsPanel() {
         }}>Share result card</button>
       </div>
       {shareNote && <p className="hint-line" role="status">{shareNote}</p>}
-      <Shop wallet={wallet} onBuy={buy} />
+      <Shop wallet={wallet} wave={wave} team={team} onBuy={buy} onSell={sell} onEquip={equip} onUnequip={unequip} />
     </section>
   )
 }

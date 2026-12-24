@@ -7,7 +7,7 @@ export type Personality = 'timid' | 'gloomy' | 'upbeat' | 'irritable'
 export type ChargeKind = 'phys' | 'magic'
 
 /** Bump when skill, persona, shadow or item data changes. Stamped onto every battle. */
-export const CONTENT_VERSION = 'roster-1'
+export const CONTENT_VERSION = 'sim-2'
 
 export const ELEMENT_LABEL: Record<Element, string> = {
   phys: 'Physical', gun: 'Gun', fire: 'Fire', ice: 'Ice', elec: 'Electric', wind: 'Wind',
@@ -254,15 +254,82 @@ export const PERSONALITY_LABEL: Record<Personality, string> = {
 export const PARTY_BY_ID = Object.fromEntries(PARTY.map((u) => [u.id, u]))
 export const SHADOW_BY_ID = Object.fromEntries(SHADOWS.map((u) => [u.id, u]))
 
-export interface ItemDef { id: string; name: string; blurb: string; stock: number; price: number }
+export type EquipSlot = 'melee' | 'gun' | 'armour' | 'accessory'
+export type ItemCategory = 'consumable' | EquipSlot | 'ammo'
+
+export interface ItemDef {
+  id: string
+  name: string
+  blurb: string
+  stock: number
+  price: number
+  category: ItemCategory
+  stackLimit: number
+  slot?: EquipSlot
+  stats?: Partial<Stats>
+  hp?: number
+  sp?: number
+  passives?: string[]
+  ammo?: number
+  gunPower?: number
+  healHp?: number
+  healSp?: number
+  fullHeal?: boolean
+  revive?: boolean
+  cure?: boolean
+  reload?: number
+  unlockWave?: number
+  sell?: number
+}
+
+const consumable = (id: string, name: string, blurb: string, stock: number, price: number, extra: Partial<ItemDef> = {}): ItemDef => ({
+  id, name, blurb, stock, price, category: 'consumable', stackLimit: 12, sell: Math.round(price * 0.4), ...extra,
+})
+const gear = (id: string, name: string, slot: EquipSlot, blurb: string, price: number, extra: Partial<ItemDef> = {}): ItemDef => ({
+  id, name, blurb, stock: 0, price, category: slot, slot, stackLimit: 1, sell: Math.round(price * 0.5), ...extra,
+})
+
 export const ITEMS: ItemDef[] = [
-  { id: 'medicine', name: 'Medicine', blurb: 'Restores 120 HP to an ally.', stock: 3, price: 700 },
-  { id: 'snuff-soul', name: 'Snuff Soul', blurb: 'Restores 50 SP to an ally.', stock: 2, price: 1200 },
-  { id: 'revival-bead', name: 'Revival Bead', blurb: 'Revives a fallen ally at half HP.', stock: 1, price: 3000 },
-  { id: 'amrita-soda', name: 'Amrita Soda', blurb: 'Clears a status ailment from an ally.', stock: 1, price: 800 },
-  { id: 'life-ointment', name: 'Life Ointment', blurb: 'Fully restores HP to an ally.', stock: 0, price: 1800 },
-  { id: 'soul-food', name: 'Soul Food', blurb: 'Restores 100 SP to an ally.', stock: 0, price: 2400 },
+  consumable('medicine', 'Medicine', 'Restores 120 HP to an ally.', 3, 700, { healHp: 120 }),
+  consumable('snuff-soul', 'Snuff Soul', 'Restores 50 SP to an ally.', 2, 1200, { healSp: 50 }),
+  consumable('revival-bead', 'Revival Bead', 'Revives a fallen ally at half HP.', 1, 3000, { revive: true }),
+  consumable('amrita-soda', 'Amrita Soda', 'Clears a status ailment from an ally.', 1, 800, { cure: true }),
+  consumable('life-ointment', 'Life Ointment', 'Fully restores HP to an ally.', 0, 1800, { fullHeal: true }),
+  consumable('soul-food', 'Soul Food', 'Restores 100 SP to an ally.', 0, 2400, { healSp: 100 }),
+  { id: 'ammo-clip', name: 'Ammo Clip', blurb: 'Reloads 6 gun rounds for one ally.', stock: 1, price: 400, category: 'ammo', stackLimit: 20, reload: 6, sell: 160 },
+  gear('rebel-knife', 'Rebel Knife', 'melee', 'A light blade. +4 Strength.', 1800, { stats: { st: 4 }, unlockWave: 1 }),
+  gear('heavy-pipe', 'Heavy Pipe', 'melee', 'A crude pipe. +8 Strength, −2 Agility.', 3200, { stats: { st: 8, ag: -2 }, unlockWave: 2 }),
+  gear('starter-pistol', 'Starter Pistol', 'gun', 'A compact pistol. +6 gun power, +2 ammo.', 2200, { gunPower: 6, ammo: 2 }),
+  gear('riot-handgun', 'Riot Handgun', 'gun', 'A heavier frame. +14 gun power, +4 ammo.', 4800, { gunPower: 14, ammo: 4, unlockWave: 3 }),
+  gear('school-blazer', 'School Blazer', 'armour', 'Padded lining. +40 HP, +2 Endurance.', 2400, { hp: 40, stats: { en: 2 } }),
+  gear('metaverse-coat', 'Metaverse Coat', 'armour', 'Heavy coat. +90 HP, Resist Phys.', 5600, { hp: 90, stats: { en: 4 }, passives: ['counter'], unlockWave: 3 }),
+  gear('lucky-charm', 'Lucky Charm', 'accessory', 'A cheap charm. +4 Luck.', 1600, { stats: { lu: 4 } }),
+  gear('spell-ring', 'Spell Ring', 'accessory', 'A ring that eases spells. Spell Master.', 4200, { passives: ['spell-master'], stats: { ma: 3 }, unlockWave: 2 }),
 ]
+
+export const ITEM_BY_ID = Object.fromEntries(ITEMS.map((item) => [item.id, item]))
+export const CONSUMABLES = ITEMS.filter((item) => item.category === 'consumable' || item.category === 'ammo')
+export const EQUIPMENT = ITEMS.filter((item) => item.slot)
+
+/** Data-only example bosses. Not part of the licensed-art Shadow roster. */
+export const EXAMPLE_BOSSES: UnitDef[] = [
+  {
+    id: 'gilded-automaton', name: 'Gilded Automaton', role: 'Boss — scrapwork tyrant',
+    hp: 980, sp: 220, stats: { st: 40, ma: 22, en: 38, ag: 24, lu: 20 },
+    affinities: { phys: 'resist', gun: 'weak', elec: 'weak' },
+    skills: ['bash', 'sledgehammer', 'deathbound', 'charge', 'tarukaja'],
+    accent: '#c9a227', glyph: '⚙', personality: 'irritable', tier: 6, boss: true, passives: ['counter'],
+  },
+  {
+    id: 'pale-oracle', name: 'Pale Oracle', role: 'Boss — shifting veil',
+    hp: 1100, sp: 340, stats: { st: 24, ma: 42, en: 30, ag: 32, lu: 36 },
+    affinities: { bless: 'resist', curse: 'resist', nuke: 'weak' },
+    skills: ['kouha', 'eiha', 'megidola', 'concentrate', 'makarakarn', 'sukunda'],
+    accent: '#d1c4e9', glyph: '◇', personality: 'gloomy', tier: 6, boss: true, passives: ['angelic-grace'],
+  },
+]
+export const EXAMPLE_BOSS_BY_ID = Object.fromEntries(EXAMPLE_BOSSES.map((u) => [u.id, u]))
+export const UNIT_BY_ID: Record<string, UnitDef> = { ...SHADOW_BY_ID, ...EXAMPLE_BOSS_BY_ID }
 
 export const AILMENT_ELEMENT: Record<Ailment, Element> = { burn: 'fire', shock: 'elec', freeze: 'ice', dizzy: 'psy', sleep: 'psy', confuse: 'psy', fear: 'curse', despair: 'curse', rage: 'phys', brainwash: 'psy' }
 export const TECHNICAL_AGAINST: Record<Ailment, Element[]> = {
