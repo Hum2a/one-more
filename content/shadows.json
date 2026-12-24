@@ -1,0 +1,621 @@
+[
+  {
+    "id": "slime",
+    "name": "Slime",
+    "role": "Soft Magician ooze",
+    "hp": 180,
+    "sp": 55,
+    "stats": {
+      "st": 22,
+      "ma": 18,
+      "en": 22,
+      "ag": 20,
+      "lu": 18
+    },
+    "affinities": {
+      "fire": "weak",
+      "wind": "weak"
+    },
+    "skills": [
+      "lunge",
+      "eiha",
+      "sukunda"
+    ],
+    "accent": "#8bc34a",
+    "glyph": "●",
+    "personality": "timid",
+    "tier": 1,
+    "passives": [
+      "dodge-elec"
+    ]
+  },
+  {
+    "id": "jack-frost",
+    "name": "Jack Frost",
+    "role": "Cheerful Magician snow sprite",
+    "hp": 240,
+    "sp": 80,
+    "stats": {
+      "st": 20,
+      "ma": 34,
+      "en": 24,
+      "ag": 30,
+      "lu": 30
+    },
+    "affinities": {
+      "ice": "drain",
+      "fire": "weak"
+    },
+    "skills": [
+      "bufu",
+      "bufula",
+      "mabufu",
+      "concentrate"
+    ],
+    "accent": "#8be9fd",
+    "glyph": "☃",
+    "personality": "upbeat",
+    "tier": 1,
+    "passives": [
+      "dodge-fire"
+    ]
+  },
+  {
+    "id": "mothman",
+    "name": "Mothman",
+    "role": "Moon omen",
+    "hp": 280,
+    "sp": 70,
+    "stats": {
+      "st": 28,
+      "ma": 30,
+      "en": 26,
+      "ag": 34,
+      "lu": 28
+    },
+    "affinities": {
+      "elec": "null",
+      "gun": "weak"
+    },
+    "skills": [
+      "zio",
+      "zionga",
+      "mazio",
+      "sukunda"
+    ],
+    "accent": "#7e57c2",
+    "glyph": "☽",
+    "personality": "irritable",
+    "tier": 1,
+    "passives": []
+  },
+  {
+    "id": "diego",
+    "name": "Diego",
+    "role": "Emperor ice blade",
+    "hp": 230,
+    "sp": 85,
+    "stats": {
+      "st": 24,
+      "ma": 34,
+      "en": 26,
+      "ag": 30,
+      "lu": 28
+    },
+    "affinities": {
+      "ice": "resist",
+      "fire": "weak"
+    },
+    "skills": [
+      "bufu",
+      "bufula",
+      "dia"
+    ],
+    "accent": "#9be7ff",
+    "glyph": "❄",
+    "personality": "gloomy",
+    "tier": 1,
+    "passives": [
+      "resist-ice"
+    ]
+  },
+  {
+    "id": "black-frost",
+    "name": "Black Frost",
+    "role": "Foolish ice tyrant",
+    "hp": 330,
+    "sp": 80,
+    "stats": {
+      "st": 34,
+      "ma": 32,
+      "en": 30,
+      "ag": 26,
+      "lu": 24
+    },
+    "affinities": {
+      "ice": "drain",
+      "fire": "resist",
+      "bless": "weak"
+    },
+    "skills": [
+      "bufula",
+      "mabufu",
+      "eiha",
+      "tarukaja"
+    ],
+    "accent": "#37474f",
+    "glyph": "♚",
+    "personality": "irritable",
+    "tier": 2,
+    "passives": []
+  },
+  {
+    "id": "lucy",
+    "name": "Lucy",
+    "role": "Lovers inferno",
+    "hp": 250,
+    "sp": 90,
+    "stats": {
+      "st": 22,
+      "ma": 38,
+      "en": 24,
+      "ag": 30,
+      "lu": 30
+    },
+    "affinities": {
+      "fire": "drain",
+      "ice": "weak",
+      "wind": "weak"
+    },
+    "skills": [
+      "agi",
+      "agilao",
+      "maragi",
+      "rakunda",
+      "brain-jack",
+      "evil-touch"
+    ],
+    "accent": "#ff5a3c",
+    "glyph": "♥",
+    "personality": "upbeat",
+    "tier": 2,
+    "passives": []
+  },
+  {
+    "id": "cendrillon",
+    "name": "Cendrillon",
+    "role": "Faith glass dancer",
+    "hp": 320,
+    "sp": 95,
+    "stats": {
+      "st": 30,
+      "ma": 36,
+      "en": 28,
+      "ag": 34,
+      "lu": 32
+    },
+    "affinities": {
+      "bless": "null",
+      "curse": "weak",
+      "elec": "weak"
+    },
+    "skills": [
+      "kouha",
+      "kouga",
+      "cleave",
+      "dia",
+      "hama"
+    ],
+    "accent": "#ffe082",
+    "glyph": "✦",
+    "personality": "gloomy",
+    "tier": 3,
+    "passives": []
+  },
+  {
+    "id": "quetzalcoatl",
+    "name": "Quetzalcoatl",
+    "role": "Sun serpent",
+    "hp": 360,
+    "sp": 75,
+    "stats": {
+      "st": 36,
+      "ma": 32,
+      "en": 32,
+      "ag": 30,
+      "lu": 26
+    },
+    "affinities": {
+      "wind": "null",
+      "ice": "weak",
+      "fire": "resist"
+    },
+    "skills": [
+      "garula",
+      "magaru",
+      "assault-dive",
+      "rakunda"
+    ],
+    "accent": "#26a69a",
+    "glyph": "☀",
+    "personality": "gloomy",
+    "tier": 3,
+    "passives": []
+  },
+  {
+    "id": "gorokichi",
+    "name": "Gorokichi",
+    "role": "Chariot thunder punk",
+    "hp": 380,
+    "sp": 70,
+    "stats": {
+      "st": 38,
+      "ma": 28,
+      "en": 34,
+      "ag": 30,
+      "lu": 24
+    },
+    "affinities": {
+      "elec": "drain",
+      "wind": "weak"
+    },
+    "skills": [
+      "zionga",
+      "mazio",
+      "bash",
+      "tarukaja",
+      "taunt"
+    ],
+    "accent": "#ffd60a",
+    "glyph": "⚡",
+    "personality": "irritable",
+    "tier": 3,
+    "passives": []
+  },
+  {
+    "id": "loki",
+    "name": "Loki",
+    "role": "Fool in black armour",
+    "hp": 340,
+    "sp": 100,
+    "stats": {
+      "st": 32,
+      "ma": 40,
+      "en": 28,
+      "ag": 34,
+      "lu": 28
+    },
+    "affinities": {
+      "curse": "resist",
+      "bless": "repel",
+      "fire": "weak"
+    },
+    "skills": [
+      "eiga",
+      "eiha",
+      "cleave",
+      "concentrate"
+    ],
+    "accent": "#c62828",
+    "glyph": "♠",
+    "personality": "irritable",
+    "tier": 3,
+    "passives": []
+  },
+  {
+    "id": "necronomicon",
+    "name": "Necronomicon",
+    "role": "Hermit navigation cube",
+    "hp": 280,
+    "sp": 110,
+    "stats": {
+      "st": 20,
+      "ma": 36,
+      "en": 28,
+      "ag": 32,
+      "lu": 36
+    },
+    "affinities": {
+      "psy": "resist",
+      "wind": "weak"
+    },
+    "skills": [
+      "psi",
+      "psio",
+      "sukukaja",
+      "dia"
+    ],
+    "accent": "#69f0ae",
+    "glyph": "▣",
+    "personality": "upbeat",
+    "tier": 3,
+    "passives": [
+      "apt-pupil"
+    ]
+  },
+  {
+    "id": "ella",
+    "name": "Ella",
+    "role": "Empress musketeer",
+    "hp": 300,
+    "sp": 95,
+    "stats": {
+      "st": 28,
+      "ma": 34,
+      "en": 28,
+      "ag": 28,
+      "lu": 32
+    },
+    "affinities": {
+      "psy": "resist",
+      "nuke": "weak"
+    },
+    "skills": [
+      "psio",
+      "mapsi",
+      "rakunda",
+      "dia"
+    ],
+    "accent": "#c77dff",
+    "glyph": "✿",
+    "personality": "upbeat",
+    "tier": 3,
+    "passives": []
+  },
+  {
+    "id": "celestine",
+    "name": "Celestine",
+    "role": "Priestess reactor",
+    "hp": 310,
+    "sp": 115,
+    "stats": {
+      "st": 24,
+      "ma": 40,
+      "en": 30,
+      "ag": 32,
+      "lu": 32
+    },
+    "affinities": {
+      "nuke": "resist",
+      "psy": "weak",
+      "gun": "weak"
+    },
+    "skills": [
+      "freila",
+      "mafrei",
+      "media",
+      "concentrate",
+      "tetrakarn"
+    ],
+    "accent": "#3157ff",
+    "glyph": "⚛",
+    "personality": "gloomy",
+    "tier": 3,
+    "passives": [
+      "angelic-grace"
+    ]
+  },
+  {
+    "id": "pandora",
+    "name": "Pandora",
+    "role": "Hope in a box",
+    "hp": 300,
+    "sp": 105,
+    "stats": {
+      "st": 26,
+      "ma": 36,
+      "en": 28,
+      "ag": 34,
+      "lu": 30
+    },
+    "affinities": {
+      "wind": "resist",
+      "curse": "weak"
+    },
+    "skills": [
+      "garula",
+      "magaru",
+      "media",
+      "sukukaja"
+    ],
+    "accent": "#80deea",
+    "glyph": "✧",
+    "personality": "timid",
+    "tier": 3,
+    "passives": []
+  },
+  {
+    "id": "valjean",
+    "name": "Valjean",
+    "role": "Apostle of the lawless",
+    "hp": 400,
+    "sp": 60,
+    "stats": {
+      "st": 42,
+      "ma": 22,
+      "en": 36,
+      "ag": 32,
+      "lu": 26
+    },
+    "affinities": {
+      "phys": "resist",
+      "bless": "weak",
+      "wind": "weak"
+    },
+    "skills": [
+      "vicious-strike",
+      "sledgehammer",
+      "tarukaja"
+    ],
+    "accent": "#00838f",
+    "glyph": "⚔",
+    "personality": "irritable",
+    "tier": 4,
+    "passives": [
+      "counter"
+    ]
+  },
+  {
+    "id": "fafnir",
+    "name": "Fafnir",
+    "role": "Hermit dragon",
+    "hp": 430,
+    "sp": 80,
+    "stats": {
+      "st": 38,
+      "ma": 32,
+      "en": 40,
+      "ag": 24,
+      "lu": 24
+    },
+    "affinities": {
+      "nuke": "drain",
+      "ice": "weak",
+      "phys": "resist"
+    },
+    "skills": [
+      "freila",
+      "assault-dive",
+      "tarukaja",
+      "charge",
+      "makarakarn"
+    ],
+    "accent": "#bf360c",
+    "glyph": "▲",
+    "personality": "gloomy",
+    "tier": 4,
+    "passives": []
+  },
+  {
+    "id": "hereward",
+    "name": "Hereward",
+    "role": "Faith black mask",
+    "hp": 450,
+    "sp": 90,
+    "stats": {
+      "st": 40,
+      "ma": 34,
+      "en": 36,
+      "ag": 32,
+      "lu": 28
+    },
+    "affinities": {
+      "bless": "resist",
+      "curse": "weak",
+      "psy": "weak"
+    },
+    "skills": [
+      "kouga",
+      "kill-rush",
+      "charge",
+      "tarukaja"
+    ],
+    "accent": "#f2f2f2",
+    "glyph": "♛",
+    "personality": "irritable",
+    "tier": 4,
+    "passives": []
+  },
+  {
+    "id": "lucifer",
+    "name": "Lucifer",
+    "role": "Judgement morning star",
+    "hp": 480,
+    "sp": 120,
+    "stats": {
+      "st": 36,
+      "ma": 44,
+      "en": 36,
+      "ag": 30,
+      "lu": 32
+    },
+    "affinities": {
+      "bless": "drain",
+      "ice": "weak",
+      "elec": "weak"
+    },
+    "skills": [
+      "eigaon",
+      "megido",
+      "concentrate",
+      "tarunda"
+    ],
+    "accent": "#e8eaf6",
+    "glyph": "★",
+    "personality": "gloomy",
+    "tier": 4,
+    "passives": []
+  },
+  {
+    "id": "satanael",
+    "name": "Satanael",
+    "role": "Boss — rebellious angel",
+    "hp": 1350,
+    "sp": 999,
+    "stats": {
+      "st": 34,
+      "ma": 46,
+      "en": 38,
+      "ag": 36,
+      "lu": 38
+    },
+    "affinities": {
+      "curse": "drain",
+      "bless": "weak",
+      "phys": "resist"
+    },
+    "skills": [
+      "eigaon",
+      "eiha",
+      "dormina",
+      "concentrate",
+      "megidolaon",
+      "tarunda",
+      "mudoon",
+      "ghastly-wail"
+    ],
+    "accent": "#e60012",
+    "glyph": "♕",
+    "personality": "irritable",
+    "tier": 8,
+    "boss": true,
+    "passives": []
+  },
+  {
+    "id": "satan",
+    "name": "Satan",
+    "role": "Boss — shifting weakness",
+    "hp": 1500,
+    "sp": 999,
+    "stats": {
+      "st": 42,
+      "ma": 42,
+      "en": 40,
+      "ag": 34,
+      "lu": 34
+    },
+    "affinities": {
+      "ice": "drain",
+      "bless": "weak",
+      "phys": "resist",
+      "gun": "resist"
+    },
+    "skills": [
+      "megido",
+      "deathbound",
+      "bufula",
+      "kouga",
+      "tarunda",
+      "rakunda",
+      "mamudo",
+      "mahama",
+      "megidola"
+    ],
+    "accent": "#111111",
+    "glyph": "☠",
+    "personality": "gloomy",
+    "tier": 8,
+    "boss": true,
+    "passives": []
+  }
+]

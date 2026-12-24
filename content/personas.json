@@ -1,0 +1,174 @@
+[
+  {
+    "id": "arsene",
+    "name": "Arsène",
+    "role": "Curse / Physical",
+    "stats": {
+      "st": 32,
+      "ma": 34,
+      "en": 28,
+      "ag": 34,
+      "lu": 30
+    },
+    "affinities": {
+      "curse": "null",
+      "bless": "weak"
+    },
+    "skills": [
+      "eiha",
+      "eiga",
+      "cleave",
+      "double-fangs",
+      "dream-needle",
+      "sukunda"
+    ],
+    "passives": [
+      "apt-pupil"
+    ],
+    "accent": "#e60012",
+    "glyph": "♠"
+  },
+  {
+    "id": "slime",
+    "name": "Slime",
+    "role": "Physical / Curse",
+    "stats": {
+      "st": 24,
+      "ma": 22,
+      "en": 28,
+      "ag": 22,
+      "lu": 20
+    },
+    "affinities": {
+      "fire": "weak",
+      "wind": "weak"
+    },
+    "skills": [
+      "lunge",
+      "eiha",
+      "sukunda",
+      "bash"
+    ],
+    "passives": [
+      "regenerate-1"
+    ],
+    "accent": "#8bc34a",
+    "glyph": "●"
+  },
+  {
+    "id": "jack-frost",
+    "name": "Jack Frost",
+    "role": "Ice",
+    "stats": {
+      "st": 20,
+      "ma": 40,
+      "en": 28,
+      "ag": 32,
+      "lu": 30
+    },
+    "affinities": {
+      "ice": "drain",
+      "fire": "weak"
+    },
+    "skills": [
+      "bufu",
+      "bufula",
+      "mabufu",
+      "concentrate",
+      "dia"
+    ],
+    "passives": [
+      "dodge-fire"
+    ],
+    "accent": "#8be9fd",
+    "glyph": "☃"
+  },
+  {
+    "id": "mothman",
+    "name": "Mothman",
+    "role": "Electric",
+    "stats": {
+      "st": 26,
+      "ma": 36,
+      "en": 26,
+      "ag": 38,
+      "lu": 32
+    },
+    "affinities": {
+      "elec": "resist",
+      "gun": "weak"
+    },
+    "skills": [
+      "zio",
+      "zionga",
+      "mazio",
+      "sukunda",
+      "sukukaja"
+    ],
+    "passives": [
+      "dodge-elec",
+      "invigorate-1"
+    ],
+    "accent": "#7e57c2",
+    "glyph": "☽"
+  },
+  {
+    "id": "black-frost",
+    "name": "Black Frost",
+    "role": "Ice / Curse",
+    "stats": {
+      "st": 36,
+      "ma": 36,
+      "en": 34,
+      "ag": 28,
+      "lu": 26
+    },
+    "affinities": {
+      "ice": "drain",
+      "fire": "resist",
+      "bless": "weak"
+    },
+    "skills": [
+      "bufula",
+      "mabufu",
+      "eiha",
+      "charge",
+      "tarukaja"
+    ],
+    "passives": [
+      "counter",
+      "arms-master"
+    ],
+    "accent": "#37474f",
+    "glyph": "♚"
+  },
+  {
+    "id": "loki",
+    "name": "Loki",
+    "role": "Curse / Bless",
+    "stats": {
+      "st": 34,
+      "ma": 42,
+      "en": 30,
+      "ag": 34,
+      "lu": 30
+    },
+    "affinities": {
+      "curse": "resist",
+      "bless": "repel",
+      "fire": "weak"
+    },
+    "skills": [
+      "eiha",
+      "eiga",
+      "cleave",
+      "concentrate",
+      "sukunda"
+    ],
+    "passives": [
+      "apt-pupil"
+    ],
+    "accent": "#c62828",
+    "glyph": "♠"
+  }
+]

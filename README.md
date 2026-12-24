@@ -33,18 +33,18 @@ Character sprites, portraits, All-Out cards, Persona stills and menu backgrounds
 - **Party of four** from eight Phantom Thieves (Joker, Skull, Panther, Mona, Fox, Queen, Noir, Crow), each with their initial Persona, real skills and affinities
 - **Difficulty** Easy / Normal / Hard — scales shadow stats and how eagerly the AI hunts weaknesses
 - **Arena UI** — team preview, inspect panels, affinity discovery (`???` → revealed), persistent battle log, idle motion, attack lunges, Persona apparitions, element FX and damage popups
-- **One More / Baton Pass / Hold Up / All-Out Attack** — knockdown chains, pass ranks, and finishers
+- **One More / Baton Pass / Hold Up / All-Out Attack** — knockdown chains, Baton ranks 1–3 (damage/heal bonus, SP discount, SP restore), All-Out scaling by standing thieves
 - **Negotiation** — demand yen, demand an item, or recruit a shadow as a Persona card for Joker; personalities and wounds change the odds
 - **Joker Wild Card** — switch Personas once per turn (stock grows from recruits); other Thieves keep a fixed Persona
 - **Guns & ammo**, **Down Shot**, **instant kill** (Hama/Mudo), **barriers**, **ailments** + Technicals, **passives**, accuracy/evasion, and chance-based escape (blocked on bosses)
 - **Yen wallet + item shop** persisted on-device (Medicine, Snuff Soul, Revival Bead, Amrita Soda, Life Ointment, Soul Food)
-- **Themes** — Persona 5 (default), Persona 3 moonlight, Persona 4 TV yellow — menus, banners, sound voicings and battle groove follow your pick
+- **Themes** — Persona 5 (default), Persona 3 moonlight, Persona 4 TV yellow — menus, banners, and (when package tracks exist) music/SFX voicing follow your pick
 - **Share card** — on-device PNG result card via Web Share (download fallback)
 - **Licensed art** — WebP sprites, portraits, All-Out cards, Persona stills, and title, menu, victory and battle backgrounds, pulled when `P5_ASSETS_KEY` is present
 
 ### Battle rules (short)
 
-Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty. Affinities: weak / resist / null / drain / repel (Almighty ignores affinities and barriers). Weakness hits and criticals knock down and grant **One More**; down every shadow for a **Hold Up**. Guard halves damage, blocks knockdown, and restores a little SP. Buffs/debuffs last three turns. Charge / Concentrate multiply the next physical / magic hit by 2.5×. Multi-hit skills strike repeatedly.
+Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty. Affinities: weak / resist / null / drain / repel (Almighty ignores affinities and barriers). Weakness hits and criticals knock down and grant **One More**; down every shadow for a **Hold Up**. Guard halves damage, blocks knockdown, and restores a little SP. Attack/Defence/Agility buffs and debuffs stack in stages (cap ±2), last three turns, and refresh on reapply; Dekaja strips boosts, Dekunda clears drops, Charge/Concentrate and barriers are separate. Charge / Concentrate multiply the next physical / magic hit by 2.5×. Multi-hit skills strike repeatedly. **Baton Pass** ranks 1–3 add 25%/50%/75% damage, 15%/30%/45% healing, 20%/40%/60% SP discount, and restore 10 SP per rank; you cannot pass to a downed or skip-locked ally. **All-Out Attack** damage scales with how many thieves are standing (a solo finisher is weaker than a full party). Skills are authored as composable effect primitives — see `docs/skill-effects.md`.
 
 ## Desktop & responsive layout
 
@@ -91,7 +91,7 @@ The PWA installs on phone and desktop (`orientation: any`, so desktop windows ca
 | UI | React 19 + TypeScript, custom CSS (no Tailwind), phone-first responsive PWA (430px phone column, desktop grid ≥1024px) |
 | Build | Vite 8, Sharp WebP pipeline |
 | Engine | Seeded `src/engine/` combat module — `state + action → new state + events`. Plain JSON state, no clock, no React or DOM imports. |
-| Data | `src/game/data.ts` — real names/skills/affinities, original flavour text only |
+| Data | `content/*.json` validated in `src/game/schema.ts`, exported from `src/game/data.ts` — original flavour text only |
 | Art | `@hum2a/persona5-assets` pull (`scripts/p5-assets.mjs`); empty frames when the key is absent |
 | Audio | Package files only (`docs/audio.md`); silent fallback; music off by default |
 | Host | Cloudflare Worker `one-more` serving `dist/` (SPA fallback for pages, 404 for missing `/assets/*`) |
@@ -152,7 +152,7 @@ Verify before shipping: `npm run check:assets`, `npm run test`, `npm run typeche
 
 ## CI
 
-Pull requests and pushes to `main` run [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (workflow name **CI**, job name **`ci`**). Mark `ci` as the required check. It installs with `npm ci`, then runs `npm run check:assets`, `npm run typecheck`, `npm run lint`, `npm run test`, and a keyless build: `node scripts/p5-assets.mjs --allow-missing`, then `tsc -b` and `vite build`. Actions sets `CI`, so a plain `npm run build` would stop without a licence key; the keyless flag keeps fork PRs on the empty-frame path. The workflow reads no secrets. A failing guard, typecheck, lint, test or build fails the job. The job summary lists `dist/` sizes and does not enforce a budget. After the build it confirms the dev perf overlay is absent from `dist`, runs `npm run perf`, and uploads `perf-report.json`. A missed budget or a failed browser run does not fail `ci`. This workflow does not deploy and does not turn on Cloudflare preview URLs. Production publish stays on the dispatch-only Deploy workflow.
+Pull requests and pushes to `main` run [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (workflow name **CI**, job name **`ci`**). Mark `ci` as the required check. It installs with `npm ci`, then runs `npm run check:assets`, `npm run typecheck`, `npm run lint`, `npm run test`, and a keyless build: `node scripts/p5-assets.mjs --allow-missing`, then `tsc -b` and `vite build`. Actions sets `CI`, so a plain `npm run build` would stop without a licence key; the keyless flag keeps fork PRs on the empty-frame path. The workflow reads no secrets. A failing guard, typecheck, lint, test or build fails the job. The job summary lists `dist/` sizes and does not enforce a budget. After the build it confirms the dev perf overlay is absent from `dist`, runs `npm run perf`, and uploads `perf-report.json`. A missed budget or a failed browser run does not fail `ci`. This workflow does not deploy and does not turn on Cloudflare preview URLs. Production publish stays on the dispatch-only Deploy workflow. Feature flags are client-side (`docs/feature-flags.md`); there is no staging Worker.
 
 ## Deploy
 

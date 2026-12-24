@@ -4,7 +4,9 @@ import {
   clearSlot, exportSave, importSave, loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
   type SaveAdapter, type SaveDocument, type SaveProgress, type SaveSettings,
 } from '../lib/save'
-import type { Action, AutoConfig, BattleState } from '../engine'
+import { hashState, type Action, type AutoConfig, type BattleState } from '../engine'
+import { configureTelemetry, recordEvent, setDebugContext } from '../lib/telemetry'
+import { CONTENT_VERSION } from '../game/data'
 import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
@@ -43,6 +45,7 @@ interface SessionApi extends SessionState {
   setTheme: (theme: SessionState['theme']) => void
   setMutedUi: (muted: boolean) => void
   toggleMusic: () => void
+  setTelemetryOptIn: (optIn: boolean) => void
   setMenu: (menu: SessionState['menu'], clearPending?: boolean) => void
   setPending: (pending: Pending | null) => void
   toggleInspect: (uid: string) => void
@@ -68,6 +71,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(initialSession)
   const stateRef = useRef(state)
   const creditedRef = useRef<{ battleId: string; yen: number }>({ battleId: '', yen: 0 })
+  const telemetryBattleRef = useRef('')
+  const telemetryFinishedRef = useRef('')
   const adapterRef = useRef<SaveAdapter | null>(null)
   const writeChain = useRef(Promise.resolve())
   const wonStamp = useRef('')
@@ -114,7 +119,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const result = await loadGame(adapter, legacy)
       if (cancel) return
       applyAudioSettings(result.document.settings.audio)
+      configureTelemetry({ optedIn: result.document.settings.telemetryOptIn })
       dispatch({ type: 'hydrate', progress: result.document.progress, settings: result.document.settings })
+      recordEvent({ name: 'session_boot' })
       setSaveDoc(result.document)
       setSaveNotice(result.notice)
       setSaveReady(true)
@@ -135,7 +142,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const progress: SaveProgress = {
       wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
     }
-    const settings: SaveSettings = { theme: state.theme, muted: state.muted, musicOn: state.musicOn, audio: getAudioSettings() }
+    const settings: SaveSettings = { theme: state.theme, muted: state.muted, musicOn: state.musicOn, audio: getAudioSettings(), telemetryOptIn: state.telemetryOptIn }
     setSaveDoc((current) => {
       if (!current) return current
       let next = withLiveState(current, progress, settings)
@@ -143,7 +150,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.theme, state.muted, state.musicOn, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.theme, state.muted, state.musicOn, state.telemetryOptIn, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -197,6 +204,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [state.battle, dispatch])
 
+  useEffect(() => {
+    const record = state.record
+    const battle = state.battle
+    if (!record || !battle) {
+      setDebugContext({ battle: null })
+      return
+    }
+    setDebugContext({
+      battle: {
+        seed: record.setup.seed,
+        partyIds: record.setup.partyIds,
+        enemyIds: record.setup.enemyIds,
+        difficulty: record.setup.difficulty,
+        steps: record.steps,
+        stateHash: hashState(battle),
+        contentVersion: battle.contentVersion || CONTENT_VERSION,
+      },
+    })
+    if (telemetryBattleRef.current !== battle.battleId) {
+      telemetryBattleRef.current = battle.battleId
+      telemetryFinishedRef.current = ''
+      recordEvent({ name: 'battle_started', mode: state.mode, difficulty: state.difficulty })
+    }
+    if (
+      (battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped')
+      && telemetryFinishedRef.current !== battle.battleId
+    ) {
+      telemetryFinishedRef.current = battle.battleId
+      recordEvent({
+        name: 'battle_finished',
+        mode: state.mode,
+        difficulty: state.difficulty,
+        outcome: battle.phase,
+      })
+    }
+  }, [state.battle, state.record, state.mode, state.difficulty])
+
   const startBattle = useCallback<StartBattle>((nextMode, nextWave, carry, recruited = [], preview = false) => {
     dispatch({
       type: 'start-battle',
@@ -240,6 +284,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setTheme: (theme) => dispatch({ type: 'set-theme', theme }),
     setMutedUi: (muted) => dispatch({ type: 'set-muted', muted }),
     toggleMusic: () => dispatch({ type: 'set-music', musicOn: !stateRef.current.musicOn }),
+    setTelemetryOptIn: (optIn) => {
+      configureTelemetry({ optedIn: optIn })
+      dispatch({ type: 'set-telemetry', telemetryOptIn: optIn })
+    },
     setMenu: (menu, clearPending) => dispatch({ type: 'set-menu', menu, clearPending }),
     setPending: (pending) => dispatch({ type: 'set-pending', pending }),
     toggleInspect: (uid) => dispatch({ type: 'toggle-inspect', uid }),
@@ -257,7 +305,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
       }
-      const settings: SaveSettings = { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn, audio: getAudioSettings() }
+      const settings: SaveSettings = { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn, audio: getAudioSettings(), telemetryOptIn: stateRef.current.telemetryOptIn }
       setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings), index, Date.now()) : current))
       setSaveNotice(`Saved slot ${index + 1}.`)
       playSfx('select')
@@ -265,7 +313,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     loadSlot: (index) => {
       const slot = saveDoc?.slots[index]
       if (!slot) return
-      dispatch({ type: 'hydrate', progress: slot.progress, settings: { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn, audio: getAudioSettings() } })
+      dispatch({ type: 'hydrate', progress: slot.progress, settings: { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn, audio: getAudioSettings(), telemetryOptIn: stateRef.current.telemetryOptIn } })
       setSaveNotice(`Loaded slot ${index + 1}.`)
       playSfx('select')
     },
@@ -287,6 +335,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const imported = importSave(text)
         applyAudioSettings(imported.settings.audio)
+        configureTelemetry({ optedIn: imported.settings.telemetryOptIn })
         setSaveDoc(imported)
         dispatch({ type: 'hydrate', progress: imported.progress, settings: imported.settings })
         setSaveNotice('Save imported.')

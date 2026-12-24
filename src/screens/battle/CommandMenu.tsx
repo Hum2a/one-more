@@ -80,9 +80,10 @@ export function CommandMenu({ playerTurn }: { playerTurn: boolean }) {
           )}
           {skills.map((skillId, index) => {
             const skill = SKILLS[skillId]
-            const costs = skillCosts(active, skill)
+            const costs = skillCosts(active, skill, battle.batonRank)
             const hpCost = costs.hp
-            const unaffordable = active.sp < costs.sp || (hpCost > 0 && active.hp <= hpCost)
+            const forgot = active.status?.kind === 'forget'
+            const unaffordable = forgot || active.sp < costs.sp || (hpCost > 0 && active.hp <= hpCost)
             const weakHint = skill.element ? living(battle.enemies).some((e) => e.discovered[skill.element!] === 'weak' && !e.down) : false
             return (
               <button

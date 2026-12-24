@@ -161,6 +161,9 @@ describe('Action variants', () => {
     state.party[1].hp = 50
     state.actedUids = [state.party[1].uid]
     expect(applyAction(state, { type: 'baton', targetUid: state.party[1].uid }).events).toHaveLength(0)
+    state.actedUids = []
+    state.party[1].down = true
+    expect(applyAction(state, { type: 'baton', targetUid: state.party[1].uid }).events).toHaveLength(0)
   })
 
   it('actions in the wrong phase are ignored', () => {
@@ -288,8 +291,10 @@ describe('Ailments', () => {
     return state
   }
 
-  it('the data defines exactly the ten ailments covered below', () => {
-    expect([...ailments].sort()).toEqual(['brainwash', 'burn', 'confuse', 'despair', 'dizzy', 'fear', 'freeze', 'rage', 'shock', 'sleep'])
+  it('the data defines the twelve ailments covered below', () => {
+    expect([...ailments].sort()).toEqual([
+      'brainwash', 'burn', 'confuse', 'despair', 'dizzy', 'fear', 'forget', 'freeze', 'hunger', 'rage', 'shock', 'sleep',
+    ])
   })
 
   it('burn: ticks damage on the afflicted unit’s turn but never kills', () => {
@@ -386,7 +391,7 @@ describe('Ailments', () => {
 
   it.each([
     ['dormina', 'sleep'], ['pulina', 'confuse'], ['evil-touch', 'fear'], ['ghastly-wail', 'despair'],
-    ['taunt', 'rage'], ['brain-jack', 'brainwash'],
+    ['taunt', 'rage'], ['brain-jack', 'brainwash'], ['makajama', 'forget'], ['famish', 'hunger'],
   ] as [string, Ailment][])('%s can inflict %s on a shadow', (skillId, kind) => {
     const hit = scan(160, (s) => {
       const state = battle(['slime', 'diego'], s)
