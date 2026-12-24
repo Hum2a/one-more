@@ -2,11 +2,11 @@ import { normalizeWallet, type Wallet } from '../engine'
 import { PARTY } from '../game/data'
 import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
 import { emptyBestiary, normalizeBestiary, type Bestiary } from './bestiary'
-import { defaultPrefs, normalizePrefs, schema2Settings, type GamePrefs } from './prefs'
+import { defaultPrefs, normalizePrefs, type GamePrefs } from './prefs'
 import { normalizeTheme, type ThemeId } from './theme'
 
 /** Current on-disk save schema. Bump only with a migration in `MIGRATIONS`. */
-export const SAVE_SCHEMA_VERSION = 3
+export const SAVE_SCHEMA_VERSION = 4
 export type SaveSchemaVersion = typeof SAVE_SCHEMA_VERSION
 
 export const SAVE_KEY = 'one-more:save'
@@ -31,6 +31,8 @@ export interface SaveSettings extends GamePrefs {
   musicOn: boolean
   /** Per-bus slider values. The Sound button still uses `muted`. */
   audio: AudioBusSettings
+  /** Local diagnostics only. Off by default; never sent off-device. */
+  telemetryOptIn: boolean
 }
 
 export interface SaveProgress {
@@ -99,12 +101,21 @@ const MIGRATIONS: Record<number, (raw: Loose) => Loose> = {
       settings: { ...previous, audio: previous.audio ?? defaultAudioSettings() },
     }
   },
-  // Schema 3 adds gameplay/display prefs and the persistent bestiary.
+  // Schema 3 adds the local telemetry opt-in, default off.
   2: (raw) => {
     const previous = asLoose(raw.settings) ?? {}
     return {
       ...raw,
       schemaVersion: 3,
+      settings: { ...previous, telemetryOptIn: previous.telemetryOptIn === true },
+    }
+  },
+  // Schema 4 adds gameplay/display prefs and the persistent bestiary.
+  3: (raw) => {
+    const previous = asLoose(raw.settings) ?? {}
+    return {
+      ...raw,
+      schemaVersion: 4,
       settings: { ...previous, ...defaultPrefs() },
       bestiary: raw.bestiary ?? emptyBestiary(),
     }
@@ -123,7 +134,14 @@ export function defaultProgress(): SaveProgress {
 }
 
 export function defaultSettings(): SaveSettings {
-  return { theme: 'persona-5', muted: false, musicOn: false, audio: defaultAudioSettings(), ...defaultPrefs() }
+  return {
+    theme: 'persona-5',
+    muted: false,
+    musicOn: false,
+    audio: defaultAudioSettings(),
+    telemetryOptIn: false,
+    ...defaultPrefs(),
+  }
 }
 
 function cloneProgress(progress: SaveProgress): SaveProgress {
@@ -160,14 +178,33 @@ export function normalizeSettings(value: unknown): SaveSettings {
     muted: raw.muted === true,
     musicOn: raw.musicOn === true,
     audio: normalizeAudioSettings(raw.audio ?? fallback.audio),
+    telemetryOptIn: raw.telemetryOptIn === true,
     ...normalizePrefs(raw),
   }
 }
 
 /** Schema 1 settings, without bus levels, for the pre-migration checksum. */
-function legacySettings(value: unknown): { theme: ThemeId; muted: boolean; musicOn: boolean } {
+function legacySettingsV1(value: unknown): { theme: ThemeId; muted: boolean; musicOn: boolean } {
   const settings = normalizeSettings(value)
   return { theme: settings.theme, muted: settings.muted, musicOn: settings.musicOn }
+}
+
+/** Schema 2 settings, without telemetry, for the pre-migration checksum. */
+function legacySettingsV2(value: unknown): { theme: ThemeId; muted: boolean; musicOn: boolean; audio: AudioBusSettings } {
+  const settings = normalizeSettings(value)
+  return { theme: settings.theme, muted: settings.muted, musicOn: settings.musicOn, audio: settings.audio }
+}
+
+/** Schema 3 settings, without prefs/bestiary, for the pre-migration checksum. */
+function legacySettingsV3(value: unknown): { theme: ThemeId; muted: boolean; musicOn: boolean; audio: AudioBusSettings; telemetryOptIn: boolean } {
+  const settings = normalizeSettings(value)
+  return {
+    theme: settings.theme,
+    muted: settings.muted,
+    musicOn: settings.musicOn,
+    audio: settings.audio,
+    telemetryOptIn: settings.telemetryOptIn,
+  }
 }
 
 function normalizeSlot(value: unknown): SaveSlot | null {
@@ -231,7 +268,7 @@ export function parseDocument(value: unknown): SaveDocument {
   const declared = current.schemaVersion
   if (typeof declared !== 'number' || !Number.isInteger(declared) || declared < 1) throw new SaveError('Save has no schemaVersion.')
   let version = declared
-  verifyChecksum(current, version)
+  if (version <= SAVE_SCHEMA_VERSION) verifyChecksum(current, version)
   while (version < SAVE_SCHEMA_VERSION) {
     const step = MIGRATIONS[version]
     if (!step) throw new SaveError(`No migration from save schema ${version}.`)
@@ -253,17 +290,20 @@ function verifyChecksum(raw: Loose, version: number) {
   if (fnv1a(canonicalize(body)) !== checksum) throw new SaveError('Save checksum does not match.')
 }
 
-/** Body hashed by schema 1. Bus levels are not part of that checksum. */
+/** Body hashed by an older schema before `MIGRATIONS` runs. */
 function legacyChecksumBody(raw: Loose, version: number) {
   const slotsRaw = Array.isArray(raw.slots) ? raw.slots : []
   const slots = Array.from({ length: SLOT_COUNT }, (_, index) => normalizeSlot(slotsRaw[index]))
-  const autosave = normalizeSlot(raw.autosave)
   const progress = normalizeProgress(raw.progress)
+  const autosave = normalizeSlot(raw.autosave)
   if (version === 1) {
-    return { schemaVersion: 1, settings: legacySettings(raw.settings), progress, slots, autosave }
+    return { schemaVersion: 1, settings: legacySettingsV1(raw.settings), progress, slots, autosave }
   }
   if (version === 2) {
-    return { schemaVersion: 2, settings: schema2Settings(raw.settings), progress, slots, autosave }
+    return { schemaVersion: 2, settings: legacySettingsV2(raw.settings), progress, slots, autosave }
+  }
+  if (version === 3) {
+    return { schemaVersion: 3, settings: legacySettingsV3(raw.settings), progress, slots, autosave }
   }
   throw new SaveError(`No checksum rules for save schema ${version}.`)
 }
@@ -358,7 +398,7 @@ export function fromLegacy(input: { walletJson: string | null; theme: string | n
   }
   return seal({
     schemaVersion: SAVE_SCHEMA_VERSION,
-    settings: { ...defaultSettings(), theme: normalizeTheme(input.theme), muted: input.muted === '1', musicOn: false, audio: defaultAudioSettings() },
+    settings: { ...defaultSettings(), theme: normalizeTheme(input.theme), muted: input.muted === '1' },
     progress: normalizeProgress({ ...defaultProgress(), wallet }),
     slots: Array.from({ length: SLOT_COUNT }, () => null),
     autosave: null,

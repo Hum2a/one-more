@@ -1,0 +1,44 @@
+[
+  {
+    "id": "medicine",
+    "name": "Medicine",
+    "blurb": "Restores 120 HP to an ally.",
+    "stock": 3,
+    "price": 700
+  },
+  {
+    "id": "snuff-soul",
+    "name": "Snuff Soul",
+    "blurb": "Restores 50 SP to an ally.",
+    "stock": 2,
+    "price": 1200
+  },
+  {
+    "id": "revival-bead",
+    "name": "Revival Bead",
+    "blurb": "Revives a fallen ally at half HP.",
+    "stock": 1,
+    "price": 3000
+  },
+  {
+    "id": "amrita-soda",
+    "name": "Amrita Soda",
+    "blurb": "Clears a status ailment from an ally.",
+    "stock": 1,
+    "price": 800
+  },
+  {
+    "id": "life-ointment",
+    "name": "Life Ointment",
+    "blurb": "Fully restores HP to an ally.",
+    "stock": 0,
+    "price": 1800
+  },
+  {
+    "id": "soul-food",
+    "name": "Soul Food",
+    "blurb": "Restores 100 SP to an ally.",
+    "stock": 0,
+    "price": 2400
+  }
+]

@@ -1,4 +1,4 @@
-import { SHADOWS } from '../game/data'
+import { QUICK_SHADOW_POOL, WAVE_TIERS } from '../game/data'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, normalizeWallet, performEnemyTurn, randomEnemyTeam, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
 import { applyBestiary, emptyBestiary, forgetSpecies, harvestBestiary, mergeBestiary, type Bestiary } from '../lib/bestiary'
@@ -11,15 +11,7 @@ import { recordStep, startRecord, type BattleRecord, type BattleSetup } from '..
 import { canGoBack, confirmCopy, emptyMenu, goBack as popMenu, pushMenu, remember, resetMenu, riskyKind, type ConfirmPrompt } from '../lib/menuStack'
 import type { Menu, Mode, Pending, Screen } from './types'
 
-const SHADOW_POOL = SHADOWS.filter((s) => !s.boss).map((s) => s.id)
-
-export const WAVE_TIERS: string[][] = [
-  ['slime', 'jack-frost', 'mothman', 'diego'],
-  ['mothman', 'diego', 'black-frost', 'jack-frost', 'lucy', 'slime', 'pandora'],
-  ['black-frost', 'quetzalcoatl', 'cendrillon', 'gorokichi', 'necronomicon', 'celestine', 'ella'],
-  ['quetzalcoatl', 'cendrillon', 'gorokichi', 'valjean', 'lucy', 'fafnir', 'celestine'],
-  ['valjean', 'lucy', 'gorokichi', 'cendrillon', 'quetzalcoatl', 'hereward', 'fafnir'],
-]
+export { WAVE_TIERS } from '../game/data'
 
 export interface AutoState {
   enabled: boolean
@@ -47,6 +39,7 @@ export interface SessionState {
   lastByActor: Record<string, { skillId?: string; itemId?: string }>
   muted: boolean
   musicOn: boolean
+  telemetryOptIn: boolean
   bossId: 'satan' | 'satanael'
   theme: ThemeId
   wallet: Wallet
@@ -73,6 +66,7 @@ export type SessionAction =
   | { type: 'set-theme'; theme: ThemeId }
   | { type: 'set-muted'; muted: boolean }
   | { type: 'set-music'; musicOn: boolean }
+  | { type: 'set-telemetry'; telemetryOptIn: boolean }
   | { type: 'set-speed'; speed: BattleSpeed; mode?: Mode }
   | { type: 'auto-start' }
   | { type: 'auto-stop'; reason: AutoState['stopped'] }
@@ -133,6 +127,7 @@ export function initialSession(): SessionState {
     lastByActor: {},
     muted: readMuted(),
     musicOn: false,
+    telemetryOptIn: false,
     bossId: 'satan',
     theme: loadTheme(),
     wallet: readWallet(),
@@ -199,7 +194,7 @@ function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number
     const tier = WAVE_TIERS[Math.min(WAVE_TIERS.length - 1, wave - 1)]
     return randomEnemyTeam(seed, Math.min(4, 2 + Math.floor(wave / 2)), tier)
   }
-  return randomEnemyTeam(seed, 3, SHADOW_POOL)
+  return randomEnemyTeam(seed, 3, QUICK_SHADOW_POOL)
 }
 
 export function sessionReducer(state: SessionState, action: SessionAction): ReduceResult {
@@ -266,6 +261,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return { state: { ...state, muted: action.muted }, events: [] }
     case 'set-music':
       return { state: { ...state, musicOn: action.musicOn }, events: [] }
+    case 'set-telemetry':
+      return { state: { ...state, telemetryOptIn: action.telemetryOptIn }, events: [] }
     case 'set-speed': {
       const mode = action.mode ?? state.mode
       if (state.speeds[mode] === action.speed) return { state, events: [] }
@@ -376,7 +373,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       }
     }
     case 'start-seeded': {
-      const enemyIds = randomEnemyTeam(action.seed, 3, SHADOW_POOL)
+      const enemyIds = randomEnemyTeam(action.seed, 3, QUICK_SHADOW_POOL)
       const setup: BattleSetup = { seed: action.seed, partyIds: [...action.partyIds], enemyIds, difficulty: 'normal' }
       const battle = seedBattle(createBattle({
         partyIds: action.partyIds,
@@ -426,6 +423,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           theme: settings.theme,
           muted: settings.muted,
           musicOn: settings.musicOn,
+          telemetryOptIn: settings.telemetryOptIn,
           prefs: normalizePrefs(settings),
           bestiary: action.bestiary ?? state.bestiary,
         },
