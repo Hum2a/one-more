@@ -38,7 +38,7 @@ describe('save format', () => {
     expect(loaded.document.progress.wallet.items['revival-bead']).toBe(2)
     expect(loaded.document.progress.wallet.items['life-ointment']).toBe(1)
     expect(loaded.document.progress.wallet.items['snuff-soul']).toBeGreaterThan(0)
-    expect(loaded.document.settings).toEqual({ theme: 'persona-4', muted: true, musicOn: false, audio: defaultAudioSettings() })
+    expect(loaded.document.settings).toEqual({ theme: 'persona-4', muted: true, musicOn: false, audio: defaultAudioSettings(), telemetryOptIn: false })
     expect(legacy.values.has(LEGACY_WALLET_KEY)).toBe(false)
     const again = await loadGame(adapter, legacy)
     expect(again.status).toBe('ok')
@@ -99,14 +99,23 @@ describe('save format', () => {
     const current = JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-3', muted: '0' }))) as Record<string, unknown>
     const settings = { ...(current.settings as Record<string, unknown>) }
     delete settings.audio
+    delete settings.telemetryOptIn
     const legacy: Record<string, unknown> = { ...current, schemaVersion: 1, settings }
     delete legacy.checksum
-    legacy.checksum = fnv1a(canonicalize(legacy))
+    const schema1Body = {
+      schemaVersion: 1,
+      settings: { theme: settings.theme, muted: settings.muted, musicOn: settings.musicOn },
+      progress: current.progress,
+      slots: current.slots,
+      autosave: current.autosave,
+    }
+    legacy.checksum = fnv1a(canonicalize(schema1Body))
     const migrated = importSave(JSON.stringify(legacy))
-    expect(migrated.schemaVersion).toBe(2)
+    expect(migrated.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
     expect(migrated.settings.theme).toBe('persona-3')
     expect(migrated.settings.muted).toBe(false)
     expect(migrated.settings.audio).toEqual(defaultAudioSettings())
+    expect(migrated.settings.telemetryOptIn).toBe(false)
     expect(migrated.progress.wallet.yen).toBe(8800)
     expect(importSave(exportSave(migrated)).settings.audio.sfx.volume).toBe(1)
     legacy.checksum = '00000000'
@@ -116,5 +125,20 @@ describe('save format', () => {
   it('checksums the canonical body', () => {
     expect(fnv1a('one-more')).toMatch(/^[0-9a-f]{8}$/)
     expect(() => importSave('{"schemaVersion":1,"checksum":"00000000"}')).toThrow(/checksum/)
+  })
+
+  it('migrates a schema 2 document and defaults telemetry off', () => {
+    const current = JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-5', muted: '0' }))) as Record<string, unknown>
+    const settings = { ...(current.settings as Record<string, unknown>) }
+    delete settings.telemetryOptIn
+    const previous: Record<string, unknown> = { ...current, schemaVersion: 2, settings }
+    delete previous.checksum
+    previous.checksum = fnv1a(canonicalize(previous))
+    const migrated = importSave(JSON.stringify(previous))
+    expect(migrated.schemaVersion).toBe(3)
+    expect(migrated.settings.telemetryOptIn).toBe(false)
+    expect(migrated.progress.wallet.yen).toBe(8800)
+    previous.checksum = '00000000'
+    expect(() => importSave(JSON.stringify(previous))).toThrow(/checksum/)
   })
 })
