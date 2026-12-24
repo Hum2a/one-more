@@ -400,7 +400,7 @@
     "spCost": 8,
     "accuracy": 100,
     "target": "ally",
-    "blurb": "Raises one ally’s attack for three turns.",
+    "blurb": "Raises one ally’s attack by one stage (cap +2) for three turns.",
     "buffStat": "atk"
   },
   {
@@ -411,7 +411,7 @@
     "spCost": 8,
     "accuracy": 100,
     "target": "ally",
-    "blurb": "Raises one ally’s defence for three turns.",
+    "blurb": "Raises one ally’s defence by one stage (cap +2) for three turns.",
     "buffStat": "def"
   },
   {
@@ -422,7 +422,7 @@
     "spCost": 8,
     "accuracy": 100,
     "target": "ally",
-    "blurb": "Raises one ally’s agility for three turns.",
+    "blurb": "Raises one ally’s agility by one stage (cap +2) for three turns.",
     "buffStat": "agi"
   },
   {
@@ -433,7 +433,7 @@
     "spCost": 8,
     "accuracy": 100,
     "target": "enemy",
-    "blurb": "Lowers one foe’s attack for three turns.",
+    "blurb": "Lowers one foe’s attack by one stage (cap −2) for three turns.",
     "buffStat": "atk"
   },
   {
@@ -444,7 +444,7 @@
     "spCost": 8,
     "accuracy": 100,
     "target": "enemy",
-    "blurb": "Lowers one foe’s defence for three turns.",
+    "blurb": "Lowers one foe’s defence by one stage (cap −2) for three turns.",
     "buffStat": "def"
   },
   {
@@ -455,7 +455,7 @@
     "spCost": 8,
     "accuracy": 100,
     "target": "enemy",
-    "blurb": "Lowers one foe’s agility for three turns.",
+    "blurb": "Lowers one foe’s agility by one stage (cap −2) for three turns.",
     "buffStat": "agi"
   },
   {
@@ -466,7 +466,17 @@
     "spCost": 4,
     "accuracy": 100,
     "target": "ally",
-    "blurb": "Clears a status ailment from an ally."
+    "blurb": "Clears a status ailment from an ally (not Hunger)."
+  },
+  {
+    "id": "me-patra",
+    "name": "Me Patra",
+    "kind": "status",
+    "power": 0,
+    "spCost": 8,
+    "accuracy": 100,
+    "target": "allAllies",
+    "blurb": "Clears status ailments from the whole party (not Hunger)."
   },
   {
     "id": "recarm",
@@ -809,6 +819,30 @@
     "blurb": "Provokes one foe into a blind rage.",
     "ailment": "rage",
     "ailmentChance": 0.6
+  },
+  {
+    "id": "makajama",
+    "name": "Makajama",
+    "kind": "status",
+    "power": 0,
+    "spCost": 5,
+    "accuracy": 86,
+    "target": "enemy",
+    "blurb": "A silencing hex that can make one foe forget skills.",
+    "ailment": "forget",
+    "ailmentChance": 0.55
+  },
+  {
+    "id": "famish",
+    "name": "Famish",
+    "kind": "status",
+    "power": 0,
+    "spCost": 5,
+    "accuracy": 86,
+    "target": "enemy",
+    "blurb": "A gnawing curse that can leave one foe starving.",
+    "ailment": "hunger",
+    "ailmentChance": 0.55
   },
   {
     "id": "brain-jack",

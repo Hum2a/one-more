@@ -6,7 +6,7 @@
 
 export type Element = 'phys' | 'gun' | 'fire' | 'ice' | 'elec' | 'wind' | 'psy' | 'nuke' | 'bless' | 'curse' | 'almighty'
 export type Affinity = 'weak' | 'resist' | 'null' | 'drain' | 'repel'
-export type Ailment = 'burn' | 'shock' | 'freeze' | 'dizzy' | 'sleep' | 'confuse' | 'fear' | 'despair' | 'rage' | 'brainwash'
+export type Ailment = 'burn' | 'shock' | 'freeze' | 'dizzy' | 'forget' | 'sleep' | 'confuse' | 'fear' | 'despair' | 'rage' | 'brainwash' | 'hunger'
 export type BuffStat = 'atk' | 'def' | 'agi'
 export type TargetKind = 'enemy' | 'allEnemies' | 'ally' | 'allAllies' | 'self'
 export type Personality = 'timid' | 'gloomy' | 'upbeat' | 'irritable'
@@ -16,7 +16,7 @@ export type ThemeId = 'persona-5' | 'persona-3' | 'persona-4'
 
 export const ELEMENTS: readonly Element[] = ['phys', 'gun', 'fire', 'ice', 'elec', 'wind', 'psy', 'nuke', 'bless', 'curse', 'almighty']
 export const AFFINITIES: readonly Affinity[] = ['weak', 'resist', 'null', 'drain', 'repel']
-export const AILMENTS: readonly Ailment[] = ['burn', 'shock', 'freeze', 'dizzy', 'sleep', 'confuse', 'fear', 'despair', 'rage', 'brainwash']
+export const AILMENTS: readonly Ailment[] = ['burn', 'shock', 'freeze', 'dizzy', 'forget', 'sleep', 'confuse', 'fear', 'despair', 'rage', 'brainwash', 'hunger']
 export const BUFF_STATS: readonly BuffStat[] = ['atk', 'def', 'agi']
 export const TARGETS: readonly TargetKind[] = ['enemy', 'allEnemies', 'ally', 'allAllies', 'self']
 export const PERSONALITIES: readonly Personality[] = ['timid', 'gloomy', 'upbeat', 'irritable']
@@ -25,6 +25,26 @@ export const SKILL_KINDS: readonly SkillKind[] = ['damage', 'heal', 'buff', 'deb
 export const THEME_IDS: readonly ThemeId[] = ['persona-5', 'persona-3', 'persona-4']
 
 export interface Stats { st: number; ma: number; en: number; ag: number; lu: number }
+
+export type EffectCondition =
+  | { if: 'weak'; element?: Element }
+  | { if: 'ailment'; ailment?: Ailment }
+  | { if: 'hpBelow'; ratio: number }
+
+/** Data-driven skill primitives. The engine compiles legacy `kind` fields when `effects` is omitted. */
+export type SkillEffect =
+  | { type: 'damage'; element?: Element; power?: number; hits?: [number, number]; critBonus?: number; ailment?: Ailment; ailmentChance?: number }
+  | { type: 'heal'; power?: number; fromDamage?: number }
+  | { type: 'revive'; ratio?: number }
+  | { type: 'ailment'; ailment: Ailment; chance?: number }
+  | { type: 'cureAilment'; ailments?: Ailment[] }
+  | { type: 'buff'; stat: BuffStat; delta: number; turns?: number }
+  | { type: 'cleanse'; of: 'buffs' | 'debuffs' | 'all' }
+  | { type: 'sp'; amount: number }
+  | { type: 'charge'; chargeKind: ChargeKind }
+  | { type: 'barrier'; barrierKind: 'phys' | 'magic' }
+  | { type: 'instant'; element?: Element; chance?: number }
+  | { type: 'if'; when: EffectCondition; do: SkillEffect[]; else?: SkillEffect[] }
 
 export interface Skill {
   id: string
@@ -46,6 +66,7 @@ export interface Skill {
   barrierKind?: 'phys' | 'magic'
   passive?: string
   blurb: string
+  effects?: SkillEffect[]
 }
 
 export interface UnitDef {
@@ -228,7 +249,113 @@ export function parseSkill(file: string, field: string, value: unknown): Skill {
   if (instantChance !== undefined) skill.instantChance = instantChance
   if (value.barrierKind !== undefined) skill.barrierKind = oneOf(file, `${field}.barrierKind`, value.barrierKind, ['phys', 'magic'] as const)
   if (value.passive !== undefined) skill.passive = str(file, `${field}.passive`, value.passive)
+  if (value.effects !== undefined) skill.effects = parseEffects(file, `${field}.effects`, value.effects)
   return skill
+}
+
+const EFFECT_TYPES = ['damage', 'heal', 'revive', 'ailment', 'cureAilment', 'buff', 'cleanse', 'sp', 'charge', 'barrier', 'instant', 'if'] as const
+const CLEANSE_OF = ['buffs', 'debuffs', 'all'] as const
+const CONDITION_IFS = ['weak', 'ailment', 'hpBelow'] as const
+
+function parseEffects(file: string, field: string, value: unknown): SkillEffect[] {
+  return asArray(file, field, value).map((entry, i) => parseSkillEffect(file, `${field}[${i}]`, entry))
+}
+
+function parseSkillEffect(file: string, field: string, value: unknown): SkillEffect {
+  if (!isObject(value)) fail(file, field, 'expected an object')
+  const type = oneOf(file, `${field}.type`, value.type, EFFECT_TYPES)
+  if (type === 'damage') {
+    const effect: SkillEffect = { type }
+    if (value.element !== undefined) effect.element = oneOf(file, `${field}.element`, value.element, ELEMENTS)
+    const power = optNum(file, `${field}.power`, value.power)
+    if (power !== undefined) effect.power = power
+    const hits = parseHits(file, `${field}.hits`, value.hits)
+    if (hits) effect.hits = hits
+    const critBonus = optNum(file, `${field}.critBonus`, value.critBonus)
+    if (critBonus !== undefined) effect.critBonus = critBonus
+    if (value.ailment !== undefined) effect.ailment = oneOf(file, `${field}.ailment`, value.ailment, AILMENTS)
+    const ailmentChance = optNum(file, `${field}.ailmentChance`, value.ailmentChance)
+    if (ailmentChance !== undefined) effect.ailmentChance = ailmentChance
+    return effect
+  }
+  if (type === 'heal') {
+    const effect: SkillEffect = { type }
+    const power = optNum(file, `${field}.power`, value.power)
+    if (power !== undefined) effect.power = power
+    const fromDamage = optNum(file, `${field}.fromDamage`, value.fromDamage)
+    if (fromDamage !== undefined) effect.fromDamage = fromDamage
+    return effect
+  }
+  if (type === 'revive') {
+    const effect: SkillEffect = { type }
+    const ratio = optNum(file, `${field}.ratio`, value.ratio)
+    if (ratio !== undefined) effect.ratio = ratio
+    return effect
+  }
+  if (type === 'ailment') {
+    const effect: SkillEffect = { type, ailment: oneOf(file, `${field}.ailment`, value.ailment, AILMENTS) }
+    const chance = optNum(file, `${field}.chance`, value.chance)
+    if (chance !== undefined) effect.chance = chance
+    return effect
+  }
+  if (type === 'cureAilment') {
+    const effect: SkillEffect = { type }
+    if (value.ailments !== undefined) {
+      effect.ailments = asArray(file, `${field}.ailments`, value.ailments).map((entry, i) => (
+        oneOf(file, `${field}.ailments[${i}]`, entry, AILMENTS)
+      ))
+    }
+    return effect
+  }
+  if (type === 'buff') {
+    const effect: SkillEffect = {
+      type,
+      stat: oneOf(file, `${field}.stat`, value.stat, BUFF_STATS),
+      delta: num(file, `${field}.delta`, value.delta),
+    }
+    const turns = optNum(file, `${field}.turns`, value.turns)
+    if (turns !== undefined) effect.turns = turns
+    return effect
+  }
+  if (type === 'cleanse') {
+    return { type, of: oneOf(file, `${field}.of`, value.of, CLEANSE_OF) }
+  }
+  if (type === 'sp') {
+    return { type, amount: num(file, `${field}.amount`, value.amount) }
+  }
+  if (type === 'charge') {
+    return { type, chargeKind: oneOf(file, `${field}.chargeKind`, value.chargeKind, CHARGE_KINDS) }
+  }
+  if (type === 'barrier') {
+    return { type, barrierKind: oneOf(file, `${field}.barrierKind`, value.barrierKind, ['phys', 'magic'] as const) }
+  }
+  if (type === 'instant') {
+    const effect: SkillEffect = { type }
+    if (value.element !== undefined) effect.element = oneOf(file, `${field}.element`, value.element, ELEMENTS)
+    const chance = optNum(file, `${field}.chance`, value.chance)
+    if (chance !== undefined) effect.chance = chance
+    return effect
+  }
+  const whenValue = value.when
+  if (!isObject(whenValue)) fail(file, `${field}.when`, 'expected an object')
+  const condIf = oneOf(file, `${field}.when.if`, whenValue.if, CONDITION_IFS)
+  let when: EffectCondition
+  if (condIf === 'hpBelow') {
+    when = { if: 'hpBelow', ratio: num(file, `${field}.when.ratio`, whenValue.ratio) }
+  } else if (condIf === 'weak') {
+    when = { if: 'weak' }
+    if (whenValue.element !== undefined) when.element = oneOf(file, `${field}.when.element`, whenValue.element, ELEMENTS)
+  } else {
+    when = { if: 'ailment' }
+    if (whenValue.ailment !== undefined) when.ailment = oneOf(file, `${field}.when.ailment`, whenValue.ailment, AILMENTS)
+  }
+  const effect: SkillEffect = {
+    type: 'if',
+    when,
+    do: parseEffects(file, `${field}.do`, value.do),
+  }
+  if (value.else !== undefined) effect.else = parseEffects(file, `${field}.else`, value.else)
+  return effect
 }
 
 function parseStringList(file: string, field: string, value: unknown): string[] {

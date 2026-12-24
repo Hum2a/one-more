@@ -4,7 +4,7 @@
  * fast-check (seeded) or from literals, so runs are reproducible.
  */
 import { ITEMS, PARTY, SHADOWS, SKILLS } from '../game/data'
-import { activeCombatant, applyAction, createBattle, living, performEnemyTurn } from './index'
+import { activeCombatant, applyAction, canReceiveBaton, createBattle, living, performEnemyTurn } from './index'
 import type { Action, BattleEvent, BattleState, CreateOptions, Difficulty } from './index'
 
 export const PARTY_IDS = PARTY.map((p) => p.id)
@@ -42,7 +42,9 @@ export function candidateActions(state: BattleState): Action[] {
   }
   out.push({ type: 'guard' }, { type: 'escape' })
   for (const item of ITEMS) for (const ally of state.party) out.push({ type: 'item', itemId: item.id, targetUid: ally.uid })
-  if (state.pendingOneMore) for (const ally of allies) out.push({ type: 'baton', targetUid: ally.uid })
+  if (state.pendingOneMore) for (const ally of allies) {
+    if (canReceiveBaton(state, actor, ally)) out.push({ type: 'baton', targetUid: ally.uid })
+  }
   for (const persona of actor.personaStock ?? []) out.push({ type: 'switch', personaId: persona.id })
   return out
 }

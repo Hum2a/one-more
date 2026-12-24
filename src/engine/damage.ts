@@ -1,6 +1,8 @@
-import { AILMENT_ELEMENT, AILMENT_LABEL, SHADOW_BY_ID, TECHNICAL_AGAINST, type Ailment, type Skill } from '../game/data'
+import { AILMENT_ELEMENT, AILMENT_RULES, SHADOW_BY_ID, TECHNICAL_AGAINST, type Ailment, type Skill } from '../game/data'
 import { affinityOf, discover } from './affinity'
+import { batonDamageMultiplier } from './baton'
 import { makeCombatant } from './combatants'
+import { tryInflictAilment } from './inflict'
 import { pushLog } from './log'
 import { rng } from './rng'
 import type { BattleEvent, BattleState, Combatant, DamageOptions, HitResult } from './types'
@@ -25,17 +27,20 @@ export function maybeSatanaelThresholds(state: BattleState, events: BattleEvent[
   }
 }
 
+function accMod(unit: Combatant, field: 'accPenalty' | 'accBonusVs'): number {
+  if (!unit.status) return 0
+  return AILMENT_RULES[unit.status.kind][field] ?? 0
+}
+
 export function dealDamage(state: BattleState, events: BattleEvent[], attacker: Combatant, target: Combatant, skill: Skill, multiplier = 1, opts: DamageOptions = {}): HitResult {
   const element = skill.element ?? 'phys'
-  const result: HitResult = { downed: false, crit: false, weak: false, technical: false }
+  const result: HitResult = { downed: false, crit: false, weak: false, technical: false, amount: 0 }
   const isPhysical = element === 'phys' || element === 'gun'
-  // Accuracy / evasion
+  // Accuracy / evasion — hit/evade lives on the same atk/def/agi buff stages.
   let acc = skill.accuracy + (attacker.buffs.agi.stage - target.buffs.agi.stage) * 8
     + (attacker.stats.ag - target.stats.ag) * 0.4
-  if (attacker.status?.kind === 'dizzy') acc -= 20
-  if (attacker.status && ['confuse', 'rage', 'brainwash'].includes(attacker.status.kind)) acc -= 15
-  if (attacker.status?.kind === 'fear') acc -= 10
-  if (target.status && ['sleep', 'shock', 'freeze', 'dizzy'].includes(target.status.kind)) acc += 15
+  acc -= accMod(attacker, 'accPenalty')
+  acc += accMod(target, 'accBonusVs')
   if (target.passives.includes(`dodge-${element}`)) acc -= 30
   if (!isPhysical && element !== 'almighty' && target.passives.includes('angelic-grace')) acc -= 15
   if (target.guarding) acc -= 0 // guarding blocks knockdown, not the hit itself
@@ -54,9 +59,14 @@ export function dealDamage(state: BattleState, events: BattleEvent[], attacker: 
   let damage = power * (0.75 + atkStat / 60) * (50 / (50 + target.stats.en))
   damage *= 1 + 0.4 * attacker.buffs.atk.stage
   damage *= 1 - 0.3 * target.buffs.def.stage
-  if (attacker.side === 'party') damage *= 1 + 0.25 * state.batonRank
-  if (attacker.status?.kind === 'rage' && isPhysical) damage *= 1.4
-  if (target.status?.kind === 'rage') damage *= 1.25
+  if (attacker.side === 'party') damage *= batonDamageMultiplier(state.batonRank)
+  if (attacker.status) {
+    const dealt = AILMENT_RULES[attacker.status.kind].damageDealtMod
+    if (dealt && (attacker.status.kind !== 'rage' || isPhysical)) damage *= dealt
+  }
+  if (target.status?.kind && AILMENT_RULES[target.status.kind].damageTakenMod) {
+    damage *= AILMENT_RULES[target.status.kind].damageTakenMod ?? 1
+  }
   damage *= 0.9 + rng(state) * 0.2
 
   const technical = !!target.status && TECHNICAL_AGAINST[target.status.kind].includes(element)
@@ -72,6 +82,7 @@ export function dealDamage(state: BattleState, events: BattleEvent[], attacker: 
   if (result.crit) damage *= 1.5
   if (target.guarding) damage *= 0.5
   const amount = Math.max(1, Math.round(damage))
+  result.amount = amount
 
   // Barriers reflect one hit (Almighty and instant-kill ignore them).
   const barrierKind = isPhysical ? 'phys' : 'magic'
@@ -94,7 +105,7 @@ export function dealDamage(state: BattleState, events: BattleEvent[], attacker: 
   }
 
   const wasDown = target.down
-  const wasAsleep = target.status?.kind === 'sleep'
+  const affliction = target.status
   target.hp = Math.max(0, target.hp - amount)
   if (attacker.side === 'party') state.stats.damageDealt += amount
   const tags = [result.weak ? 'WEAK' : '', result.crit ? 'CRITICAL' : '', result.technical ? 'TECHNICAL' : '', affinity === 'resist' ? 'RESIST' : ''].filter(Boolean).join(' · ')
@@ -103,21 +114,24 @@ export function dealDamage(state: BattleState, events: BattleEvent[], attacker: 
     text: `${attacker.name} hits ${target.name} with ${skill.name} for ${amount}${tags ? ` (${tags})` : ''}.`,
     targetUid: target.uid, actorUid: attacker.uid, amount, element, skillId: skill.id,
   })
-  if (wasAsleep && target.hp > 0) {
-    target.status = undefined
-    pushLog(state, events, { kind: 'info', text: `${target.name} wakes up!`, targetUid: target.uid })
+  if (affliction && target.hp > 0) {
+    const rule = AILMENT_RULES[affliction.kind]
+    const breakFreeze = affliction.kind === 'freeze' && isPhysical
+    if (rule.removedByHit || breakFreeze) {
+      target.status = undefined
+      pushLog(state, events, { kind: 'info', text: affliction.kind === 'sleep' ? `${target.name} wakes up!` : `${target.name} breaks out of the ${affliction.kind}!`, targetUid: target.uid })
+    }
   }
 
   maybeSatanaelThresholds(state, events)
   // Ailment rider (elemental skills can inflict their matching ailment)
   const ailment = skill.ailment ?? (['fire', 'elec', 'ice'].includes(element) ? (Object.keys(AILMENT_ELEMENT) as Ailment[]).find((a) => AILMENT_ELEMENT[a] === element) : undefined)
   const ailmentChance = skill.ailmentChance ?? 0.12
-  if (ailment && target.hp > 0 && !target.status && rng(state) < ailmentChance) {
-    target.status = { kind: ailment, turns: 3 }
-    pushLog(state, events, { kind: 'status', text: `${target.name} is afflicted with ${AILMENT_LABEL[ailment]}!`, targetUid: target.uid, actorUid: attacker.uid, element })
+  if (ailment && target.hp > 0) {
+    tryInflictAilment(state, events, attacker, target, ailment, ailmentChance, skill, { silentFail: true })
   }
 
-  if (target.hp > 0 && !wasDown && !target.guarding && (result.weak || result.crit || result.technical || opts.guaranteedDown)) {
+  if (target.side !== attacker.side && target.hp > 0 && !wasDown && !target.guarding && (result.weak || result.crit || result.technical || opts.guaranteedDown)) {
     target.down = true
     result.downed = true
     pushLog(state, events, { kind: 'down', text: `${target.name} is knocked down!`, targetUid: target.uid, actorUid: attacker.uid })

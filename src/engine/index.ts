@@ -14,7 +14,9 @@ export {
   battleYenFor,
   effectiveAffinity,
 } from './affinity'
-export { skillCosts } from './skills'
+export { compileEffects, skillCosts } from './skills'
+export { applyBuff, cleanseBuffs, clampBuffStage } from './buffs'
+export { canReceiveBaton, batonDamageMultiplier, batonHealMultiplier, batonSpMultiplier, BATON_RANK_CAP } from './baton'
 export { escapeChance } from './turn'
 export { negotiationChance, demandYen } from './negotiation'
 export { chooseEnemyAction, performEnemyTurn } from './ai'

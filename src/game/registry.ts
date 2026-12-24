@@ -10,7 +10,7 @@ import { canonicalize, fnv1a } from './hash'
 import { loadContent, type ArenaDef, type ContentBundle, type ItemDef, type PersonaDef, type Skill, type UnitDef } from './schema'
 
 /** Human roster epoch stamped onto battles. Bump when a replay should refuse old content. */
-export const CONTENT_VERSION = 'roster-1'
+export const CONTENT_VERSION = 'sim-2'
 
 const ART = {
   slots: new Set(Object.keys(P5_ART_INDEX)),
