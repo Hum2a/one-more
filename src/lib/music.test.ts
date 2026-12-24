@@ -29,6 +29,9 @@ describe('adaptive music', () => {
   it('maps screens and battle pressure onto documented states', () => {
     expect(MUSIC_STATES).toEqual(['title', 'battle', 'advantage', 'danger', 'boss', 'victory', 'results'])
     expect(musicStateFromWorld({ screen: 'home', mode: 'quick', battle: null })).toBe('title')
+    expect(musicStateFromWorld({ screen: 'settings', mode: 'quick', battle: null })).toBe('title')
+    expect(musicStateFromWorld({ screen: 'codex', mode: 'quick', battle: null })).toBe('title')
+    expect(musicStateFromWorld({ screen: 'bestiary', mode: 'quick', battle: null })).toBe('title')
     expect(musicStateFromWorld({ screen: 'preview', mode: 'quick', battle: null })).toBe('results')
     expect(musicStateFromWorld({ screen: 'battle', mode: 'quick', battle: battle({ party: [{ hp: 20, maxHp: 100 } as BattleState['party'][number]], enemies: [{ hp: 10, maxHp: 20, down: false } as BattleState['enemies'][number]] }) })).toBe('danger')
     expect(musicStateFromWorld({ screen: 'battle', mode: 'quick', battle: battle({ party: [{ hp: 80, maxHp: 100 } as BattleState['party'][number]], enemies: [{ hp: 10, maxHp: 20, down: true }, { hp: 8, maxHp: 20, down: true }] as BattleState['enemies'] }) })).toBe('advantage')

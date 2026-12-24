@@ -1,6 +1,6 @@
 import type { BattleState } from '../engine'
 
-export type MusicScreen = 'home' | 'preview' | 'battle'
+export type MusicScreen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary'
 export type MusicMode = 'quick' | 'waves' | 'boss'
 
 /** Adaptive music states. Missing package tracks are silence, not a substitute. */
@@ -69,9 +69,8 @@ export function layersForIntensity(intensity: MusicIntensity): MusicLayer[] {
 
 export function musicStateFromWorld(world: MusicWorld): MusicState {
   const { screen, mode, battle } = world
-  if (screen === 'home') return 'title'
   if (screen === 'preview') return 'results'
-  if (!battle) return 'title'
+  if (screen !== 'battle' || !battle) return 'title'
   if (battle.phase === 'won') return 'victory'
   if (battle.phase === 'lost' || battle.phase === 'escaped') return 'results'
   if (mode === 'boss') return 'boss'
