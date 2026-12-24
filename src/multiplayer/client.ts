@@ -47,9 +47,11 @@ export class MatchClient {
   private actionSeq = 0
   private lastRttMs: number | null = null
   private resumeToken?: string
+  private readonly options: MatchClientOptions
   private readonly now: () => number
 
-  constructor(private readonly options: MatchClientOptions) {
+  constructor(options: MatchClientOptions) {
+    this.options = options
     this.now = options.now ?? (() => Date.now())
   }
 
