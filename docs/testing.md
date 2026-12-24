@@ -8,6 +8,7 @@ The battle engine (`src/engine/`) is pure and seeded, so it is tested without a 
 | --- | --- |
 | `src/engine/engine.test.ts` | Original rule tests and a greedy full-battle policy. |
 | `src/engine/scenarios.test.ts` | One scenario per mechanic: every `Action` variant, every ailment, Baton Pass, Hold Up / All-Out, negotiation outcomes, barriers, instant kill, support skills, create options, serialisation guards. |
+| `src/engine/effects.test.ts` | Effect primitives, buff stacking/caps/cleanse, ailment resist/Hunger/Forget, Baton Pass eligibility and All-Out scaling. |
 | `src/engine/properties.test.ts` | 16 fast-check invariants over random parties, enemies, difficulties, seeds and action sequences (see below). |
 | `scripts/engine-golden.test.mjs` | Golden seed 42 log and state hash. |
 | `src/engine/test-utils.ts` | Test-only driver that turns a list of integers into legal actions. Excluded from coverage. |

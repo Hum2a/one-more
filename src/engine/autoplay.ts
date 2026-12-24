@@ -67,8 +67,8 @@ export function recruitable(state: BattleState): Combatant[] {
   return living(state.enemies).filter((enemy) => !enemy.boss && !state.recruited.some((card) => card.shadowId === enemy.defId))
 }
 
-function affordable(actor: Combatant, skill: Skill): boolean {
-  const cost = skillCosts(actor, skill)
+function affordable(actor: Combatant, skill: Skill, batonRank = 0): boolean {
+  const cost = skillCosts(actor, skill, batonRank)
   return actor.hp > cost.hp && actor.sp >= cost.sp
 }
 
@@ -97,14 +97,14 @@ export function choosePartyAction(state: BattleState): Action | null {
 
   const fallen = state.party.filter((member) => member.hp <= 0 && !member.fled)
   if (fallen.length > 0) {
-    const revive = skills.find((skill) => skill.kind === 'revive' && affordable(actor, skill))
+    const revive = skills.find((skill) => skill.kind === 'revive' && affordable(actor, skill, state.batonRank))
     if (revive) return { type: 'skill', skillId: revive.id, targetUid: fallen[0].uid }
     if ((state.items['revival-bead'] ?? 0) > 0) return { type: 'item', itemId: 'revival-bead', targetUid: fallen[0].uid }
   }
 
   const hurt = living(state.party).filter((member) => ratio(member) < HEAL_BELOW).sort((a, b) => ratio(a) - ratio(b))
   if (hurt.length > 0) {
-    const heal = skills.find((skill) => skill.kind === 'heal' && affordable(actor, skill))
+    const heal = skills.find((skill) => skill.kind === 'heal' && affordable(actor, skill, state.batonRank))
     if (heal) return heal.target === 'allAllies' ? { type: 'skill', skillId: heal.id } : { type: 'skill', skillId: heal.id, targetUid: hurt[0].uid }
     if (ratio(hurt[0]) < MEDICINE_BELOW && (state.items.medicine ?? 0) > 0) return { type: 'item', itemId: 'medicine', targetUid: hurt[0].uid }
   }
@@ -112,7 +112,7 @@ export function choosePartyAction(state: BattleState): Action | null {
   const standing = foes.filter((foe) => !foe.down)
   const pool = (standing.length > 0 ? standing : foes).slice().sort((a, b) => ratio(a) - ratio(b))
   const attacks = skills
-    .filter((skill) => skill.kind === 'damage' && skill.element && affordable(actor, skill) && (skill.target === 'enemy' || skill.target === 'allEnemies'))
+    .filter((skill) => skill.kind === 'damage' && skill.element && affordable(actor, skill, state.batonRank) && (skill.target === 'enemy' || skill.target === 'allEnemies'))
     .sort((a, b) => b.power * (b.hits?.[1] ?? 1) - a.power * (a.hits?.[1] ?? 1))
   const cast = (skill: Skill, target: Combatant): Action => (
     skill.target === 'allEnemies' ? { type: 'skill', skillId: skill.id } : { type: 'skill', skillId: skill.id, targetUid: target.uid }

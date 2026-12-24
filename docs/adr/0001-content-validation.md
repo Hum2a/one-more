@@ -14,7 +14,7 @@ The battle engine must stay free of React, the DOM, and extra runtime libraries.
 
 Validate `content/*.json` with a small typed checker in `src/game/schema.ts`. It throws `ContentError` with `file` and `field`. `src/game/registry.ts` loads the JSON modules, validates them once at import, and exports the same registries the engine already consumed from `data.ts`.
 
-`CONTENT_VERSION` stays the human roster epoch stamped on battles (`roster-1`) so golden tests and replays do not break. `CONTENT_HASH` is an FNV-1a of the canonical validated tables and changes when any field changes.
+`CONTENT_VERSION` is the human roster epoch stamped on battles. Bump it when a replay should refuse old content (currently `sim-2`). `CONTENT_HASH` is an FNV-1a of the canonical validated tables and changes when any field changes.
 
 ## Consequences
 

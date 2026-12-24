@@ -69,7 +69,7 @@ describe('deterministic battle state', () => {
     expect(first.state.battleId).toBe(second.state.battleId)
     expect(first.state.battleId).toBe('42-normal-joker.skull.panther.mona-slime.jack-frost')
     expect(first.state.schemaVersion).toBe(1)
-    expect(first.state.contentVersion).toBe('roster-1')
+    expect(first.state.contentVersion).toBe('sim-2')
     expect(hashState(first.state)).toBe(hashState(second.state))
     expect(first.events).toEqual(second.events)
 

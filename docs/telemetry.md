@@ -30,7 +30,7 @@ Emails and long digit runs are replaced with `[redacted]`. No wallet, save docum
   "format": "one-more.debug",
   "version": 1,
   "appVersion": "1.0.0",
-  "contentVersion": "roster-1",
+  "contentVersion": "sim-2",
   "contentHash": "aaaaaaaa",
   "battle": { "seed": 42, "partyIds": [], "enemyIds": [], "difficulty": "normal", "steps": [], "stateHash": "…" }
 }

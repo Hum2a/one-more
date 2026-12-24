@@ -37,7 +37,10 @@ describe('content pipeline', () => {
     expect(PARTY).toHaveLength(8)
     expect(SHADOWS.some((unit) => unit.id === 'satan')).toBe(true)
     expect(SKILLS.eiha.name).toBe('Eiha')
-    expect(CONTENT_VERSION).toBe('roster-1')
+    expect(CONTENT_VERSION).toBe('sim-2')
+    expect(SKILLS['me-patra']?.name).toBe('Me Patra')
+    expect(SKILLS.makajama.ailment).toBe('forget')
+    expect(SKILLS.famish.ailment).toBe('hunger')
     expect(CONTENT_HASH).toMatch(/^[0-9a-f]{8}$/)
   })
 

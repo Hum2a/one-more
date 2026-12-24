@@ -2,7 +2,7 @@
 
 Game tables live in `content/*.json`. `src/game/schema.ts` validates them. `src/game/registry.ts` exports typed registries. `src/game/data.ts` re-exports those plus labels the engine already used.
 
-`CONTENT_VERSION` (`roster-1`) is stamped on every battle. `CONTENT_HASH` is a stable FNV-1a of the canonical tables; it changes when content changes.
+`CONTENT_VERSION` (`sim-2`) is stamped on every battle. `CONTENT_HASH` is a stable FNV-1a of the canonical tables; it changes when content changes.
 
 Original flavour text only — never copy wiki or Atlus copy. Art slots must already exist in `src/game/p5AssetIndex.generated.ts` (null empty frames are fine).
 
