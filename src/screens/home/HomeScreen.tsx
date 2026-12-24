@@ -16,6 +16,7 @@ import { InstallButton } from './InstallButton'
 export function HomeScreen() {
   const {
     theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, team, toggleTeam, startBattle,
+    setScreen, startTutorial, prefs,
   } = useSession()
   const finePointer = useFinePointer()
 
@@ -27,6 +28,12 @@ export function HomeScreen() {
         <h1>ONE<br />MORE!</h1>
         <p className="tagline">Hit the weakness. Pass the baton.<br />Finish with an All-Out Attack.</p>
         <HelpButton />
+        <nav className="home-nav" aria-label="Game pages">
+          <button type="button" className="ghost-btn" onClick={() => setScreen('settings')}>Settings</button>
+          <button type="button" className="ghost-btn" onClick={() => setScreen('codex')}>Codex</button>
+          <button type="button" className="ghost-btn" onClick={() => setScreen('bestiary')}>Bestiary</button>
+          <button type="button" className="ghost-btn" onClick={() => startTutorial()}>{prefs.tutorialDone ? 'Guided battle' : 'First battle'}</button>
+        </nav>
         <InstallButton />
       </header>
 

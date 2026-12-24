@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { createBattle, normalizeWallet } from '../engine'
 import { defaultAudioSettings } from '../lib/audioSettings'
+import { emptyBestiary } from '../lib/bestiary'
+import { TUTORIAL_ENEMIES, TUTORIAL_SEED } from '../lib/codex'
+import { defaultPrefs } from '../lib/prefs'
+import { defaultSettings } from '../lib/save'
 import { initialAuto, initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import { animFromEvents, bannerFromEvents, popupsFromEvents, sfxForEvents } from './battleFx'
 import type { BattleEvent } from '../engine'
@@ -15,6 +19,8 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     wave: 1,
     menu: 'skills',
     pending: { action: 'attack', side: 'enemy' },
+    confirm: null,
+    lastByActor: {},
     muted: false,
     musicOn: false,
     telemetryOptIn: false,
@@ -27,6 +33,10 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     speeds: { quick: '1x', waves: '1x', boss: '1x' },
     record: null,
     auto: initialAuto(),
+    prefs: defaultPrefs(),
+    bestiary: emptyBestiary(),
+    tutorialActive: false,
+    activeTip: null,
     ...partial,
   }
 }
@@ -51,7 +61,7 @@ describe('session reducer', () => {
         bossId: 'satanael',
         wave: 3,
       },
-      settings: { theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings(), telemetryOptIn: true },
+      settings: { ...defaultSettings(), theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings(), telemetryOptIn: true },
     }).state
     expect(next.screen).toBe('battle')
     expect(next.wallet.yen).toBe(8800)
@@ -250,5 +260,63 @@ describe('auto-battle in the session', () => {
   it('merges settings into the config', () => {
     const next = sessionReducer(session(), { type: 'auto-config', config: { stopOnAilment: true, roundLimit: 5 } }).state
     expect(next.auto.config).toMatchObject({ stopOnAilment: true, roundLimit: 5, stopOnBoss: true })
+  })
+})
+
+describe('menu back-stack in the session', () => {
+  it('returns from targeting to the skill list, then to main', () => {
+    let state = session({ menu: 'skills', pending: { action: 'skill', skillId: 'agi', side: 'enemy' } })
+    state = sessionReducer(state, { type: 'go-back' }).state
+    expect(state.pending).toBeNull()
+    expect(state.menu).toBe('skills')
+    state = sessionReducer(state, { type: 'go-back' }).state
+    expect(state.menu).toBe('main')
+  })
+
+  it('queues a confirm for escape when the setting is on', () => {
+    const on = sessionReducer(session({ menu: 'main', pending: null, prefs: { ...defaultPrefs(), confirmActions: true } }), {
+      type: 'request-action', action: { type: 'escape' },
+    }).state
+    expect(on.confirm?.action).toEqual({ type: 'escape' })
+    const off = sessionReducer(session({ menu: 'main', pending: null, prefs: { ...defaultPrefs(), confirmActions: false }, battle: createBattle({ partyIds: ['joker', 'skull', 'panther', 'mona'], enemyIds: ['slime'], seed: 1 }) }), {
+      type: 'request-action', action: { type: 'escape' },
+    })
+    expect(off.state.confirm).toBeNull()
+    expect(off.events.length).toBeGreaterThan(0)
+  })
+})
+
+describe('bestiary and tutorial in the session', () => {
+  it('seeds known affinities onto a new fight and harvests after Analyze', () => {
+    const started = sessionReducer(session({ bestiary: { slime: { fire: 'weak' } } }), { type: 'start-tutorial' }).state
+    const slime = started.battle!.enemies.find((enemy) => enemy.defId === 'slime')!
+    expect(slime.discovered.fire).toBe('weak')
+    const analyzed = sessionReducer(started, { type: 'apply', action: { type: 'analyze', targetUid: slime.uid } }).state
+    expect(analyzed.bestiary.slime?.fire).toBe('weak')
+    expect(analyzed.bestiary.slime?.elec).toBe('neutral')
+  })
+
+  it('starts the guided battle on the documented seed', () => {
+    const next = sessionReducer(session(), { type: 'start-tutorial' }).state
+    expect(next.tutorialActive).toBe(true)
+    expect(next.screen).toBe('battle')
+    expect(next.battle?.enemies.map((enemy) => enemy.defId)).toEqual([...TUTORIAL_ENEMIES])
+    expect(next.record?.setup.seed).toBe(TUTORIAL_SEED)
+    const done = sessionReducer(next, { type: 'end-tutorial' }).state
+    expect(done.tutorialActive).toBe(false)
+    expect(done.prefs.tutorialDone).toBe(true)
+  })
+
+  it('records a tip once and can reset it', () => {
+    const battle = createBattle({ partyIds: ['joker', 'skull', 'panther', 'mona'], enemyIds: ['slime'], seed: 3 })
+    battle.enemies[0].discovered.fire = 'weak'
+    const applied = sessionReducer(session({ battle, screen: 'battle', menu: 'main', pending: null }), {
+      type: 'apply', action: { type: 'skill', skillId: 'agi', targetUid: battle.enemies[0].uid },
+    }).state
+    expect(applied.bestiary.slime?.fire).toBe('weak')
+    const dismissed = sessionReducer(applied, { type: 'dismiss-tip' }).state
+    expect(dismissed.activeTip).toBeNull()
+    const reset = sessionReducer(dismissed, { type: 'reset-tips' }).state
+    expect(reset.prefs.tipsSeen).toEqual([])
   })
 })

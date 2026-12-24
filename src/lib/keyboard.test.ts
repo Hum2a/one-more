@@ -29,6 +29,7 @@ function keys(over: Partial<ShortcutInput> = {}): ShortcutInput {
     phase: 'player',
     menu: 'main',
     pending: false,
+    confirmOpen: false,
     helpOpen: false,
     inspectOpen: false,
     teamReady: true,
@@ -160,6 +161,17 @@ describe('resolveShortcut', () => {
     expect(resolveShortcut(keys({ key: 'h', helpOpen: true }))).toEqual({ type: 'help-close' })
     expect(resolveShortcut(keys({ key: 'm', helpOpen: true }))).toEqual({ type: 'mute' })
     expect(resolveShortcut(keys({ key: 'a', helpOpen: true, phase: 'holdup' }))).toEqual({ type: 'none' })
+  })
+
+  it('backs out of a confirm prompt on the main command menu', () => {
+    expect(resolveShortcut(keys({ key: 'Escape', confirmOpen: true }))).toEqual({ type: 'cancel' })
+  })
+
+  it('returns to the menu from settings, the codex, and the bestiary', () => {
+    expect(resolveShortcut(keys({ screen: 'settings', phase: null, hasList: false, key: 'Escape' }))).toEqual({ type: 'menu' })
+    expect(resolveShortcut(keys({ screen: 'codex', phase: null, hasList: false, key: 'Escape' }))).toEqual({ type: 'menu' })
+    expect(resolveShortcut(keys({ screen: 'bestiary', phase: null, hasList: false, key: 'Backspace' }))).toEqual({ type: 'menu' })
+    expect(resolveShortcut(keys({ screen: 'codex', phase: null, hasList: false, key: 'Escape', typing: true }))).toEqual({ type: 'menu' })
   })
 
   it('maps home, preview, and results', () => {

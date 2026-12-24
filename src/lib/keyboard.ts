@@ -53,7 +53,7 @@ export function listShape(input: {
   pending: boolean
 }): ListShape {
   const none: ListShape = { hasList: false, cols: 1, tabCycles: false, wasd: false }
-  if (input.screen === 'home' || input.phase == null) return none
+  if (input.screen === 'home' || input.screen === 'settings' || input.screen === 'codex' || input.screen === 'bestiary' || input.phase == null) return none
   if (input.screen === 'preview') return { hasList: true, cols: 1, tabCycles: false, wasd: true }
   if (input.phase === 'won' || input.phase === 'lost' || input.phase === 'escaped') return none
   if (input.phase === 'enemy') return none
@@ -102,6 +102,7 @@ export interface ShortcutInput {
   phase: Phase | null
   menu: Menu
   pending: boolean
+  confirmOpen: boolean
   helpOpen: boolean
   inspectOpen: boolean
   teamReady: boolean
@@ -117,7 +118,7 @@ export const SHORTCUT_HELP: { keys: string; action: string }[] = [
   { keys: '1 – 8', action: 'Attack, Gun, Down Shot, Persona, Item, Guard, Baton Pass, Escape' },
   { keys: '↑ ↓ ← →', action: 'Move the highlight. WASD does the same, except during a Hold Up' },
   { keys: 'Enter / Space', action: 'Confirm the highlighted command, skill, item, target, or ally' },
-  { keys: 'Esc / Backspace', action: 'Back out of a list, or cancel a target' },
+  { keys: 'Esc / Backspace / Right-click', action: 'Back out of a list, cancel a target, or undo a queued command' },
   { keys: '← → / Tab', action: 'Cycle valid targets, or allies who can take a Baton Pass' },
   { keys: 'B', action: 'Open Baton Pass during One More' },
   { keys: 'A / S', action: 'Hold Up: All-Out Attack, or let them up. Esc does not spare' },
@@ -208,14 +209,18 @@ function goBack(input: ShortcutInput, key: string): ShortcutIntent {
   }
   if (key === 'Escape' && (input.screen === 'preview' || isEnded(input.phase))) return { type: 'menu' }
   if (input.phase === 'holdup') return { type: 'none' }
-  if (input.pending || input.menu === 'skills' || input.menu === 'items' || input.menu === 'baton') {
+  if (input.confirmOpen || input.pending || input.menu === 'skills' || input.menu === 'items' || input.menu === 'baton') {
     return { type: 'cancel' }
   }
   return { type: 'none' }
 }
 
 function intentFor(input: ShortcutInput, key: string): ShortcutIntent {
-  if (input.blocked || input.mod || input.typing || input.composing) return { type: 'none' }
+  if (input.blocked || input.mod || input.composing) return { type: 'none' }
+  if (input.typing) {
+    const meta = input.screen === 'settings' || input.screen === 'codex' || input.screen === 'bestiary'
+    if (!(meta && (key === 'Escape'))) return { type: 'none' }
+  }
 
   if (input.helpOpen) {
     if (key === 'Escape' || key === 'h' || key === '?') return { type: 'help-close' }
@@ -245,6 +250,12 @@ function intentFor(input: ShortcutInput, key: string): ShortcutIntent {
 
   if (input.screen === 'home') {
     if (key === 'Enter' || key === 'Space') return confirm(input)
+    return { type: 'none' }
+  }
+
+  if (input.screen === 'settings' || input.screen === 'codex' || input.screen === 'bestiary') {
+    if (key === 'Escape' || key === 'Backspace') return { type: 'menu' }
+    if (key === 'Enter' || key === 'Space') return input.activatable ? { type: 'native' } : { type: 'none' }
     return { type: 'none' }
   }
 

@@ -143,6 +143,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         phase: battleNow?.phase ?? null,
         menu: api.menu,
         pending: api.pending != null,
+        confirmOpen: api.confirm != null,
         helpOpen: helpRef.current,
         inspectOpen: api.inspectUid != null,
         teamReady: api.team.length === 4,
