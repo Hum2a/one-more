@@ -1,10 +1,12 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { slotSummary } from '../../lib/save'
+import { copyDebugBundle } from '../../lib/telemetry'
 import { useSession } from '../../ui/SessionProvider'
 
 export function SaveSlots() {
-  const { saveDoc, saveReady, saveNotice, saveSlot, loadSlot, deleteSlot, downloadSave, importSaveText } = useSession()
+  const { saveDoc, saveReady, saveNotice, saveSlot, loadSlot, deleteSlot, downloadSave, importSaveText, telemetryOptIn, setTelemetryOptIn } = useSession()
   const importRef = useRef<HTMLInputElement | null>(null)
+  const [copied, setCopied] = useState(false)
 
   return (
     <section className="home-save" aria-label="Save">
@@ -36,6 +38,26 @@ export function SaveSlots() {
             void file.text().then((text) => { importSaveText(text) })
           }}
         />
+      </div>
+      <h3 className="speed-heading">Privacy</h3>
+      <p className="save-note">Diagnostics stay on this device. Nothing is sent to a server, and no names, emails or save contents are stored.</p>
+      <label className="privacy-opt-in">
+        <input
+          type="checkbox"
+          checked={telemetryOptIn}
+          onChange={(event) => setTelemetryOptIn(event.target.checked)}
+        />
+        Keep an anonymous event log on this device
+      </label>
+      <div className="save-actions">
+        <button
+          type="button"
+          onClick={() => {
+            void copyDebugBundle().then((ok) => setCopied(ok))
+          }}
+        >
+          {copied ? 'Copied debug bundle' : 'Copy debug bundle'}
+        </button>
       </div>
     </section>
   )
