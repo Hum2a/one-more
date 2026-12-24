@@ -23,3 +23,24 @@ export type {
   RedactedHotseatUnit,
   RedactedHotseatView,
 } from './hotseat'
+
+export {
+  MAX_SAVED_REPLAYS,
+  REPLAY_FORMAT_VERSION,
+  appendToReplayLibrary,
+  buildReplayTimeline,
+  checkReplayCompatibility,
+  decodeReplay,
+  encodeReplay,
+  recordHotseatReplay,
+  stepIndexForRound,
+  verifyReplay,
+} from './replay'
+
+export type {
+  ReplayCheckpoint,
+  ReplayCompatibility,
+  ReplayRecord,
+  ReplayTimelineStep,
+  ReplayVerifyResult,
+} from './replay'
