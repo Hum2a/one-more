@@ -16,7 +16,7 @@ Triggered from battle events in `src/ui/useBattleFx.ts` via `src/lib/juice.ts`. 
 
 - `prefers-reduced-motion: reduce` disables shake, hit-stop, flash and vibration.
 - Battle speed **instant** disables hit-stop and shake (SFX for win/lose still fire).
-- Master **Juice On/Off** on the battle header (persisted at `one-more:juice`). Individual flags (`shake`, `hitStop`, `flash`, `haptics`) and `intensity` (0–1) are in that object for the Settings screen (#65) to expose later.
+- Master **Juice On/Off** on the battle tools row (persisted at `one-more:juice`). Settings **Effects** (`prefs.effectsOn`) also disables juice. Individual flags (`shake`, `hitStop`, `flash`, `haptics`) and `intensity` (0–1) live in the juice object.
 - Flash rate is capped at **3 per second** (`FLASH_MAX_PER_SEC`) so the overlay cannot strobe.
 - Hit-stop pauses CSS animations on `.arena.hit-stop` and extends the presentation timers by the same duration so SFX (played at impact) stay aligned with the timeline.
 

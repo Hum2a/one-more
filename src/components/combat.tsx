@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AILMENT_LABEL, AILMENT_RULES, ELEMENT_LABEL, SKILLS, type BuffStat, type Element } from '../game/data'
 import { effectiveAffinity, type BattleState, type Combatant } from '../engine'
+import { AFFINITY_MARK, isKnownAffinity } from '../lib/bestiary'
 import { pointLabel, useFinePointer } from '../lib/useLayout'
 import { resolveUiArt } from '../lib/p5Art'
 import { PersonaApparition, ShadowSprite, ThiefSprite } from './Sprites'
@@ -99,10 +100,11 @@ function knownEnemyAffinities(unit: Combatant): [Element, string][] {
     .map((element) => [element, String(unit.discovered[element])])
 }
 
-export function ArenaUnit({ unit, active, targetable, onClick, popup, anim, kbd }: {
+export function ArenaUnit({ unit, active, targetable, recommended, onClick, popup, anim, kbd }: {
   unit: Combatant
   active: boolean
   targetable: boolean
+  recommended?: boolean
   onClick?: () => void
   popup?: Popup
   anim?: Anim | null
@@ -119,6 +121,7 @@ export function ArenaUnit({ unit, active, targetable, onClick, popup, anim, kbd 
     'arena-unit', unit.side, active ? 'active' : '', unit.down ? 'down' : '', unit.hp <= 0 ? 'dead' : '',
     unit.fled ? 'fled' : '', targetable ? 'targetable' : '', inspects ? 'inspectable' : '',
     isActor ? 'lunging' : '', isTarget ? 'hit' : '', unit.boss ? 'boss' : '',
+    recommended ? 'recommended' : '',
   ].join(' ')
   return (
     <button
@@ -132,9 +135,15 @@ export function ArenaUnit({ unit, active, targetable, onClick, popup, anim, kbd 
       <span className="sr-only">{`HP ${unit.hp} of ${unit.maxHp}${unit.side === 'party' ? `, SP ${unit.sp} of ${unit.maxSp}` : ''}${unit.down ? ', knocked down' : ''}.${action}`}</span>
       {known.length > 0 && (
         <span className="affinity-tip" aria-hidden="true">
-          {known.map(([element, affinity]) => (
-            <span key={element} className={`tip-aff aff-${affinity}`}>{ELEMENT_ICON[element]} {affinity}</span>
-          ))}
+          {known.map(([element, affinity]) => {
+            const mark = isKnownAffinity(affinity) ? AFFINITY_MARK[affinity] : { letter: '?', word: affinity }
+            return (
+              <span key={element} className={`tip-aff aff-${affinity}`} title={mark.word}>
+                <span className="aff-letter" aria-hidden="true">{mark.letter}</span>
+                {ELEMENT_ICON[element]} {mark.word}
+              </span>
+            )
+          })}
         </span>
       )}
       {popup && <span key={popup.key} className="popup">{popup.label}</span>}
@@ -202,7 +211,7 @@ export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
           return (
             <span key={element} className={`affinity-cell aff-${known ?? 'unknown'}`}>
               <strong>{ELEMENT_ICON[element]} {ELEMENT_LABEL[element]}</strong>
-              <em>{known ? known.toUpperCase() : '???'}</em>
+              <em>{known && isKnownAffinity(known) ? `${AFFINITY_MARK[known].letter} ${AFFINITY_MARK[known].word}` : known ? String(known).toUpperCase() : '???'}</em>
             </span>
           )
         })}

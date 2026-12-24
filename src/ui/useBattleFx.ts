@@ -26,7 +26,11 @@ const IDLE_JUICE: JuiceFx = { shake: false, flash: false, hitStop: false, kind: 
  * Popup, banner, lunge, SFX and juice bookkeeping. Speed only changes how long
  * these effects stay up; it never touches the engine.
  */
-export function useBattleFx(getSpeed: () => BattleSpeed, getBattle?: () => BattleState | null) {
+export function useBattleFx(
+  getSpeed: () => BattleSpeed,
+  getBattle?: () => BattleState | null,
+  getEffectsOn?: () => boolean,
+) {
   const [popups, setPopups] = useState<Record<string, Popup>>({})
   const [banner, setBanner] = useState<string | null>(null)
   const [anim, setAnim] = useState<Anim | null>(null)
@@ -55,9 +59,11 @@ export function useBattleFx(getSpeed: () => BattleSpeed, getBattle?: () => Battl
     const battle = getBattle?.() ?? null
     const bossUids = new Set((battle?.enemies ?? []).filter((unit) => unit.boss).map((unit) => unit.uid))
     const bossHit = events.some((event) => event.targetUid != null && bossUids.has(event.targetUid))
+    const settings = readJuiceSettings()
+    if (getEffectsOn && !getEffectsOn()) settings.enabled = false
     const plan = planJuice(juiceKindFromEvents(events, bossHit), {
       speed,
-      settings: readJuiceSettings(),
+      settings,
       reducedMotion: prefersReducedMotion(),
       bossHit,
     })
