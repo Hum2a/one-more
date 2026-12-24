@@ -10,6 +10,16 @@
 }
 .arena.paused *, .arena.paused *::before, .arena.paused *::after { animation-play-state: paused !important; }
 .arena.shake { animation: arena-shake calc(380ms * var(--fx-scale, 1)) ease-in-out; }
+.arena.hit-stop { animation-play-state: paused; }
+.arena.hit-stop * { animation-play-state: paused !important; }
+.arena.flash::after {
+  content: ''; position: absolute; inset: 0; z-index: 8; pointer-events: none;
+  background: rgba(255, 255, 255, 0.55);
+  animation: arena-flash calc(90ms * var(--fx-scale, 1)) ease-out;
+}
+@keyframes arena-flash {
+  0% { opacity: 1; } 100% { opacity: 0; }
+}
 @keyframes arena-shake {
   0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-5px, 2px) rotate(-0.4deg); }
   45% { transform: translate(5px, -2px) rotate(0.4deg); } 70% { transform: translate(-3px, 1px); }

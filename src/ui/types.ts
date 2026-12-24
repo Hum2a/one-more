@@ -17,6 +17,8 @@ export interface Anim {
   targetUids: string[]
   element?: Element
   kind: string
+  /** Engine event kind that triggered the anim (weak/crit even when kind is skill). */
+  impact?: string
   key: number
 }
 

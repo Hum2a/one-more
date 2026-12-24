@@ -1,29 +1,22 @@
 import type { BattleEvent } from '../engine'
 import type { Sfx } from '../lib/audio'
+import { primaryCueForEvents } from '../lib/sfxCues'
 import type { Anim, Popup } from './types'
 
 const MAIN_KINDS = ['damage', 'weak', 'crit', 'technical', 'resist', 'heal', 'buff', 'status', 'instant', 'barrier', 'counter', 'gun', 'switch', 'charge', 'all-out']
 
+const CUE_TO_SFX: Record<string, Sfx> = {
+  'sfx.win': 'win', 'sfx.lose': 'lose', 'sfx.all-out': 'all-out', 'sfx.instant': 'instant',
+  'sfx.gun': 'gun', 'sfx.switch': 'switch', 'sfx.escape': 'escape', 'sfx.crit': 'crit',
+  'sfx.weak': 'weak', 'sfx.technical': 'weak', 'sfx.heal': 'heal', 'sfx.negotiate': 'heal',
+  'sfx.summon': 'summon', 'sfx.charge': 'buff', 'sfx.buff': 'buff', 'sfx.barrier': 'buff',
+  'sfx.counter': 'buff', 'sfx.down': 'down', 'sfx.hit': 'hit', 'sfx.miss': 'miss',
+}
+
 export function sfxForEvents(events: BattleEvent[]): Sfx | null {
-  const kinds = new Set(events.map((e) => e.kind))
-  if (kinds.has('win')) return 'win'
-  if (kinds.has('lose')) return 'lose'
-  if (kinds.has('all-out')) return 'all-out'
-  if (kinds.has('instant')) return 'instant'
-  if (kinds.has('gun')) return 'gun'
-  if (kinds.has('switch')) return 'switch'
-  if (kinds.has('escape')) return 'escape'
-  if (kinds.has('crit')) return 'crit'
-  if (kinds.has('weak') || kinds.has('technical')) return 'weak'
-  if (kinds.has('heal')) return 'heal'
-  if (kinds.has('negotiate')) return 'heal'
-  if (kinds.has('summon')) return 'summon'
-  if (kinds.has('charge')) return 'buff'
-  if (kinds.has('buff') || kinds.has('barrier') || kinds.has('counter')) return 'buff'
-  if (kinds.has('down')) return 'down'
-  if (kinds.has('damage')) return 'hit'
-  if (kinds.has('miss')) return 'miss'
-  return null
+  const cue = primaryCueForEvents(events)
+  if (!cue) return null
+  return CUE_TO_SFX[cue] ?? null
 }
 
 export function popupsFromEvents(events: BattleEvent[], nextKey: () => number): Record<string, Popup> {
@@ -54,6 +47,7 @@ export function animFromEvents(events: BattleEvent[], nextKey: () => number): An
     targetUids: targets,
     element: mainEvent.element,
     kind: mainEvent.skillId ? 'skill' : mainEvent.kind,
+    impact: mainEvent.kind,
     key: nextKey(),
   }
 }

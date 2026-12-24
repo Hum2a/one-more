@@ -54,7 +54,9 @@ export interface AudioBufferLike {
 export interface BufferSourceLike extends AudioNodeLike {
   buffer: AudioBufferLike | null
   loop: boolean
+  playbackRate?: { value: number }
   start(when?: number): void
+  stop?(when?: number): void
 }
 
 export interface AudioContextLike {
@@ -82,6 +84,14 @@ export interface AudioCue {
 export interface PlayOptions {
   gain?: number
   when?: number
+  playbackRate?: number
+  loop?: boolean
+}
+
+export interface AudioVoice {
+  readonly bus: ChannelBus
+  fadeTo(value: number, duration: number, at?: number): void
+  stop(when?: number): void
 }
 
 export interface VisibilityHost {
@@ -115,6 +125,10 @@ export interface AudioEngine {
   loadBank(cues: readonly AudioCue[], options?: { replace?: boolean }): void
   registeredIds(): string[]
   play(cueId: string, opts?: PlayOptions): boolean
+  /** Looping or one-shot buffer voice with a fadeable gain. Null when the cue has no buffer. */
+  startVoice(cueId: string, opts?: PlayOptions): AudioVoice | null
+  /** Stop buffer voices. Pass a bus to limit the stop to that channel. */
+  stopAll(bus?: ChannelBus): void
   random(): number
   setRng(rng: AudioRng): void
 }
@@ -160,6 +174,7 @@ export function createAudioEngine(context: AudioContextLike, options: EngineOpti
   let unlocked = false
   let interruptionResume = false
   const cues = new Map<string, AudioCue>()
+  const voices: { source: BufferSourceLike; bus: ChannelBus; gain: GainNodeLike }[] = []
 
   const master = context.createGain()
   const limiter = context.createDynamicsCompressor()
@@ -288,30 +303,58 @@ export function createAudioEngine(context: AudioContextLike, options: EngineOpti
     play(cueId, opts) {
       const cue = cues.get(cueId)
       if (!cue) return false
-      const canHear = channelAudible(cue.bus)
       if (cue.buffer) {
-        if (!canHear) return true
-        const source = context.createBufferSource()
-        source.buffer = cue.buffer
-        source.loop = cue.loop === true
-        const when = opts?.when ?? context.currentTime
-        if (opts?.gain != null && opts.gain !== 1) {
-          const voice = context.createGain()
-          voice.gain.value = clampVolume(opts.gain, 1)
-          source.connect(voice)
-          voice.connect(channels[cue.bus])
-        } else {
-          source.connect(channels[cue.bus])
-        }
-        source.start(when)
-        if (cue.duck) engine.duck(when)
-        return true
+        if (!channelAudible(cue.bus)) return true
+        return engine.startVoice(cueId, opts) != null
       }
       if (!cue.synth || !options.renderSynth) return false
+      const canHear = channelAudible(cue.bus)
       const result = options.renderSynth(cue)
       if (result === 'missing') return false
       if (result === 'played' && cue.duck && canHear) engine.duck()
       return true
+    },
+    startVoice(cueId, opts) {
+      const cue = cues.get(cueId)
+      if (!cue?.buffer) return null
+      const source = context.createBufferSource()
+      source.buffer = cue.buffer
+      source.loop = opts?.loop ?? cue.loop === true
+      if (source.playbackRate && opts?.playbackRate != null && Number.isFinite(opts.playbackRate) && opts.playbackRate > 0) {
+        source.playbackRate.value = opts.playbackRate
+      }
+      const when = opts?.when ?? context.currentTime
+      const voiceGain = context.createGain()
+      voiceGain.gain.value = opts?.gain != null ? clampVolume(opts.gain, 1) : 1
+      source.connect(voiceGain)
+      voiceGain.connect(channels[cue.bus])
+      source.start(when)
+      voices.push({ source, bus: cue.bus, gain: voiceGain })
+      if (cue.duck) engine.duck(when)
+      return {
+        bus: cue.bus,
+        fadeTo(value, duration, at = context.currentTime) {
+          const param = voiceGain.gain
+          param.cancelScheduledValues(at)
+          param.setValueAtTime(param.value, at)
+          param.linearRampToValueAtTime(clampVolume(value, param.value), at + Math.max(0, duration))
+        },
+        stop(at = context.currentTime) {
+          try { source.stop?.(at) } catch { /* already stopped */ }
+        },
+      }
+    },
+    stopAll(bus) {
+      const keep: typeof voices = []
+      for (const voice of voices) {
+        if (bus && voice.bus !== bus) {
+          keep.push(voice)
+          continue
+        }
+        try { voice.source.stop?.() } catch { /* already stopped */ }
+      }
+      voices.length = 0
+      voices.push(...keep)
     },
     random() { return rng() },
     setRng(next) { rng = next },

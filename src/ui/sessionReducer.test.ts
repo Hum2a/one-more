@@ -127,7 +127,7 @@ describe('battle fx bookkeeping', () => {
     const popups = popupsFromEvents(events, () => ++key)
     expect(popups.b.label).toBe('WEAK 40')
     const anim = animFromEvents(events, () => 7)
-    expect(anim).toMatchObject({ actorUid: 'a', targetUids: ['b'], element: 'fire', kind: 'skill', key: 7 })
+    expect(anim).toMatchObject({ actorUid: 'a', targetUids: ['b'], element: 'fire', kind: 'skill', impact: 'weak', key: 7 })
     expect(bannerFromEvents(events)).toBe('ONE MORE!')
     expect(sfxForEvents(events)).toBe('weak')
   })

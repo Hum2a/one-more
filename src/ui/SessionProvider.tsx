@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings } from '../lib/audio'
+import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings, syncMusic } from '../lib/audio'
 import {
   clearSlot, exportSave, importSave, loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
   type SaveAdapter, type SaveDocument, type SaveProgress, type SaveSettings,
@@ -22,6 +22,7 @@ interface SessionApi extends SessionState {
   popups: ReturnType<typeof useBattleFx>['popups']
   banner: string | null
   anim: ReturnType<typeof useBattleFx>['anim']
+  juice: ReturnType<typeof useBattleFx>['juice']
   /** Battle speed for the current mode. */
   speed: BattleSpeed
   setSpeed: (speed: BattleSpeed) => void
@@ -76,7 +77,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [autosaveAt, setAutosaveAt] = useState(0)
   const [audioTick, setAudioTick] = useState(0)
   const getSpeed = useCallback((): BattleSpeed => stateRef.current.speeds[stateRef.current.mode], [])
-  const { popups, banner, anim, showEvents, clearAnim, skip: clearFx } = useBattleFx(getSpeed)
+  const getBattle = useCallback(() => stateRef.current.battle, [])
+  const { popups, banner, anim, juice, showEvents, clearAnim, skip: clearFx } = useBattleFx(getSpeed, getBattle)
 
   const dispatch = useCallback((action: Parameters<typeof sessionReducer>[1]) => {
     const next = sessionReducer(stateRef.current, action)
@@ -96,6 +98,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (stateRef.current.musicOn) { stopMusic(); startMusic() }
   }, [state.theme])
   useEffect(() => { if (state.musicOn) startMusic(); else stopMusic() }, [state.musicOn])
+  useEffect(() => {
+    syncMusic({ screen: state.screen, mode: state.mode, battle: state.battle })
+  }, [state.screen, state.mode, state.battle, state.musicOn])
   useEffect(() => () => stopMusic(), [])
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -214,6 +219,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     popups,
     banner,
     anim,
+    juice,
     speed: state.speeds[state.mode],
     setSpeed: (speed) => dispatch({ type: 'set-speed', speed }),
     cycleSpeed: () => dispatch({ type: 'set-speed', speed: nextSpeed(stateRef.current.speeds[stateRef.current.mode]) }),
@@ -291,7 +297,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return message
       }
     },
-  }), [state, popups, banner, anim, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice])
+  }), [state, popups, banner, anim, juice, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice])
 
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }

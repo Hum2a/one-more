@@ -1,17 +1,24 @@
 /**
  * One More! slots → @hum2a/persona5-assets manifest ids.
  *
+ * Categories: art (2D stills), model (zip → still), mesh (zip → glTF),
+ * texture (environment / albedo), audio (package files only).
+ *
  * 2D stills first. Roster characters with no still but a model zip are pulled
  * at build time; a real image inside the zip becomes the WebP still. The
  * in-game roster only includes Personas that have a still or a usable zip —
  * never a stand-in (Alice Hiiragi is not a Persona; Joker/Pixie showtime is
  * not Pixie). Zorro has no still or zip; Mona uses Mercurius concept art.
+ *
+ * Audio, mesh and extra textures are optional: a missing package file is an
+ * empty slot, never a substitute.
  */
 
-import { list } from '@hum2a/persona5-assets'
+import { extname } from 'node:path'
+import { list, find } from '@hum2a/persona5-assets'
 import { normalizeName } from './p5-model-still.mjs'
 
-/** @typedef {{ slot: string, assetId: string, maxEdge: number, kind?: 'art' | 'model', note?: string }} AssetPick */
+/** @typedef {{ slot: string, assetId: string, maxEdge: number, kind?: 'art' | 'model' | 'mesh' | 'audio' | 'texture', note?: string, aliases?: string[], bus?: string, loop?: boolean, layer?: string, required?: boolean }} AssetPick */
 
 /** Cloudflare Workers static asset per-file limit. Source files above this are skipped. */
 export const MAX_BYTES = 25 * 1024 * 1024
@@ -185,3 +192,216 @@ for (const target of MODEL_TARGETS) {
 
 /** Persona display name → slot. Every in-game Persona maps to a real still or zip. */
 export const PERSONA_NAME_TO_SLOT = personaSlots
+
+/** Extensions that count as package audio. */
+export const AUDIO_EXTS = ['.mp3', '.wav', '.ogg', '.flac', '.m4a', '.aac', '.opus', '.aiff', '.aif']
+
+export const MUSIC_STATES = ['title', 'battle', 'advantage', 'danger', 'boss', 'victory', 'results']
+export const MUSIC_LAYERS = ['rhythm', 'bass', 'lead']
+
+/**
+ * Optional categories. Empty slots are allowed (package 2.0.0 has no audio type
+ * and most zips may lack a glTF). Art and model-still slots stay required.
+ */
+export const CATEGORY_REQUIRED = {
+  art: true,
+  model: true,
+  mesh: false,
+  audio: false,
+  texture: false,
+}
+
+function extOfName(name) {
+  return extname(String(name || '')).toLowerCase()
+}
+
+/** Audio entries in the current package, if any. Safe when the type is absent. */
+export function listAudioEntries() {
+  try {
+    const typed = list({ type: 'audio' }).filter((entry) => entry && entry.bytes > 0 && entry.bytes <= MAX_BYTES)
+    if (typed.length) return typed
+  } catch {
+    /* type may be unknown */
+  }
+  try {
+    return list().filter((entry) => {
+      if (!entry || entry.bytes <= 0 || entry.bytes > MAX_BYTES) return false
+      if (entry.type === 'audio') return true
+      return AUDIO_EXTS.includes(extOfName(entry.filename || entry.path))
+    })
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Best package audio file for a slot, or null. Never invents a substitute.
+ * @param {{ slot: string, assetId?: string, aliases?: string[] }} pick
+ */
+export function resolveAudioEntry(pick) {
+  if (pick.assetId) {
+    const exact = find(pick.assetId)
+    if (exact && (exact.type === 'audio' || AUDIO_EXTS.includes(extOfName(exact.filename || exact.path)))) return exact
+  }
+  const entries = listAudioEntries()
+  const aliases = [pick.slot, ...(pick.aliases ?? [])]
+    .map((value) => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-'))
+    .filter(Boolean)
+  for (const alias of aliases) {
+    const hit = entries.find((entry) => {
+      const id = String(entry.id || '').toLowerCase()
+      const file = String(entry.filename || '').toLowerCase()
+      const path = String(entry.path || '').toLowerCase()
+      return id.includes(alias) || file.includes(alias) || path.includes(alias)
+    })
+    if (hit) return hit
+  }
+  return null
+}
+
+const SFX_AUDIO_DEFS = [
+  { slot: 'sfx.select', aliases: ['select', 'cursor', 'ui-click'], bus: 'ui' },
+  { slot: 'sfx.hit', aliases: ['hit', 'impact'], bus: 'sfx', duck: true },
+  { slot: 'sfx.weak', aliases: ['weak', 'weakness'], bus: 'sfx', duck: true },
+  { slot: 'sfx.crit', aliases: ['crit', 'critical'], bus: 'sfx', duck: true },
+  { slot: 'sfx.heal', aliases: ['heal'], bus: 'sfx' },
+  { slot: 'sfx.buff', aliases: ['buff'], bus: 'sfx' },
+  { slot: 'sfx.all-out', aliases: ['all-out', 'allout'], bus: 'sfx', duck: true },
+  { slot: 'sfx.down', aliases: ['down', 'knockdown'], bus: 'sfx', duck: true },
+  { slot: 'sfx.miss', aliases: ['miss'], bus: 'sfx' },
+  { slot: 'sfx.win', aliases: ['win', 'victory-sting'], bus: 'sfx' },
+  { slot: 'sfx.lose', aliases: ['lose', 'defeat-sting'], bus: 'sfx' },
+  { slot: 'sfx.summon', aliases: ['summon'], bus: 'sfx' },
+  { slot: 'sfx.gun', aliases: ['gun', 'shot'], bus: 'sfx', duck: true },
+  { slot: 'sfx.instant', aliases: ['instant', 'hama', 'mudo'], bus: 'sfx', duck: true },
+  { slot: 'sfx.escape', aliases: ['escape', 'run'], bus: 'sfx' },
+  { slot: 'sfx.switch', aliases: ['switch', 'persona-change'], bus: 'ui' },
+  { slot: 'sfx.technical', aliases: ['technical'], bus: 'sfx', duck: true },
+  { slot: 'sfx.guard', aliases: ['guard', 'block'], bus: 'sfx' },
+  { slot: 'sfx.status', aliases: ['status', 'ailment'], bus: 'sfx' },
+  { slot: 'sfx.baton', aliases: ['baton'], bus: 'sfx' },
+  { slot: 'sfx.holdup', aliases: ['holdup', 'hold-up'], bus: 'sfx' },
+  { slot: 'sfx.negotiate', aliases: ['negotiate', 'talk'], bus: 'sfx' },
+  { slot: 'sfx.item', aliases: ['item', 'use-item'], bus: 'sfx' },
+  { slot: 'sfx.resist', aliases: ['resist'], bus: 'sfx' },
+  { slot: 'sfx.drain', aliases: ['drain'], bus: 'sfx' },
+  { slot: 'sfx.repel', aliases: ['repel'], bus: 'sfx' },
+  { slot: 'sfx.barrier', aliases: ['barrier'], bus: 'sfx' },
+  { slot: 'sfx.counter', aliases: ['counter'], bus: 'sfx' },
+  { slot: 'sfx.charge', aliases: ['charge'], bus: 'sfx' },
+  { slot: 'sfx.elem.phys', aliases: ['phys', 'physical'], bus: 'sfx' },
+  { slot: 'sfx.elem.gun', aliases: ['elem-gun'], bus: 'sfx' },
+  { slot: 'sfx.elem.fire', aliases: ['fire'], bus: 'sfx' },
+  { slot: 'sfx.elem.ice', aliases: ['ice'], bus: 'sfx' },
+  { slot: 'sfx.elem.elec', aliases: ['elec', 'electric', 'zio'], bus: 'sfx' },
+  { slot: 'sfx.elem.wind', aliases: ['wind', 'garu'], bus: 'sfx' },
+  { slot: 'sfx.elem.psy', aliases: ['psy', 'psychic'], bus: 'sfx' },
+  { slot: 'sfx.elem.nuke', aliases: ['nuke', 'nuclear'], bus: 'sfx' },
+  { slot: 'sfx.elem.bless', aliases: ['bless', 'kouha'], bus: 'sfx' },
+  { slot: 'sfx.elem.curse', aliases: ['curse', 'eiha'], bus: 'sfx' },
+  { slot: 'sfx.elem.almighty', aliases: ['almighty'], bus: 'sfx' },
+]
+
+const MUSIC_AUDIO_DEFS = []
+for (const state of MUSIC_STATES) {
+  MUSIC_AUDIO_DEFS.push({
+    slot: `music.${state}`,
+    aliases: [state, `music-${state}`, `bgm-${state}`],
+    bus: 'music',
+    loop: true,
+    layer: 'full',
+  })
+  for (const layer of MUSIC_LAYERS) {
+    MUSIC_AUDIO_DEFS.push({
+      slot: `music.${state}.${layer}`,
+      aliases: [`${state}-${layer}`, `music-${state}-${layer}`],
+      bus: 'music',
+      loop: true,
+      layer,
+    })
+  }
+}
+
+/** @type {AssetPick[]} */
+export const AUDIO_SELECTION = [...SFX_AUDIO_DEFS, ...MUSIC_AUDIO_DEFS].map((def) => {
+  const entry = resolveAudioEntry(def)
+  return {
+    ...def,
+    kind: 'audio',
+    assetId: entry?.id ?? '',
+    maxEdge: 0,
+    required: false,
+    note: entry ? `package audio ${entry.filename}` : 'no package audio for this cue (silent)',
+  }
+})
+
+/**
+ * 3D mesh slots. Same roster zips as the still pipeline, plus Cafe Leblanc.
+ * Empty when the zip has no glTF/glb.
+ */
+export const MESH_TARGETS = [
+  ...MODEL_TARGETS.map((target) => ({ slot: `mesh.${target.slot}`, names: target.names })),
+  { slot: 'mesh.env.leblanc', names: ['Cafe Leblanc', 'Leblanc', 'Café Leblanc'] },
+]
+
+function meshHitsForName(name) {
+  const want = normalizeName(name)
+  if (!want) return []
+  const hits = list({ type: 'model' }).filter((entry) => {
+    if (!entry || entry.bytes > MAX_BYTES || entry.bytes <= 0) return false
+    const character = normalizeName(entry.character)
+    const file = normalizeName(entry.filename)
+    const path = normalizeName(entry.path)
+    return character === want || file.includes(want) || path.includes(want)
+  })
+  const platformScore = (platform) => (platform === 'PC' ? 3 : platform === 'PS4' ? 2 : 1)
+  hits.sort((a, b) => platformScore(b.platform) - platformScore(a.platform) || b.bytes - a.bytes)
+  return hits
+}
+
+/** @type {AssetPick[]} */
+export const MESH_SELECTION = MESH_TARGETS.map((target) => {
+  for (const name of target.names) {
+    const hits = meshHitsForName(name)
+    if (hits.length) {
+      return {
+        slot: target.slot,
+        assetId: hits[0].id,
+        assetIds: hits.map((entry) => entry.id),
+        maxEdge: 0,
+        kind: 'mesh',
+        required: false,
+        note: `${name} model zip → glTF if the zip contains one`,
+      }
+    }
+  }
+  return {
+    slot: target.slot,
+    assetId: '',
+    maxEdge: 0,
+    kind: 'mesh',
+    required: false,
+    note: `no model zip for ${target.names[0]}`,
+  }
+})
+
+/**
+ * Environment textures: the battle/menu/title stills as texture slots, plus
+ * albedo maps from mesh zips when present.
+ */
+export const TEXTURE_SELECTION = [
+  { slot: 'tex.env.battle', assetId: 'art-persona-5-promotional-and-seasonal-art-p5-stylizedtokyoskylinenight', maxEdge: 2048, kind: 'texture', required: false, note: 'Night skyline as an environment texture' },
+  { slot: 'tex.env.menu', assetId: 'art-persona-5-key-visuals-and-promo-phantom-thieves-of-heart-group-2-p5', maxEdge: 1280, kind: 'texture', required: false, note: 'Menu key art as an environment texture' },
+  { slot: 'tex.env.title', assetId: 'art-spin-offs-persona-5-strikers-wallpapers-p5s-wallpaper-joker-sp', maxEdge: 1920, kind: 'texture', required: false, note: 'Title wallpaper as an environment texture' },
+  ...MESH_SELECTION.filter((pick) => pick.assetId).map((pick) => ({
+    slot: pick.slot.replace(/^mesh\./, 'tex.'),
+    assetId: pick.assetId,
+    assetIds: pick.assetIds,
+    maxEdge: 1024,
+    kind: 'texture',
+    required: false,
+    note: `${pick.slot} albedo from the same zip`,
+  })),
+]
+
+export const OPTIONAL_SELECTION = [...MESH_SELECTION, ...AUDIO_SELECTION, ...TEXTURE_SELECTION]

@@ -80,13 +80,13 @@ Category labels for Persona/shadow models are not normalised. Three strings exis
 
 No entry has an audio extension, an audio category, or a music/SFX path. `usable for audio`: none. The two `extraFiles` are a CSV and a text file under `assets/art/`, not sound.
 
-In-repo sound stays synthesised in `src/lib/audio.ts`.
+Playback policy (24 Dec 2026): audio comes **only** from this package. There is no in-repo synth fallback and no third-party bank. Cues with no package file are silence. See `docs/audio.md`.
 
 ## What this means for later tickets
 
 - **3D characters (#87).** Playable, outfit, NPC, DLC and Persona/shadow zips are the candidates. Coverage is a sample, not the compendium: many roster Personas have a still and no zip. Inner format, skeleton and animation clips are not in the manifest, so a glTF/Draco/KTX2 plan cannot be chosen from this catalogue alone.
 - **3D environments.** One location zip (Cafe Leblanc). No palace, Mementos, or battle-arena mesh. Arenas have to be original geometry, or 2D backdrops (the skyline still already used as `ui.battleBg`).
-- **Audio (#74).** The package cannot supply an audio bank at 2.0.0. A bank exists only if a later package version adds audio under the same licence. Until then the fallback is silence or the in-repo synth, never a substituted file.
+- **Audio (#74).** The package cannot supply an audio bank at 2.0.0. The pipeline already has an audio category (`AUDIO_SELECTION` → `P5_AUDIO_INDEX`). A bank exists only if a later package version adds audio under the same licence. Until then every cue is silent — never a substituted or synthesised file.
 
 ## Open questions
 
