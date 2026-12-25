@@ -370,7 +370,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return { state: { ...state, achievementNotices: [] }, events: [] }
     case 'set-screen':
       if (action.screen === 'shop') {
-        const fromResults = state.screen === 'battle' && state.battle && ['won', 'lost', 'escaped'].includes(state.battle.phase)
+        const fromResults = state.screen === 'battle' && state.battle && !['palace', 'mementos', 'challenge'].includes(state.mode) && ['won', 'lost', 'escaped'].includes(state.battle.phase)
         if (state.screen !== 'home' && !fromResults) return { state, events: [] }
         return { state: { ...state, screen: 'shop', shopReturn: fromResults ? 'battle' : 'home', inspectUid: null, confirm: null, auto: { ...state.auto, enabled: false } }, events: [] }
       }

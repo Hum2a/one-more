@@ -33,6 +33,14 @@ function packSettings(state: SessionState): SaveSettings {
   }
 }
 
+/** Use the same complete progress schema for autosave, manual slots and cloud sync. */
+function packProgress(state: SessionState): SaveProgress {
+  return {
+      profile: state.profile, bonds:state.bonds, seenPersonas:state.seenPersonas, recruited:state.recruited, palace: state.palace,mementos:state.mementos,mementosMeta:state.mementosMeta,challenge:state.challenge,challengeBests:state.challengeBests, wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, difficultyRules: state.difficultyRules, bossId: state.bossId, wave: state.wave,
+      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium, teamPresets: state.teamPresets, jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
+    }
+}
+
 type StartBattle = (
   nextMode: Mode,
   nextWave: number,
@@ -244,10 +252,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!saveReady) return
     const adapter = adapterRef.current
     if (!adapter) return
-    const progress: SaveProgress = {
-      profile: state.profile, bonds:state.bonds, seenPersonas:state.seenPersonas, recruited:state.recruited, palace: state.palace,mementos:state.mementos,mementosMeta:state.mementosMeta,challenge:state.challenge,challengeBests:state.challengeBests, wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, difficultyRules: state.difficultyRules, bossId: state.bossId, wave: state.wave,
-      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium, teamPresets: state.teamPresets, jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
-    }
+    const progress = packProgress(state)
     const settings = packSettings(state)
     setSaveDoc((current) => {
       if (!current) return current
@@ -501,11 +506,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSaveNotice,
     markAutosave: () => setAutosaveAt(Date.now()),
     saveSlot: (index) => {
-      const progress: SaveProgress = {
-        profile: stateRef.current.profile, bonds: stateRef.current.bonds, seenPersonas: stateRef.current.seenPersonas, recruited: stateRef.current.recruited, palace: stateRef.current.palace,mementos:stateRef.current.mementos,mementosMeta:stateRef.current.mementosMeta,challenge:stateRef.current.challenge,challengeBests:stateRef.current.challengeBests, wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
-        difficulty: stateRef.current.difficulty, difficultyRules: stateRef.current.difficultyRules, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
-        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium, teamPresets: stateRef.current.teamPresets, jokerPersonaId: stateRef.current.jokerPersonaId, jokerStockIds: stateRef.current.jokerStockIds, jokerSkillIds: stateRef.current.jokerSkillIds,
-      }
+      const progress = packProgress(stateRef.current)
       const settings = packSettings(stateRef.current)
       setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings, stateRef.current.bestiary), index, Date.now()) : current))
       setSaveNotice(`Saved slot ${index + 1}.`)
@@ -535,7 +536,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     getSyncDocument: () => {
       if (!saveReady || !saveDoc) return null
       const live = stateRef.current
-      const progress: SaveProgress = { wallet: live.wallet, team: live.team, mode: live.mode, difficulty: live.difficulty, bossId: live.bossId, wave: live.wave, personaXp: live.personaXp, thiefXp: live.thiefXp, compendium: live.compendium }
+      const progress = packProgress(live)
       const next = withLiveState(saveDoc, progress, packSettings(live), live.bestiary)
       return autosaveAt > 0 && next.autosave?.savedAt !== autosaveAt ? stampAutosave(next, autosaveAt) : next
     },

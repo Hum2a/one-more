@@ -109,3 +109,13 @@ jobs:
           name: perf-report
           path: perf-report.json
           if-no-files-found: warn
+
+      # Temporary integration-only artifact for reviewing real keyless snapshot
+      # differences. Removed after final visual review.
+      - name: Upload integration screenshot differences
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-screenshot-differences
+          path: test-results/**/*-actual.png
+          if-no-files-found: ignore
