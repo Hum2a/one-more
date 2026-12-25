@@ -3,7 +3,7 @@ import type { Sfx } from '../lib/audio'
 import { primaryCueForEvents } from '../lib/sfxCues'
 import type { Anim, Popup } from './types'
 
-const MAIN_KINDS = ['damage', 'weak', 'crit', 'technical', 'resist', 'heal', 'buff', 'status', 'instant', 'barrier', 'counter', 'gun', 'switch', 'charge', 'all-out']
+const MAIN_KINDS = ['damage', 'weak', 'crit', 'technical', 'resist', 'heal', 'buff', 'status', 'instant', 'barrier', 'counter', 'gun', 'switch', 'charge', 'all-out', 'baton', 'summon']
 
 const CUE_TO_SFX: Record<string, Sfx> = {
   'sfx.win': 'win', 'sfx.lose': 'lose', 'sfx.all-out': 'all-out', 'sfx.instant': 'instant',
@@ -41,7 +41,9 @@ export function popupsFromEvents(events: BattleEvent[], nextKey: () => number): 
 }
 
 export function animFromEvents(events: BattleEvent[], nextKey: () => number): Anim | null {
-  const mainEvent = events.find((e) => e.actorUid && MAIN_KINDS.includes(e.kind))
+  const priorities = ['all-out', 'crit', 'weak', 'technical', 'baton']
+  const mainEvent = priorities.map((kind) => events.find((e) => e.actorUid && e.kind === kind)).find(Boolean)
+    ?? events.find((e) => e.actorUid && MAIN_KINDS.includes(e.kind))
   if (!mainEvent) return null
   const targets = [...new Set(events.filter((e) => e.targetUid && e.targetUid !== mainEvent.actorUid).map((e) => e.targetUid!))]
   return {

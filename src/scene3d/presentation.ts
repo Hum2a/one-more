@@ -28,6 +28,10 @@ export interface ScenePresentation {
   actorUid?: string
   targetUids: string[]
   animationKey?: number
+  animationKind?: string
+  animationSpeed?: number
+  reducedMotion?: boolean
+  hitStop?: boolean
 }
 
 export function unitPosition(unit: SceneUnit): [number, number, number] {

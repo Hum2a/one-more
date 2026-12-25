@@ -1,6 +1,7 @@
 import { AmbientLight, BoxGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Fog, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, MeshToonMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
 import { unitPosition, type SceneArena, type ScenePresentation } from './presentation'
 import { cameraPose } from './cameraRig'
+import { advanceShot, cinematicPose, idleShot } from './cinematics'
 
 /** Owns all GPU resources created by the 3D foundation. No battle state lives here. */
 export interface SceneController { update: (presentation: ScenePresentation) => void; dispose: () => void }
@@ -105,9 +106,31 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   let disposed = false
   let lost = false
 
-  const draw = () => {
+  let current: ScenePresentation | null = null
+  let clock = idleShot()
+  let lastTime: number | undefined
+  const draw = (time: number) => {
     frame = 0
-    if (!disposed && !lost && !document.hidden) renderer.render(scene, camera)
+    if (disposed || lost || document.hidden) { lastTime = undefined; return }
+    if (current) {
+      clock = advanceShot(clock, {
+        key: current.animationKey, kind: current.animationKind,
+        speed: current.animationSpeed ?? 1, reducedMotion: current.reducedMotion ?? false,
+        hitStop: current.hitStop ?? false,
+      }, lastTime === undefined ? 0 : Math.min(100, time - lastTime))
+      const pose = cinematicPose(camera.aspect, current.units, [current.actorUid ?? '', ...current.targetUids], clock, current.reducedMotion ?? false)
+      camera.position.set(...pose.position)
+      camera.fov = pose.fov
+      camera.lookAt(...pose.target)
+      camera.updateProjectionMatrix()
+      for (const mesh of unitMeshes.values()) {
+        mesh.quaternion.copy(camera.quaternion)
+        if (mesh.userData.down) mesh.rotateZ(-Math.PI / 3)
+      }
+    }
+    renderer.render(scene, camera)
+    lastTime = clock.kind ? time : undefined
+    if (clock.kind) invalidate()
   }
   const invalidate = () => {
     if (!frame && !disposed && !lost && !document.hidden) frame = requestAnimationFrame(draw)
@@ -129,11 +152,12 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   const onLost = (event: Event) => {
     event.preventDefault()
     lost = true
+    lastTime = undefined
     if (frame) cancelAnimationFrame(frame)
     frame = 0
   }
   const onRestored = () => { lost = false; resize() }
-  const onVisibility = () => { if (!document.hidden) invalidate() }
+  const onVisibility = () => { lastTime = undefined; if (!document.hidden) invalidate() }
   const onPointer = (event: PointerEvent) => {
     const rect = canvas.getBoundingClientRect()
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
@@ -141,7 +165,9 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     const hit = raycaster.intersectObjects([...unitMeshes.values()])[0]
     if (hit?.object.userData.targetable) onPick(hit.object.userData.uid as string)
   }
-  const update = ({ arena, effectsOn, units, actorUid, targetUids }: ScenePresentation) => {
+  const update = (presentation: ScenePresentation) => {
+    current = presentation
+    const { arena, effectsOn, units, actorUid, targetUids } = presentation
     setArena(arena)
     keyLight.intensity = effectsOn ? 1.4 : 0.7
     scene.fog = effectsOn ? new Fog(arena.fog.color, arena.fog.near, arena.fog.far) : null
@@ -181,7 +207,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
       mesh.material.alphaTest = unit.artUrl ? 0.08 : 0
       mesh.material.side = DoubleSide
       mesh.rotation.z = unit.down ? -Math.PI / 3 : 0
-      mesh.userData = { uid: unit.uid, targetable: unit.targetable }
+      mesh.userData = { uid: unit.uid, targetable: unit.targetable, down: unit.down }
     }
     for (const [uid, mesh] of unitMeshes) {
       if (seen.has(uid)) continue

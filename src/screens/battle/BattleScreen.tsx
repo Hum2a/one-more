@@ -3,12 +3,12 @@ import { ARENAS, ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { activeCombatant, bossScriptOf, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { rendererName } from '../../lib/flags'
-import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
+import { prefersReducedMotion, readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
 import { resolveAllOutArt, resolvePartySprite, resolveShadowArt } from '../../lib/p5Art'
 import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
 import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
-import { cssScale } from '../../lib/battleSpeed'
+import { cssScale, speedFactor } from '../../lib/battleSpeed'
 import { useLayout } from '../../lib/useLayout'
 import { BattleLog } from './BattleLog'
 import { HoldupPanel } from './HoldupPanel'
@@ -88,6 +88,10 @@ export function BattleScreen() {
     actorUid: anim?.actorUid,
     targetUids: anim?.targetUids ?? [],
     animationKey: anim?.key,
+    animationKind: anim?.impact ?? anim?.kind,
+    animationSpeed: speedFactor(speed),
+    reducedMotion: prefersReducedMotion() || !prefs.effectsOn,
+    hitStop: juice.hitStop,
   }
   const unitClick = (unit: Combatant) => {
     if (menu === 'baton' && targetable(unit)) { doAction({ type: 'baton', targetUid: unit.uid }); return }
