@@ -4,6 +4,8 @@
 import { applyAction, createBattle, hashState, activeCombatant, choosePartyAction, performEnemyTurn, type Action, type BattleState, type BattleEvent, type Difficulty } from '../engine'
 import { validateAction } from '../protocol'
 import { PARTY_BY_ID, UNIT_BY_ID } from '../game/data'
+import type { RaidView } from '../raid/contracts'
+import { raidActionAvailable, raidCommands } from './raidCommands'
 export const RAID_TURN_MS = 45_000
 const MAX_AUTOMATIC_STEPS = 64
 const MAX_TOTAL_STEPS = 1000
@@ -52,16 +54,18 @@ export class RaidRoom {
     return true
   }
   /** Read only for a member; no RNG or encounter seed in the projection. */
-  view(accountId: string) {
+  view(accountId: string): RaidView {
     if (!this.data.slots.some((slot) => slot.accountId === accountId)) throw new Error('Raid unavailable')
     const { state, slots } = this.data
-    const unit = (u: BattleState['party'][number]) => ({ uid: u.uid, name: u.name, hp: u.hp, maxHp: u.maxHp, sp: u.sp, down: u.down, guarding: u.guarding })
+    const unit = (u: BattleState['party'][number]) => ({ uid: u.uid, name: u.name, hp: u.hp, maxHp: u.maxHp, sp: u.sp, maxSp: u.maxSp, down: u.down, guarding: u.guarding, fled: Boolean(u.fled), boss: Boolean(u.boss) })
+    const canAct = this.canPlay() && this.activeSlot()?.accountId === accountId && this.activeSlot()?.connected === true && state.phase !== 'enemy'
     return { version: this.data.version, round: state.round, phase: state.phase, activeUid: state.activeUid,
       deadlineMs: this.canPlay() ? this.data.deadlineMs : undefined, abandoned: this.data.abandoned,
-      party: state.party.map((u) => ({ ...unit(u), skills: [...u.skills] })),
+      party: state.party.map((u) => ({ ...unit(u), skills: [...u.skills], ammo: u.ammo })),
       enemies: state.enemies.map((u) => ({ ...unit(u), discovered: { ...u.discovered } })),
       controllers: slots.map((s) => ({ uid: s.uid, you: s.accountId === accountId, ai: !s.connected })),
-      canAct: this.canPlay() && this.activeSlot()?.accountId === accountId && this.activeSlot()?.connected && state.phase !== 'enemy',
+      canAct,
+      commands: canAct ? raidCommands(state) : [],
       pendingOneMore: state.pendingOneMore,
     }
   }
@@ -78,16 +82,19 @@ export class RaidRoom {
       const state = this.data.state
       const actor = activeCombatant(state)
       let result: ReturnType<typeof applyAction>
+      let substitute: BattleEvent | undefined
       if (state.phase === 'enemy') result = performEnemyTurn(state)
       else {
         const slot = this.activeSlot()
         if (actor.side !== 'party' || !slot) break
         if (slot.connected && nowMs < this.data.deadlineMs) break
+        substitute = { kind: 'info', text: slot.connected ? 'AI timed-out turn for ' + actor.name + '.' : 'AI substitute turn for ' + actor.name + '.', actorUid: actor.uid }
         const action = choosePartyAction(state) ?? { type: 'guard' }
         result = applyAction(state, action)
         if (hashState(result.state) === hashState(state)) result = applyAction(state, { type: 'guard' })
       }
       if (!this.setResult(result.state, nowMs)) break
+      if (substitute) events.push(substitute)
       events.push(...result.events)
     }
     return events
@@ -99,7 +106,7 @@ export class RaidRoom {
     if (!this.canPlay() || this.data.version !== expectedVersion || nowMs >= this.data.deadlineMs ||
       !this.activeSlot()?.connected || this.activeSlot()?.accountId !== accountId || this.data.state.phase === 'enemy') return { accepted: false, events: [] }
     const parsed = validateAction(rawAction)
-    if (!parsed.ok || !['attack', 'gun', 'skill', 'item', 'guard', 'baton', 'all-out', 'spare', 'switch', 'analyze', 'down-shot'].includes(parsed.value.type)) return { accepted: false, events: [] }
+    if (!parsed.ok || !raidActionAvailable(this.data.state, parsed.value)) return { accepted: false, events: [] }
     const result = applyAction(this.data.state, parsed.value as Action)
     if (!this.setResult(result.state, nowMs)) return { accepted: false, events: [] }
     this.data.actionIds.push(key)
