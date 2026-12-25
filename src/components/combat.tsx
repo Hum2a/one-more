@@ -1,3 +1,4 @@
+import { perkValues } from '../engine/bonds'
 import { useEffect, useRef, useState } from 'react'
 import { AILMENT_LABEL, AILMENT_RULES, ELEMENT_LABEL, SKILLS, type BuffStat, type Element } from '../game/data'
 import { effectiveAffinity, type BattleState, type Combatant } from '../engine'
@@ -222,6 +223,7 @@ export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
       {unit.side === 'enemy' && (
         <button type="button" className="command analyze-btn" onClick={onAnalyze}>Analyze (Futaba) — reveal affinities</button>
       )}
+      {unit.side === 'party' && !!battle.bondRanks?.[unit.defId] && <p className="inspect-skills"><strong>Bond rank {battle.bondRanks[unit.defId]}:</strong> {perkValues(battle.bondRanks[unit.defId]).labels.filter((label) => unit.defId === 'joker' || !label.startsWith('Wild Card')).join(' · ') || 'No battle perks unlocked yet.'}</p>}
       <p className="inspect-skills"><strong>Skills:</strong> {unit.skills.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>
       {unit.passives.length > 0 && <p className="inspect-skills"><strong>Passives:</strong> {unit.passives.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>}
       {unit.defId === 'joker' && unit.personaStock && (

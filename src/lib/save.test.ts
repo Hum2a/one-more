@@ -3,8 +3,8 @@ import { defaultAudioSettings } from './audioSettings'
 import { defaultPrefs, normalizePrefs } from './prefs'
 import {
   LEGACY_MUTED_KEY, LEGACY_THEME_KEY, LEGACY_WALLET_KEY, SAVE_BACKUP_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION,
-  canonicalize, clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave, normalizeProgress,
-  loadGame, openSaveAdapter, stampAutosave, writeSave, writeSlot,
+  freshDocument, canonicalize, clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave, normalizeProgress,
+  loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
 } from './save'
 
 /**
@@ -194,4 +194,13 @@ describe('save format', () => {
     expect(migrated.settings.confirmActions).toBe(true)
     expect(migrated.bestiary).toEqual({})
   })
+})
+
+it('roundtrips bond XP through live progress and a save slot', () => {
+  const fresh=freshDocument()
+  const withBonds=withLiveState(fresh,{...fresh.progress,bonds:{joker:220,mona:30}},fresh.settings)
+  const document=importSave(exportSave(writeSlot(withBonds,0,123)))
+  expect(document.progress.bonds).toEqual({joker:220,mona:30})
+  expect(document.slots[0]?.progress.bonds).toEqual(document.progress.bonds)
+  expect(importSave(exportSave(fresh)).progress.bonds).toBeUndefined()
 })

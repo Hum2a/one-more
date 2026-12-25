@@ -136,6 +136,7 @@ export interface BattleState {
   thiefXp: Record<string, ThiefProgress>
   xpAwarded?: boolean
   pendingLearn?: PendingLearn
+  bondRanks?: Record<string, number>
 }
 
 export type Action =
@@ -171,6 +172,7 @@ export interface CreateOptions {
   personaXp?: Record<string, PersonaProgress>
   thiefXp?: Record<string, ThiefProgress>
   compendium?: string[]
+  bondRanks?: Record<string, number>
   /** When set, this string is the battle id. Otherwise the id is derived from the seed and roster. */
   id?: string
 }

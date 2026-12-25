@@ -326,3 +326,16 @@ describe('bestiary and tutorial in the session', () => {
     expect(reset.prefs.tipsSeen).toEqual([])
   })
 })
+
+it('awards Palace encounter bond XP once, persists the next battle ranks and rank cards', () => {
+  let state=session({bonds:{joker:15}})
+  state=sessionReducer(state,{type:'start-palace',seed:42}).state
+  state=sessionReducer(state,{type:'palace-enter'}).state
+  state.palace!.battle!.phase='won'
+  const after=sessionReducer(state,{type:'palace-complete'}).state
+  expect(after.bonds?.joker).toBe(25)
+  expect(after.bondEvents).toMatchObject([{thiefId:'joker',rank:1}])
+  expect(sessionReducer(after,{type:'palace-complete'}).state.bonds).toEqual(after.bonds)
+  const next=sessionReducer(after,{type:'start-battle',seed:42,mode:'quick',wave:1}).state
+  expect(next.battle?.bondRanks?.joker).toBe(1)
+})

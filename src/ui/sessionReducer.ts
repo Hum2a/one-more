@@ -1,4 +1,5 @@
 import { completePalaceBattle, normalizePalaceSession, purchasePalaceItem, resolvePalaceRoom, selectPalacePersona, startPalace, startPalaceBattle, syncPalaceBattle, type PalaceSession } from '../modes/palaceSession'
+import { awardBond, bondRanks, normalizeBonds, type BondAward, type BondState, type BondRankEvent } from '../engine/bonds'
 import { QUICK_SHADOW_POOL, WAVE_TIERS } from '../game/data'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
@@ -32,6 +33,8 @@ export function initialAuto(): AutoState {
 export interface SessionState {
   screen: Screen
   palace?: PalaceSession
+  bonds?: BondState
+  bondEvents?: BondRankEvent[]
   mode: Mode
   difficulty: Difficulty
   team: string[]
@@ -217,28 +220,51 @@ function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number
   return randomEnemyTeam(seed, 3, QUICK_SHADOW_POOL)
 }
 
+function palaceBondProgress(state: SessionState, before: PalaceSession, after: PalaceSession, wonBattle: boolean) {
+  if (before === after) return {}
+  const reasons: BondAward[] = []
+  if (wonBattle) reasons.push('encounter')
+  if (after.run.floorIndex > before.run.floorIndex) reasons.push('floor')
+  if (before.run.phase !== 'won' && after.run.phase === 'won') reasons.push('palace')
+  if (!reasons.length) return {}
+  let bonds = state.bonds ?? {}
+  const bondEvents: BondRankEvent[] = []
+  for (const reason of reasons) {
+    const awarded = awardBond(bonds, before.team, reason)
+    bonds = awarded.bonds; bondEvents.push(...awarded.events)
+  }
+  return { bonds, bondEvents }
+}
+
 export function sessionReducer(state: SessionState, action: SessionAction): ReduceResult {
   switch (action.type) {
     case 'start-palace': {
       if (!state.team.length) return {state,events:[]}
-      return {state:{...state,palace:startPalace(action.seed,state.team,state.difficulty),battle:null,screen:'palace',mode:'palace',record:null},events:[]}
+      return {state:{...state,palace:startPalace(action.seed,state.team,state.difficulty),bondEvents:[],battle:null,screen:'palace',mode:'palace',record:null},events:[]}
     }
     case 'open-palace':
       return {state:{...state,screen:'palace',mode:'palace',battle:null,record:null},events:[]}
     case 'palace-enter': {
       if(!state.palace)return {state,events:[]}
-      const palace=startPalaceBattle(state.palace)
+      const palace=startPalaceBattle(state.palace,bondRanks(state.bonds ?? {}))
       if(!palace.battle)return {state,events:[]}
       return {state:{...withMachine(state,emptyMenu()),palace,battle:palace.battle,screen:'battle',mode:'palace',wave:palace.run.floorIndex+1,record:null,auto:initialAuto()},events:[]}
     }
-    case 'palace-room':
-      return {state:{...state,palace:state.palace?resolvePalaceRoom(state.palace,action.choice):undefined},events:[]}
+    case 'palace-room': {
+      if (!state.palace) return {state,events:[]}
+      const palace = resolvePalaceRoom(state.palace,action.choice)
+      return {state:{...state,palace,...palaceBondProgress(state,state.palace,palace,false)},events:[]}
+    }
     case 'palace-persona':
       return {state:{...state,palace:state.palace?selectPalacePersona(state.palace,action.personaId):undefined},events:[]}
     case 'palace-buy':
       return {state:{...state,palace:state.palace?purchasePalaceItem(state.palace,action.itemId):undefined},events:[]}
-    case 'palace-complete':
-      return {state:{...state,palace:state.palace?completePalaceBattle(state.palace):undefined,battle:null,record:null,screen:'palace',auto:initialAuto()},events:[]}
+    case 'palace-complete': {
+      if (!state.palace) return {state,events:[]}
+      const palace = completePalaceBattle(state.palace)
+      if (palace === state.palace) return {state,events:[]}
+      return {state:{...state,palace,...palaceBondProgress(state,state.palace,palace,state.palace.battle?.phase === 'won'),battle:null,record:null,screen:'palace',auto:initialAuto()},events:[]}
+    }
     case 'set-screen':
       return { state: { ...state, screen: action.screen, mode: action.screen==='home'&&state.mode==='palace'?'quick':state.mode, auto: action.screen === 'battle' ? state.auto : { ...state.auto, enabled: false } }, events: [] }
     case 'set-prefs':
@@ -363,7 +389,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       const enemyIds = enemyIdsFor(state, action.mode, action.wave, action.seed)
       const setup: BattleSetup = {
         seed: action.seed, partyIds: [...state.team], enemyIds, difficulty: state.difficulty,
-        items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? [],
+        items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? [], bondRanks: bondRanks(state.bonds ?? {}),
       }
       const battle = createBattle({
         partyIds: state.team,
@@ -377,6 +403,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         personaXp: state.personaXp,
         thiefXp: state.thiefXp,
         compendium: state.compendium,
+        bondRanks: setup.bondRanks,
       })
       const seeded = seedBattle(battle, state.bestiary)
       return {
@@ -475,7 +502,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return {
         state: {
           ...state,
-          wallet: action.progress.wallet, palace: normalizePalaceSession(action.progress.palace),
+          wallet: action.progress.wallet, palace: normalizePalaceSession(action.progress.palace), bonds: action.progress.bonds ? normalizeBonds(action.progress.bonds) : undefined, bondEvents: [],
           team: action.progress.team,
           mode: action.progress.mode,
           difficulty: action.progress.difficulty,

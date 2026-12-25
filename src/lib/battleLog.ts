@@ -54,6 +54,7 @@ export interface BattleSetup {
   items?: Record<string, number>
   carry?: CreateOptions['carry']
   recruited?: CreateOptions['recruited']
+  bondRanks?: CreateOptions['bondRanks']
 }
 
 export type BattleStep = { kind: 'action'; action: Action } | { kind: 'enemy-turn' }
@@ -213,6 +214,7 @@ export function replayLog(doc: LogExport): ReplayResult {
     items: setup.items,
     carry: setup.carry,
     recruited: setup.recruited,
+    bondRanks: setup.bondRanks,
   })
   let record = startRecord(setup, battle)
   for (const step of doc.steps) {

@@ -1,15 +1,20 @@
-import { CONSUMABLES, JOKER_PERSONAS } from '../../game/data'
+import { bondRank, perkValues } from '../../engine/bonds'
+import { CONSUMABLES, JOKER_PERSONAS, PARTY_BY_ID } from '../../game/data'
 import { currentPalaceNode } from '../../modes/campaign'
 import { useSession } from '../../ui/SessionProvider'
 import { HomeBackdrop } from '../../components/combat'
 
 export function PalaceScreen() {
-  const { palace,theme,team,difficulty,startPalace,palaceEnter,palaceRoom,palaceBuy,palacePersona,setScreen }=useSession()
+  const { palace,bonds,bondEvents,theme,team,difficulty,startPalace,palaceEnter,palaceRoom,palaceBuy,palacePersona,setScreen }=useSession()
   const floor=palace?.run.floors[palace.run.floorIndex]
   const node=palace?currentPalaceNode(palace.run):null
   return <main className="app meta" data-theme={theme}><HomeBackdrop/><header className="hero">
     <button type="button" className="ghost-btn" onClick={()=>{setScreen('home')}}>← Menu</button><p className="kicker">Single player</p><h1>PALACE</h1><p>Five floors, limited supplies, a final guardian.</p>
     </header>
+    <section className="codex-card" aria-label="Party bonds"><h2>Party bonds</h2>
+      {(palace?.team ?? team).map(id=>{const rank=bondRank(bonds?.[id]??0);return <p key={id}>{PARTY_BY_ID[id]?.name??id}: Rank {rank} · {perkValues(rank).labels.filter(label=>id==='joker'||!label.startsWith('Wild Card')).join(' · ')||'No perks yet'}</p>})}
+      {bondEvents?.map(event=><p role="status" key={`${event.thiefId}-${event.rank}`}>{PARTY_BY_ID[event.thiefId]?.name} · Rank {event.rank}: {event.text}</p>)}
+    </section>
     {!palace || palace.run.phase!=='active' ? <section className="codex-card">
       {palace && <><h2>{palace.run.phase==='won'?'Palace conquered':'Run ended'}</h2><p>{palace.encountersWon} encounters won · {palace.alert}% alert · ¥{palace.yen} remaining</p></>}
       <p>Selected team: {team.join(', ')} · {difficulty}. Starting supplies are fixed for each run.</p>

@@ -33,6 +33,7 @@ export interface BattleSpec {
   seed: number
   tuning: Tuning
   maxSteps: number
+  bondRanks?: Record<string, number>
 }
 
 export type Outcome = 'won' | 'lost' | 'escaped' | 'timeout' | 'error'

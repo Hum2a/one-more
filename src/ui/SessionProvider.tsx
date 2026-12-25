@@ -182,7 +182,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const adapter = adapterRef.current
     if (!adapter) return
     const progress: SaveProgress = {
-      palace: state.palace, wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
+      palace: state.palace, bonds: state.bonds, wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
       personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
     }
     const settings = packSettings(state)
@@ -193,7 +193,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.palace, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.palace, state.bonds, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -382,7 +382,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     markAutosave: () => setAutosaveAt(Date.now()),
     saveSlot: (index) => {
       const progress: SaveProgress = {
-        palace: stateRef.current.palace, wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
+        palace: stateRef.current.palace, bonds: stateRef.current.bonds, wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
         personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
       }

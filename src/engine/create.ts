@@ -1,4 +1,5 @@
 import { CONSUMABLES, CONTENT_VERSION, PARTY_BY_ID, UNIT_BY_ID } from '../game/data'
+import { normalizeBondRanks, perkValues, wildcardSlots } from './bonds'
 import { BOSS_SCRIPTS } from '../game/ai-data'
 import { makeCombatant, personaFromShadow } from './combatants'
 import { startRound } from './turn'
@@ -23,12 +24,13 @@ export function createBattle(opts: CreateOptions): BattleState {
     if (!def) throw new Error(`engine: unknown unit id ${id}`)
     return makeCombatant(def, 'enemy', i, difficulty)
   })
+  const bondRanks = normalizeBondRanks(opts.bondRanks)
   const recruited = structuredClone(opts.recruited ?? [])
   for (const card of recruited) {
     const owner = party.find((member) => member.defId === card.ownerDefId) ?? party[0]
     const joker = party.find((member) => member.defId === 'joker')
     const shadow = UNIT_BY_ID[card.shadowId]
-    if (joker?.personaStock && shadow && !joker.personaStock.some((persona) => persona.id === shadow.id)) {
+    if (joker?.personaStock && shadow && joker.personaStock.length < wildcardSlots(bondRanks.joker ?? 0) && !joker.personaStock.some((persona) => persona.id === shadow.id)) {
       joker.personaStock.push(personaFromShadow(shadow))
     } else if (owner && !owner.skills.includes(card.skillId)) {
       owner.skills.push(card.skillId)
@@ -61,6 +63,7 @@ export function createBattle(opts: CreateOptions): BattleState {
     compendium: [...(opts.compendium ?? [])],
     personaXp,
     thiefXp,
+    ...(Object.keys(bondRanks).length ? { bondRanks } : {}),
   }
   applySavedProgress(state)
   if (opts.carry) {
@@ -69,6 +72,7 @@ export function createBattle(opts: CreateOptions): BattleState {
       if (saved) { member.hp = Math.max(opts.allowFallenCarry ? 0 : 1, Math.min(member.maxHp, saved.hp)); member.sp = Math.max(0, Math.min(member.maxSp, saved.sp)) }
     }
   }
+  for (const member of state.party) if (member.hp > 0 && bondRanks[member.defId]) member.sp = Math.min(member.maxSp, member.sp + perkValues(bondRanks[member.defId] ?? 0).openingSp)
   startRound(state, [])
   return state
 }

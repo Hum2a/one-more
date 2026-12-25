@@ -1,3 +1,4 @@
+import { normalizeBonds, type BondState } from '../engine/bonds'
 import { normalizePalaceSession, type PalaceSession } from '../modes/palaceSession'
 import { normalizeWallet, type Wallet } from '../engine'
 import type { PersonaProgress, ThiefProgress } from '../engine/types'
@@ -48,6 +49,7 @@ export interface SaveProgress {
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
   palace?: PalaceSession
+  bonds?: BondState
 }
 
 export interface SaveSlot {
@@ -180,6 +182,7 @@ function cloneProgress(progress: SaveProgress): SaveProgress {
     thiefXp: structuredClone(progress.thiefXp ?? {}),
     compendium: [...progress.compendium],
     ...(progress.palace ? { palace: structuredClone(progress.palace) } : {}),
+    ...(progress.bonds ? { bonds: { ...progress.bonds } } : {}),
   }
 }
 
@@ -200,6 +203,7 @@ export function normalizeProgress(value: unknown): SaveProgress {
     personaXp: normalizePersonaXp(raw.personaXp),
     thiefXp: normalizeThiefXp(raw.thiefXp),
     ...(raw.palace ? { palace: normalizePalaceSession(raw.palace) } : {}),
+    ...(raw.bonds ? { bonds: normalizeBonds(raw.bonds) } : {}),
     compendium: Array.isArray(raw.compendium) ? raw.compendium.filter((id): id is string => typeof id === 'string') : [],
   }
 }

@@ -113,3 +113,12 @@ describe('structured battle log', () => {
     expect(entriesFromEvents(entries, [{ kind: 'info', text: 'x' }], 3)[0]).toMatchObject({ id: 5000, round: 3 })
   })
 })
+
+it('replays an enabled bond party with the exact ranked setup', () => {
+  const ranked = { ...setup, bondRanks: { joker: 10, skull: 7 } }
+  const battle = createBattle(ranked)
+  const record = startRecord(ranked, battle)
+  const replay = replayLog(parseLog(exportJson(record, battle)))
+  expect(replay.matches).toBe(true)
+  expect(replay.battle.bondRanks).toEqual(ranked.bondRanks)
+})

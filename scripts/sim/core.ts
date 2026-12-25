@@ -56,7 +56,7 @@ export function runBattle(spec: BattleSpec, policy: PartyPolicy): BattleResult {
     allOuts: 0, oneMores: 0, yen: 0, picks: {},
   }
   try {
-    let state = createBattle({ partyIds: spec.partyIds, enemyIds: spec.enemyIds, seed: spec.seed, difficulty: spec.tuning.difficulty })
+    let state = createBattle({ partyIds: spec.partyIds, enemyIds: spec.enemyIds, seed: spec.seed, difficulty: spec.tuning.difficulty, bondRanks: spec.bondRanks })
     applyTuning(state, spec.tuning)
     const rand = policyRng(spec.seed)
     const tally = (events: BattleEvent[]) => {
