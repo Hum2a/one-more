@@ -108,7 +108,7 @@ export function HomeScreen() {
         </div>
       </section>
 
-      <button type="button" className="start-button" data-kbd-primary disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, [], true)}>
+      <button type="button" className="start-button" data-kbd-primary disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, undefined, true)}>
         {team.length === 4 ? <>Take Your Time — Fight!<KeyHint>Enter</KeyHint></> : `Pick ${4 - team.length} more`}
       </button>
 

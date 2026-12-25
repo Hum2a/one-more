@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMPENDIUM_IDS, compendiumCompletion, compendiumEntry, normalizeCompendium } from './compendium'
+import { COMPENDIUM_IDS, compendiumCompletion, compendiumEntry, normalizeCompendium, recallCost } from './compendium'
 
 describe('compendium registry', () => {
   it('keeps only unique entries backed by validated Persona data', () => {
@@ -10,5 +10,10 @@ describe('compendium registry', () => {
     expect(compendiumCompletion(['slime', 'slime', 'missing'])).toEqual({ owned: 1, total: COMPENDIUM_IDS.length })
     expect(compendiumEntry('slime', ['slime'], [])).toMatchObject({ owned: true, inStock: false, source: 'Negotiation' })
     expect(compendiumEntry('unknown', [], [])).toBeNull()
+  })
+
+  it('derives a stable fee from validated Persona data', () => {
+    expect(recallCost('slime')).toBe(1400)
+    expect(recallCost('unknown')).toBeNull()
   })
 })

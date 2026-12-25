@@ -4,7 +4,7 @@ import { defaultPrefs, normalizePrefs } from './prefs'
 import {
   LEGACY_MUTED_KEY, LEGACY_THEME_KEY, LEGACY_WALLET_KEY, SAVE_BACKUP_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION,
   canonicalize, clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave, normalizeProgress,
-  loadGame, openSaveAdapter, stampAutosave, writeSave, writeSlot,
+  freshDocument, loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
 } from './save'
 
 /**
@@ -162,6 +162,17 @@ describe('save format', () => {
   it('checksums the canonical body', () => {
     expect(fnv1a('one-more')).toMatch(/^[0-9a-f]{8}$/)
     expect(() => importSave('{"schemaVersion":1,"checksum":"00000000"}')).toThrow(/checksum/)
+  })
+
+  it('migrates schema 5 stock and preserves recalled cards after export', () => {
+    const current = freshDocument()
+    const { recruited: _recruited, ...oldProgress } = current.progress
+    void _recruited
+    const body = { schemaVersion: 5, settings: current.settings, progress: oldProgress, slots: current.slots, autosave: current.autosave, bestiary: current.bestiary }
+    const migrated = importSave(JSON.stringify({ ...body, checksum: fnv1a(canonicalize(body)) }))
+    expect(migrated.progress.recruited).toEqual([])
+    const withStock = withLiveState(migrated, { ...migrated.progress, compendium: ['slime'], recruited: [{ shadowId: 'slime', shadowName: 'Slime', skillId: 'lunge', ownerDefId: 'joker' }] }, migrated.settings)
+    expect(importSave(exportSave(withStock)).progress.recruited[0].shadowId).toBe('slime')
   })
 
   it('migrates a schema 2 document and defaults telemetry off', () => {

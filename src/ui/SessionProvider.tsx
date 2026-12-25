@@ -54,6 +54,7 @@ interface SessionApi extends SessionState {
   sell: (itemId: string) => void
   equip: (ownerId: string, itemId: string) => void
   unequip: (ownerId: string, slot: EquipSlot) => void
+  recallPersona: (shadowId: string) => void
   toggleTeam: (id: string) => void
   setMode: (mode: Mode) => void
   setDifficulty: (difficulty: SessionState['difficulty']) => void
@@ -176,7 +177,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!adapter) return
     const progress: SaveProgress = {
       wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
-      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
+      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium, recruited: state.recruited,
     }
     const settings = packSettings(state)
     setSaveDoc((current) => {
@@ -186,7 +187,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.recruited, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -277,7 +278,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [state.battle, state.record, state.mode, state.difficulty])
 
-  const startBattle = useCallback<StartBattle>((nextMode, nextWave, carry, recruited = [], preview = false) => {
+  const startBattle = useCallback<StartBattle>((nextMode, nextWave, carry, recruited, preview = false) => {
     dispatch({
       type: 'start-battle',
       mode: nextMode,
@@ -361,6 +362,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setNegotiateTargetUid: (uid) => dispatch({ type: 'set-negotiate-target', uid }),
     setShareNote: (note) => dispatch({ type: 'set-share-note', note }),
     setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
+    recallPersona: (shadowId) => dispatch({ type: 'recall-persona', shadowId }),
     saveDoc,
     saveReady,
     saveNotice,
@@ -370,7 +372,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const progress: SaveProgress = {
         wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
-        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
+        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium, recruited: stateRef.current.recruited,
       }
       const settings = packSettings(stateRef.current)
       setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings, stateRef.current.bestiary), index, Date.now()) : current))

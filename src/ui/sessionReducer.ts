@@ -1,4 +1,5 @@
-import { QUICK_SHADOW_POOL, WAVE_TIERS } from '../game/data'
+import { QUICK_SHADOW_POOL, SHADOW_BY_ID, WAVE_TIERS } from '../game/data'
+import { recallCost } from '../lib/compendium'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
 import type { EquipSlot } from '../game/data'
@@ -48,6 +49,7 @@ export interface SessionState {
   personaXp: Record<string, PersonaProgress>
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
+  recruited: BattleState['recruited']
   negotiateTargetUid: string | null
   shareNote: string
   inspectUid: string | null
@@ -94,6 +96,7 @@ export type SessionAction =
   | { type: 'unequip'; ownerId: string; slot: EquipSlot }
   | { type: 'sync-items'; items: Record<string, number> }
   | { type: 'credit-yen'; delta: number }
+  | { type: 'recall-persona'; shadowId: string }
   | { type: 'start-battle'; seed: number; mode: Mode; wave: number; carry?: Record<string, { hp: number; sp: number }>; recruited?: BattleState['recruited']; preview?: boolean }
   | { type: 'start-seeded'; seed: number; partyIds: string[] }
   | { type: 'start-tutorial' }
@@ -142,6 +145,7 @@ export function initialSession(): SessionState {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    recruited: [],
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: null,
@@ -330,11 +334,18 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return { state: { ...state, wallet: { ...state.wallet, items: { ...action.items } } }, events: [] }
     case 'credit-yen':
       return { state: { ...state, wallet: { ...state.wallet, yen: state.wallet.yen + action.delta } }, events: [] }
+    case 'recall-persona': {
+      const shadow = SHADOW_BY_ID[action.shadowId]
+      const cost = shadow ? recallCost(shadow.id) : null
+      if (!shadow || cost === null || !state.compendium.includes(shadow.id) || state.recruited.some((card) => card.shadowId === shadow.id) || state.recruited.length >= 8 || state.wallet.yen < cost) return { state, events: [] }
+      const card = { shadowId: shadow.id, shadowName: shadow.name, skillId: shadow.skills[0], ownerDefId: 'joker' }
+      return { state: { ...state, wallet: { ...state.wallet, yen: state.wallet.yen - cost }, recruited: [...state.recruited, card] }, events: [] }
+    }
     case 'start-battle': {
       const enemyIds = enemyIdsFor(state, action.mode, action.wave, action.seed)
       const setup: BattleSetup = {
         seed: action.seed, partyIds: [...state.team], enemyIds, difficulty: state.difficulty,
-        items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? [],
+        items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? state.recruited,
       }
       const battle = createBattle({
         partyIds: state.team,
@@ -343,7 +354,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         seed: action.seed,
         carry: action.carry,
         items: state.wallet.items,
-        recruited: action.recruited ?? [],
+        recruited: action.recruited ?? state.recruited,
         loadouts: state.wallet.loadouts,
         personaXp: state.personaXp,
         thiefXp: state.thiefXp,
@@ -431,6 +442,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           personaXp: result.state.battle.personaXp,
           thiefXp: result.state.battle.thiefXp,
           compendium: result.state.battle.compendium,
+          recruited: result.state.battle.recruited,
         },
         events: result.events,
       }
@@ -439,7 +451,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       if (!state.battle || state.battle.phase !== 'enemy') return { state, events: [] }
       const { state: battle, events } = performEnemyTurn(state.battle)
       const record = state.record ? recordStep(state.record, { kind: 'enemy-turn' }, events, state.battle.round) : null
-      return { state: afterEvents({ ...state, battle, record, personaXp: battle.personaXp, thiefXp: battle.thiefXp, compendium: battle.compendium }, events), events }
+      return { state: afterEvents({ ...state, battle, record, personaXp: battle.personaXp, thiefXp: battle.thiefXp, compendium: battle.compendium, recruited: battle.recruited }, events), events }
     }
     case 'hydrate': {
       const settings = action.settings
@@ -455,6 +467,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           personaXp: action.progress.personaXp ?? {},
           thiefXp: action.progress.thiefXp ?? {},
           compendium: action.progress.compendium ?? [],
+          recruited: action.progress.recruited ?? [],
           theme: settings.theme,
           muted: settings.muted,
           musicOn: settings.musicOn,

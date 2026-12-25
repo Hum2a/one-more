@@ -23,3 +23,10 @@ export function compendiumEntry(id: string, owned: readonly string[], stock: rea
     source: SHADOW_BY_ID[id] ? 'Negotiation' : 'Initial stock',
   }
 }
+
+/** Recall fee scales with the validated roster's combat stats. */
+export function recallCost(id: string): number | null {
+  const persona = PERSONA_BY_ID[id]
+  if (!persona || !SHADOW_BY_ID[id]) return null
+  return Math.max(100, Math.round(Object.values(persona.stats).reduce((sum, value) => sum + value, 0) * 12 / 100) * 100)
+}

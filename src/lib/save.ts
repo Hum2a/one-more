@@ -4,11 +4,13 @@ import { PARTY } from '../game/data'
 import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
 import { emptyBestiary, normalizeBestiary, type Bestiary } from './bestiary'
 import { normalizeCompendium } from './compendium'
+import { SHADOW_BY_ID } from '../game/data'
+import type { BattleState } from '../engine'
 import { defaultPrefs, normalizePrefs, type GamePrefs } from './prefs'
 import { normalizeTheme, type ThemeId } from './theme'
 
 /** Current on-disk save schema. Bump only with a migration in `MIGRATIONS`. */
-export const SAVE_SCHEMA_VERSION = 5
+export const SAVE_SCHEMA_VERSION = 6
 export type SaveSchemaVersion = typeof SAVE_SCHEMA_VERSION
 
 export const SAVE_KEY = 'one-more:save'
@@ -47,6 +49,7 @@ export interface SaveProgress {
   personaXp: Record<string, PersonaProgress>
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
+  recruited: BattleState['recruited']
 }
 
 export interface SaveSlot {
@@ -139,6 +142,7 @@ const MIGRATIONS: Record<number, (raw: Loose) => Loose> = {
       },
     }
   },
+  5: (raw) => ({ ...raw, schemaVersion: 6 }),
 }
 
 export function defaultProgress(): SaveProgress {
@@ -152,6 +156,7 @@ export function defaultProgress(): SaveProgress {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    recruited: [],
   }
 }
 
@@ -178,6 +183,7 @@ function cloneProgress(progress: SaveProgress): SaveProgress {
     personaXp: structuredClone(progress.personaXp ?? {}),
     thiefXp: structuredClone(progress.thiefXp ?? {}),
     compendium: [...progress.compendium],
+    recruited: structuredClone(progress.recruited),
   }
 }
 
@@ -198,7 +204,21 @@ export function normalizeProgress(value: unknown): SaveProgress {
     personaXp: normalizePersonaXp(raw.personaXp),
     thiefXp: normalizeThiefXp(raw.thiefXp),
     compendium: normalizeCompendium(raw.compendium),
+    recruited: normalizeRecruited(raw.recruited),
   }
+}
+
+function normalizeRecruited(value: unknown): BattleState['recruited'] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return []
+    const card = entry as Partial<BattleState['recruited'][number]>
+    const shadow = typeof card.shadowId === 'string' ? SHADOW_BY_ID[card.shadowId] : null
+    if (!shadow || seen.has(shadow.id) || typeof card.skillId !== 'string' || !shadow.skills.includes(card.skillId)) return []
+    seen.add(shadow.id)
+    return [{ shadowId: shadow.id, shadowName: shadow.name, skillId: card.skillId, ownerDefId: 'joker' }]
+  })
 }
 
 function normalizePersonaXp(value: unknown): Record<string, PersonaProgress> {
@@ -375,6 +395,20 @@ function legacyChecksumBody(raw: Loose, version: number) {
       wave: progress.wave,
     }
     return { schemaVersion: 4, settings: normalizeSettings(raw.settings), progress: p4, slots, autosave, bestiary: normalizeBestiary(raw.bestiary) }
+  }
+  if (version === 5) {
+    const withoutRecruited = (value: SaveProgress) => {
+      const { recruited: _recruited, ...rest } = value
+      void _recruited
+      return rest
+    }
+    return {
+      schemaVersion: 5, settings: normalizeSettings(raw.settings),
+      progress: withoutRecruited(progress),
+      slots: slots.map((slot) => slot && { ...slot, progress: withoutRecruited(slot.progress) }),
+      autosave: autosave && { ...autosave, progress: withoutRecruited(autosave.progress) },
+      bestiary: normalizeBestiary(raw.bestiary),
+    }
   }
   throw new SaveError(`No checksum rules for save schema ${version}.`)
 }

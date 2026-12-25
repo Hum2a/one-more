@@ -30,6 +30,7 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    recruited: [],
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: 'x',
@@ -45,6 +46,15 @@ function session(partial: Partial<SessionState> = {}): SessionState {
 }
 
 describe('session reducer', () => {
+  it('recalls only owned entries when there is room and enough yen', () => {
+    const owned = session({ compendium: ['slime'] })
+    const recalled = sessionReducer(owned, { type: 'recall-persona', shadowId: 'slime' }).state
+    expect(recalled.recruited.map((card) => card.shadowId)).toEqual(['slime'])
+    expect(recalled.wallet.yen).toBe(3600)
+    expect(sessionReducer(recalled, { type: 'recall-persona', shadowId: 'slime' }).state).toBe(recalled)
+    expect(sessionReducer(owned, { type: 'recall-persona', shadowId: 'jack-frost' }).state).toBe(owned)
+    expect(sessionReducer(session({ ...owned, wallet: normalizeWallet({ yen: 0 }) }), { type: 'recall-persona', shadowId: 'slime' }).state.wallet.yen).toBe(0)
+  })
   it('caps the party at four thieves', () => {
     const full = session()
     expect(sessionReducer(full, { type: 'toggle-team', id: 'fox' }).state.team).toEqual(full.team)
@@ -66,6 +76,7 @@ describe('session reducer', () => {
         personaXp: {},
         thiefXp: {},
         compendium: [],
+        recruited: [],
       },
       settings: { ...defaultSettings(), theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings(), telemetryOptIn: true },
     }).state

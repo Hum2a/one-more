@@ -2,16 +2,16 @@ import { useState } from 'react'
 import { ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { P5ArtImage } from '../../components/P5ArtImage'
 import { HomeBackdrop } from '../../components/combat'
-import { COMPENDIUM_IDS, compendiumCompletion, compendiumEntry } from '../../lib/compendium'
+import { COMPENDIUM_IDS, compendiumCompletion, compendiumEntry, recallCost } from '../../lib/compendium'
 import { resolvePersonaArt } from '../../lib/p5Art'
 import { useSession } from '../../ui/SessionProvider'
 
 export function CompendiumScreen() {
-  const { theme, setScreen, compendium, battle } = useSession()
+  const { theme, setScreen, compendium, recruited, wallet, recallPersona } = useSession()
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [ownedOnly, setOwnedOnly] = useState(false)
-  const stock = battle?.party.find((unit) => unit.defId === 'joker')?.personaStock?.map((persona) => persona.id) ?? []
+  const stock = recruited.map((card) => card.shadowId)
   const completion = compendiumCompletion(compendium)
   const query = filter.trim().toLocaleLowerCase()
   const entries = COMPENDIUM_IDS.map((id) => compendiumEntry(id, compendium, stock)).filter((entry) => entry !== null)
@@ -49,6 +49,9 @@ export function CompendiumScreen() {
             <p>Stats: {Object.entries(detail.persona.stats).map(([key, value]) => `${key.toUpperCase()} ${value}`).join(' · ')}</p>
             <p>Affinities: {Object.entries(detail.persona.affinities).map(([key, value]) => `${ELEMENT_LABEL[key as keyof typeof ELEMENT_LABEL]} ${value}`).join(' · ') || 'None'}</p>
             <p>Skills: {detail.persona.skills.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>
+            {recallCost(detail.persona.id) !== null && <button type="button" className="ghost-btn" disabled={detail.inStock || recruited.length >= 8 || wallet.yen < (recallCost(detail.persona.id) ?? Infinity)} onClick={() => recallPersona(detail.persona.id)}>
+              {detail.inStock ? 'In stock' : `Recall for ¥${(recallCost(detail.persona.id) ?? 0).toLocaleString()}`}
+            </button>}
           </>}
           {!detail.owned && <p>Recruit this Persona during a Hold Up to record it.</p>}
         </>}
