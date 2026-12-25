@@ -12,6 +12,8 @@ import {
   verifyReplay,
   appendToReplayLibrary,
   decodeReplay,
+  checkReplayCompatibility,
+  encodeReplay,
 } from '../../multiplayer'
 import { ReplayViewer } from './ReplayViewer'
 import { PARTY } from '../../game/data'
@@ -20,6 +22,7 @@ import './hotseat.css'
 const DEFAULT_P1 = ['joker', 'skull', 'panther', 'mona']
 const DEFAULT_P2 = ['fox', 'queen', 'noir', 'crow']
 const REPLAY_STORAGE_KEY = 'one-more:hotseat-replays'
+const MAX_REPLAY_FILE_BYTES = 1_000_000
 
 function loadReplays(): ReplayRecord[] {
   try {
@@ -53,6 +56,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
   const [secondsLeft, setSecondsLeft] = useState(HOTSEAT_TURN_SECONDS)
   const [replays, setReplays] = useState(loadReplays)
   const [selectedReplay, setSelectedReplay] = useState<ReplayRecord | null>(null)
+  const [replayNotice, setReplayNotice] = useState('')
   const [setup, setSetup] = useState<'pick-p1' | 'pass-to-p2' | 'pick-p2' | 'play'>('pick-p1')
   const [p1Team, setP1Team] = useState<string[]>([])
   const [p2Team, setP2Team] = useState<string[]>([])
@@ -97,6 +101,35 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
     stateRef.current = next
     setState(next)
     setSetup('play')
+  }
+
+  const exportReplay = (replay: ReplayRecord) => {
+    const url = URL.createObjectURL(new Blob([encodeReplay(replay)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `one-more-replay-${replay.recordedAtMs}.json`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  const importReplay = async (file: File | undefined) => {
+    if (!file) return
+    if (file.size > MAX_REPLAY_FILE_BYTES) { setReplayNotice('Replay file is too large.'); return }
+    try {
+      const decoded = decodeReplay(await file.text())
+      if (!decoded.ok) { setReplayNotice(decoded.error); return }
+      const compatibility = checkReplayCompatibility(decoded.replay)
+      if (!compatibility.ok) { setReplayNotice(compatibility.notice); return }
+      if (!verifyReplay(decoded.replay).ok) { setReplayNotice('Replay integrity check failed.'); return }
+      setReplays((previous) => {
+        const next = appendToReplayLibrary(previous, decoded.replay)
+        try { localStorage.setItem(REPLAY_STORAGE_KEY, JSON.stringify(next)) } catch { /* storage unavailable */ }
+        return next
+      })
+      setReplayNotice('Replay imported.')
+    } catch {
+      setReplayNotice('Replay file could not be read.')
+    }
   }
 
   const view = redactHotseatFor(state, state.activePlayer)
@@ -303,11 +336,14 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
           </div>
         </section>
       )}
-      {replays.length > 0 && !selectedReplay && <section aria-label="Local replays">
+      {!selectedReplay && <section aria-label="Local replays">
         <h2>Local replays</h2>
-        {replays.map((replay, index) => <button key={`${replay.recordedAtMs}-${index}`} type="button" onClick={() => setSelectedReplay(replay)}>
-          Match {index + 1} · {replay.winner ?? 'unfinished'} · {replay.actions.length} actions
-        </button>)}
+        <label>Import replay file <input type="file" accept="application/json,.json" onChange={(event) => { void importReplay(event.target.files?.[0]); event.target.value = '' }} /></label>
+        {replayNotice && <p role="status">{replayNotice}</p>}
+        {replays.map((replay, index) => <div key={`${replay.recordedAtMs}-${index}`} className="hotseat-replay-item">
+          <button type="button" onClick={() => setSelectedReplay(replay)}>Watch match {index + 1} · {replay.winner ?? 'unfinished'} · {replay.actions.length} actions</button>
+          <button type="button" onClick={() => exportReplay(replay)}>Export match {index + 1}</button>
+        </div>)}
       </section>}
     </main>
   )

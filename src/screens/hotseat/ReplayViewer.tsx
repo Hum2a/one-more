@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { buildReplayTimeline, checkReplayCompatibility, stepIndexForRound, verifyReplay, type ReplayRecord } from '../../multiplayer'
+import { buildReplayTimeline, checkReplayCompatibility, replayHotseatMatch, stepIndexForRound, verifyReplay, type ReplayRecord } from '../../multiplayer'
 
 export function ReplayViewer({ replay, onClose }: { replay: ReplayRecord; onClose: () => void }) {
   const compatibility = checkReplayCompatibility(replay)
@@ -16,11 +16,20 @@ export function ReplayViewer({ replay, onClose }: { replay: ReplayRecord; onClos
   }, [playing, step, speed, timeline.length])
 
   const current = timeline[step]
+  const board = useMemo(() => verified?.ok ? replayHotseatMatch(replay.config, replay.actions.slice(0, step)) : null, [replay, step, verified])
   return <section aria-label="Replay viewer" className="rounded-xl border border-white/20 bg-black/90 p-4">
     <h2>Replay viewer</h2>
     {!compatibility.ok ? <p role="alert">{compatibility.notice}</p> : verified && !verified.ok ?
       <p role="alert">Replay integrity check failed: {verified.reason}</p> : <>
         <p aria-live="polite">Step {step} of {timeline.length - 1} · Round {current?.round} · {current?.lastText}</p>
+        {board && <div className="hotseat-teams" aria-label="Replay board">
+          {(['p1', 'p2'] as const).map((player) => <div key={player}>
+            <h3>{player.toUpperCase()} {board.activePlayer === player ? '· Active' : ''}</h3>
+            <ul>{board.units[player].map((unit) => <li key={unit.uid}>
+              <span>{unit.name}{unit.down ? ' · Down' : ''}</span><span>{unit.hp}/{unit.maxHp} HP</span>
+            </li>)}</ul>
+          </div>)}
+        </div>}
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setPlaying((value) => !value)}>{playing ? 'Pause' : 'Play'}</button>
           <button type="button" onClick={() => { setPlaying(false); setStep((value) => Math.max(0, value - 1)) }}>Previous action</button>
