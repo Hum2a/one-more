@@ -102,6 +102,12 @@ export function deserialize(raw: string): BattleState {
   if (typeof state.contentVersion !== 'string' || typeof state.battleId !== 'string' || !Array.isArray(state.party) || !Array.isArray(state.enemies)) {
     throw new Error('engine: serialized battle is missing required fields')
   }
+  state.negotiationHistory ??= {}
+  state.moods ??= {}
+  state.talkBonus ??= {}
+  state.compendium ??= []
+  state.personaXp ??= {}
+  state.thiefXp ??= {}
   if (!Array.isArray(state.batonChain)) state.batonChain = []
   return state
 }

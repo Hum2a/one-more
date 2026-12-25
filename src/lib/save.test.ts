@@ -125,12 +125,14 @@ describe('save format', () => {
     expect(migrated.settings.confirmActions).toBe(true)
     expect(migrated.bestiary).toEqual({})
     expect(migrated.progress.wallet.yen).toBe(8800)
+    expect(migrated.progress.wallet.loadouts).toEqual({})
+    expect(migrated.progress.compendium).toEqual([])
     expect(importSave(exportSave(migrated)).settings.audio.sfx.volume).toBe(1)
     legacy.checksum = '00000000'
     expect(() => importSave(JSON.stringify(legacy))).toThrow(/checksum/)
   })
 
-  it('migrates a schema 2 document into prefs and an empty bestiary', () => {
+  it('migrates a schema 2 document into prefs, bestiary, equipment and XP fields', () => {
     const body = {
       schemaVersion: 2,
       settings: { theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings() },
@@ -145,6 +147,8 @@ describe('save format', () => {
     expect(migrated.settings.recommendWeak).toBe(true)
     expect(migrated.settings.telemetryOptIn).toBe(false)
     expect(migrated.bestiary).toEqual({})
+    expect(migrated.progress.thiefXp).toEqual({})
+    expect(migrated.progress.personaXp).toEqual({})
   })
 
   it('falls back to default prefs when stored settings are invalid', () => {

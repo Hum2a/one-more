@@ -1,30 +1,14 @@
-import { AILMENT_ELEMENT, AILMENT_RULES, SHADOW_BY_ID, TECHNICAL_AGAINST, type Ailment, type Skill } from '../game/data'
+import { AILMENT_ELEMENT, AILMENT_RULES, TECHNICAL_AGAINST, type Ailment, type Skill } from '../game/data'
 import { affinityOf, discover } from './affinity'
 import { batonDamageMultiplier } from './baton'
-import { makeCombatant } from './combatants'
+import { applyBossThresholds } from './boss'
 import { tryInflictAilment } from './inflict'
 import { pushLog } from './log'
 import { rng } from './rng'
 import type { BattleEvent, BattleState, Combatant, DamageOptions, HitResult } from './types'
 
 export function maybeSatanaelThresholds(state: BattleState, events: BattleEvent[]) {
-  const boss = state.enemies.find((e) => e.defId === 'satanael' && e.hp > 0)
-  if (!boss) return
-  const ratio = boss.hp / boss.maxHp
-  const thresholds = [0.66, 0.33]
-  while ((boss.summonedAdds ?? 0) < thresholds.length && ratio <= thresholds[boss.summonedAdds ?? 0]) {
-    const addId = (boss.summonedAdds ?? 0) === 0 ? 'slime' : 'jack-frost'
-    const add = makeCombatant(SHADOW_BY_ID[addId], 'enemy', state.enemies.length, state.difficulty)
-    state.enemies.push(add)
-    state.queue.splice(state.queueIndex + 1, 0, add.uid)
-    boss.summonedAdds = (boss.summonedAdds ?? 0) + 1
-    pushLog(state, events, { kind: 'summon', text: `Satanael calls another rebel — ${add.name} takes the field!`, targetUid: add.uid })
-  }
-  if (ratio <= 0.3 && !boss.enraged) {
-    boss.enraged = true
-    boss.buffs.atk = { stage: 1, turns: 99 }
-    pushLog(state, events, { kind: 'buff', text: 'Satanael’s rebellion peaks — attack rises!', targetUid: boss.uid })
-  }
+  applyBossThresholds(state, events)
 }
 
 function accMod(unit: Combatant, field: 'accPenalty' | 'accBonusVs'): number {

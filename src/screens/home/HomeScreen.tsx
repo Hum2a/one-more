@@ -15,7 +15,7 @@ import { InstallButton } from './InstallButton'
 
 export function HomeScreen() {
   const {
-    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, team, toggleTeam, startBattle,
+    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, startBattle, wave,
     setScreen, startTutorial, prefs,
   } = useSession()
   const finePointer = useFinePointer()
@@ -86,7 +86,7 @@ export function HomeScreen() {
         </div>
       </section>
 
-      <Shop wallet={wallet} onBuy={buy} />
+      <Shop wallet={wallet} wave={wave} team={team} onBuy={buy} onSell={sell} onEquip={equip} onUnequip={unequip} />
 
       <SaveSlots />
 

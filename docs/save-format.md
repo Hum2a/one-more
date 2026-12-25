@@ -12,7 +12,7 @@ One More stores a single versioned document. Licensed art, audio, and models are
 
 `openSaveAdapter` opens IndexedDB. If `indexedDB` is missing or the open/read fails, the same two keys are stored in `localStorage` instead. The app calls `loadGame`, which does not throw: a bad primary is replaced by the backup, then by a legacy import, then by a fresh document. The home screen shows the recovery notice when the backup or a reset was used.
 
-## Document (schemaVersion 4)
+## Document (schemaVersion 5)
 
 `exportSave` writes canonical JSON: object keys sorted at every level, no extra whitespace. `checksum` is the FNV-1a 32-bit hash (8 lowercase hex digits) of that canonical form **with the `checksum` field removed**.
 
@@ -25,11 +25,14 @@ One More stores a single versioned document. Licensed art, audio, and models are
     "difficulty": "normal",
     "mode": "quick",
     "team": ["joker", "skull", "panther", "mona"],
-    "wallet": { "items": { "medicine": 3 }, "yen": 2500 },
-    "wave": 1
+    "wallet": { "items": { "medicine": 3 }, "loadouts": {}, "yen": 2500 },
+    "wave": 1,
+    "personaXp": {},
+    "thiefXp": {},
+    "compendium": []
   },
   "bestiary": {},
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "settings": {
     "audio": {
       "master": { "muted": false, "volume": 1 },
@@ -58,7 +61,7 @@ One More stores a single versioned document. Licensed art, audio, and models are
 
 - `settings` — theme (`persona-5`, `persona-3`, `persona-4`), muted sound, music toggle, `telemetryOptIn` (local diagnostics, default false; see `docs/telemetry.md`), `audio` bus levels, and gameplay/display prefs (`confirmActions`, `rememberLastAction`, `recommendWeak`, `textSize`, `effectsOn`, `quality`, `language`, `tutorialDone`, `tipsSeen`). Each bus is `master`, `music`, `sfx`, `voice`, or `ui`, with `volume` from 0 to 1 and `muted`. Volume `1` is unity. The Sound button still uses `muted`. Schema 1 saves gain the default levels (volume 1, unmuted) on load. Schema 2 saves gain `telemetryOptIn: false`. Schema 3 saves gain default prefs.
 - `bestiary` — discovered affinities per shadow species id. Unknown stays omitted (`???` in the UI). First discovery wins on merge.
-- `progress` — live wallet, party of four known thief ids, mode, difficulty, boss id, and wave number. Battle state is not stored. A refresh resumes the menu with this wallet and wave, not a mid-turn fight.
+- `progress` — live wallet (yen, item stacks, equipment loadouts per thief), party of four known thief ids, mode, difficulty, boss id, wave number, Persona/thief XP, and the Persona compendium. Battle state is not stored. A refresh resumes the menu with this wallet and wave, not a mid-turn fight. Schema 4 saves gain empty `loadouts`, `personaXp`, `thiefXp` and `compendium` on load.
 - `slots` — three manual snapshots. Each slot is `{ "savedAt": <epoch ms>, "progress": { ... } }` or `null`.
 - `autosave` — the same shape, written between waves and after a shop purchase.
 
@@ -72,16 +75,16 @@ The menu can save, load, or delete a slot, download the canonical document as `o
 
 ## Migrations
 
-`parseDocument` reads `schemaVersion` and walks `MIGRATIONS` in `src/lib/save.ts`. Each entry is `fromVersion → (loose) => nextLoose` and must set `schemaVersion` to `fromVersion + 1`. The checksum of the declared version is verified before that step runs, so a tampered older save is not rewritten into a valid new one. After the chain reaches `SAVE_SCHEMA_VERSION`, a document that was already current is checked again and then sealed. A migrated document is sealed with a new checksum. A newer version than this build is rejected. A gap in the chain is rejected.
+`parseDocument` reads `schemaVersion` and walks `MIGRATIONS` in `src/lib/save.ts`. Each entry is `fromVersion → (loose) => nextLoose` and must set `schemaVersion` to `fromVersion + 1`. The checksum of the declared version is verified once before migrations run, so a tampered older save is not rewritten into a valid new one. After the chain reaches `SAVE_SCHEMA_VERSION`, the document is sealed. A migrated document is sealed with a new checksum. A newer version than this build is rejected. A gap in the chain is rejected.
 
-Schema 1 is the first document. `MIGRATIONS[1]` adds default `settings.audio`. `MIGRATIONS[2]` adds `settings.telemetryOptIn` (false). `MIGRATIONS[3]` adds gameplay prefs and an empty `bestiary`.
+Schema 1 is the first document. `MIGRATIONS[1]` adds default `settings.audio`. `MIGRATIONS[2]` adds `settings.telemetryOptIn` (false). `MIGRATIONS[3]` adds gameplay prefs and an empty `bestiary`. `MIGRATIONS[4]` adds equipment loadouts on the wallet plus `personaXp`, `thiefXp` and `compendium`.
 
-To add schema 5:
+To add schema 6:
 
-1. Bump `SAVE_SCHEMA_VERSION` to `5`.
-2. Add `MIGRATIONS[4]` that returns a schema 5 object.
-3. Extend `documentBody` so the final normaliser understands schema 5, and add checksum rules for schema 4 in `verifyChecksum` (the previous current body).
-4. Add a fixture of a real schema 4 export and assert it migrates in `src/lib/save.test.ts`.
+1. Bump `SAVE_SCHEMA_VERSION` to `6`.
+2. Add `MIGRATIONS[5]` that returns a schema 6 object.
+3. Extend `documentBody` so the final normaliser understands schema 6, and add checksum rules for schema 5 in `verifyChecksum` (the previous current body).
+4. Add a fixture of a real schema 5 export and assert it migrates in `src/lib/save.test.ts`.
 5. Update this file.
 
 Legacy keys are not a document version. `fromLegacy` builds schema 1 from a wallet JSON string (the old `JSON.stringify` of `{ yen, items }`), a theme id, and a muted flag of `"1"` or `"0"`. `loadGame` does this only when neither the primary nor the backup validates, then deletes the legacy keys.

@@ -1,10 +1,12 @@
 import { BOSS_WEAKNESSES, battleYenFor } from './affinity'
+import { bossScriptOf, rotatingBoss } from './boss'
 import { tickBuffs } from './buffs'
 import { formatYen } from './format'
 import { tickAilment } from './inflict'
 import { pushLog } from './log'
 import { activeCombatant, allCombatants, effectiveAgility, findCombatant, living } from './selectors'
 import type { BattleEvent, BattleState, Combatant } from './types'
+import { awardBattleXp } from './xp'
 
 export function startRound(state: BattleState, events: BattleEvent[]) {
   state.queue = living(allCombatants(state))
@@ -28,6 +30,7 @@ export function checkEnd(state: BattleState, events: BattleEvent[]): boolean {
     }
     state.phase = 'won'
     pushLog(state, events, { kind: 'win', text: 'The shadows dissolve. Victory!' })
+    awardBattleXp(state, events)
     return true
   }
   if (living(state.party).length === 0) {
@@ -48,10 +51,12 @@ export function beginTurn(state: BattleState, events: BattleEvent[]) {
   if (state.queueIndex >= state.queue.length) {
     state.round++
     tickBuffs(state)
-    if (state.bossWeakness) {
-      const idx = BOSS_WEAKNESSES.indexOf(state.bossWeakness)
-      state.bossWeakness = BOSS_WEAKNESSES[(idx + 1) % BOSS_WEAKNESSES.length]
-      pushLog(state, events, { kind: 'info', text: 'Satan’s aura shifts…' })
+    const rotator = rotatingBoss(state)
+    const rotation = bossScriptOf(rotator)?.weaknessRotation ?? BOSS_WEAKNESSES
+    if (state.bossWeakness && rotation.length) {
+      const idx = rotation.indexOf(state.bossWeakness)
+      state.bossWeakness = rotation[(idx + 1 + rotation.length) % rotation.length]
+      pushLog(state, events, { kind: 'info', text: bossScriptOf(rotator)?.weaknessShiftText ?? 'Satan’s aura shifts…' })
     }
     startRound(state, events)
     return

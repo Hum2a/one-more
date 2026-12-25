@@ -23,6 +23,8 @@ function enemy(partial: Partial<Combatant> & { defId: string }): Combatant {
     ammo: 0,
     maxAmmo: 0,
     gunPower: 0,
+    level: 1,
+    xp: 0,
     discovered: partial.discovered ?? {},
     bonusSkills: [],
   }

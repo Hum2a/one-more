@@ -8,7 +8,7 @@ import {
 } from '../lib/save'
 import { hashState, type Action, type AutoConfig, type BattleState } from '../engine'
 import { configureTelemetry, recordEvent, setDebugContext } from '../lib/telemetry'
-import { CONTENT_VERSION } from '../game/data'
+import { CONTENT_VERSION, type EquipSlot } from '../game/data'
 import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
@@ -51,6 +51,9 @@ interface SessionApi extends SessionState {
   startBattle: StartBattle
   doAction: (action: Action) => void
   buy: (itemId: string) => void
+  sell: (itemId: string) => void
+  equip: (ownerId: string, itemId: string) => void
+  unequip: (ownerId: string, slot: EquipSlot) => void
   toggleTeam: (id: string) => void
   setMode: (mode: Mode) => void
   setDifficulty: (difficulty: SessionState['difficulty']) => void
@@ -173,6 +176,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!adapter) return
     const progress: SaveProgress = {
       wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
+      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
     }
     const settings = packSettings(state)
     setSaveDoc((current) => {
@@ -182,7 +186,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -336,6 +340,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     stopAuto: () => dispatch({ type: 'auto-stop', reason: 'manual' }),
     setAutoConfig: (config) => dispatch({ type: 'auto-config', config }),
     buy: (itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'buy', itemId }); playSfx('select') },
+    sell: (itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'sell', itemId }); playSfx('select') },
+    equip: (ownerId, itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'equip', ownerId, itemId }); playSfx('select') },
+    unequip: (ownerId, slot) => { setAutosaveAt(Date.now()); dispatch({ type: 'unequip', ownerId, slot }); playSfx('select') },
     toggleTeam: (id) => { playSfx('select'); dispatch({ type: 'toggle-team', id }) },
     setMode: (mode) => dispatch({ type: 'set-mode', mode }),
     setDifficulty: (difficulty) => dispatch({ type: 'set-difficulty', difficulty }),
@@ -363,6 +370,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const progress: SaveProgress = {
         wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
+        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
       }
       const settings = packSettings(stateRef.current)
       setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings, stateRef.current.bestiary), index, Date.now()) : current))

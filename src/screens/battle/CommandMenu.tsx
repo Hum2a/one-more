@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { ELEMENT_LABEL, ITEMS, SKILLS } from '../../game/data'
+import { CONSUMABLES, ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { escapeChance, living, skillCosts } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { COMMAND_HINT } from '../../lib/keyboard'
@@ -139,7 +139,7 @@ export function CommandMenu({ playerTurn }: { playerTurn: boolean }) {
 
       {showItems && (
         <div className="skill-list" data-kbd-list="">
-          {ITEMS.map((item, index) => (
+          {CONSUMABLES.map((item, index) => (
             <button
               key={item.id} type="button" className={`skill-row${prefs.rememberLastAction && remembered?.itemId === item.id ? ' last-choice' : ''}`} disabled={!playerTurn || (battle.items[item.id] ?? 0) <= 0}
               data-choice-id={item.id}
@@ -153,7 +153,7 @@ export function CommandMenu({ playerTurn }: { playerTurn: boolean }) {
               <span className="skill-blurb">{item.blurb}</span>
             </button>
           ))}
-          <button type="button" className="command" data-kbd-item data-kbd-index={ITEMS.length} data-kbd-current={mark(ITEMS.length)} aria-current={mark(ITEMS.length)} data-kbd-cancel onClick={() => goBack()}>← Back<KeyHint>Esc</KeyHint></button>
+          <button type="button" className="command" data-kbd-item data-kbd-index={CONSUMABLES.length} data-kbd-current={mark(CONSUMABLES.length)} aria-current={mark(CONSUMABLES.length)} data-kbd-cancel onClick={() => goBack()}>← Back<KeyHint>Esc</KeyHint></button>
         </div>
       )}
 

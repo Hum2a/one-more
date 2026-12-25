@@ -15,8 +15,10 @@ const CUE_TO_SFX: Record<string, Sfx> = {
 
 export function sfxForEvents(events: BattleEvent[]): Sfx | null {
   const cue = primaryCueForEvents(events)
-  if (!cue) return null
-  return CUE_TO_SFX[cue] ?? null
+  if (cue && CUE_TO_SFX[cue]) return CUE_TO_SFX[cue]
+  const kinds = new Set(events.map((e) => e.kind))
+  if (kinds.has('telegraph') || kinds.has('level-up')) return 'buff'
+  return null
 }
 
 export function popupsFromEvents(events: BattleEvent[], nextKey: () => number): Record<string, Popup> {
@@ -53,13 +55,16 @@ export function animFromEvents(events: BattleEvent[], nextKey: () => number): An
 }
 
 export function bannerFromEvents(events: BattleEvent[]): string | null {
-  const big = events.find((e) => ['one-more', 'baton', 'holdup', 'all-out', 'negotiate', 'charge', 'summon'].includes(e.kind))
+  const big = events.find((e) => ['one-more', 'baton', 'holdup', 'all-out', 'negotiate', 'charge', 'telegraph', 'summon', 'level-up', 'learn'].includes(e.kind))
   if (!big) return null
   if (big.kind === 'one-more') return 'ONE MORE!'
   if (big.kind === 'baton') return 'BATON PASS!'
   if (big.kind === 'holdup') return 'HOLD UP!'
   if (big.kind === 'negotiate') return 'NEGOTIATION!'
   if (big.kind === 'charge') return 'CHARGED!'
+  if (big.kind === 'telegraph') return 'TELEGRAPH!'
+  if (big.kind === 'level-up') return 'LEVEL UP!'
+  if (big.kind === 'learn') return 'NEW SKILL!'
   if (big.kind === 'summon') return 'REINFORCEMENTS!'
   return 'ALL-OUT ATTACK!'
 }

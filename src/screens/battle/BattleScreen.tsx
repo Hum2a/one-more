@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ELEMENT_LABEL, SKILLS } from '../../game/data'
-import { activeCombatant, living, type Combatant } from '../../engine'
+import { activeCombatant, bossScriptOf, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
 import { resolveAllOutArt } from '../../lib/p5Art'
@@ -154,11 +154,13 @@ export function BattleScreen() {
           ))}
         </div>
         {battle.bossWeakness && battle.phase !== 'won' && (
-          <p className="boss-note">Satan’s aura: weak to <strong>{ELEMENT_LABEL[battle.bossWeakness]}</strong> this round.</p>
+          <p className="boss-note">Boss aura: weak to <strong>{ELEMENT_LABEL[battle.bossWeakness]}</strong> this round.</p>
         )}
-        {battle.enemies.some((e) => e.defId === 'satanael' && e.hp > 0) && battle.phase !== 'won' && (
-          <p className="boss-note">Satanael summons rebels at ⅔ and ⅓ HP, charges a blast every third round, and enrages below 30%.</p>
-        )}
+        {battle.phase !== 'won' && battle.enemies.filter((e) => e.hp > 0).map((enemy) => {
+          const script = bossScriptOf(enemy)
+          if (!script?.telegraph) return null
+          return <p key={enemy.uid} className="boss-note">{script.telegraph.text}</p>
+        })}
         <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${juice.shake || (anim && ['weak', 'crit'].includes(anim.impact ?? anim.kind)) ? 'shake' : ''} ${juice.hitStop ? 'hit-stop' : ''} ${juice.flash ? 'flash' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
           <ArenaBackdrop />
           <div className="arena-row enemies-row">

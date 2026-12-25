@@ -9,6 +9,14 @@
 .shop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .shop-item em { color: var(--highlight); font-style: normal; font-weight: 900; }
 .shop-item:disabled { opacity: 0.42; cursor: not-allowed; }
+.shop-tabs, .shop-owners { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.shop-tabs button, .shop-owners button, .shop-side {
+  min-height: 36px; border: 2px solid #555; border-radius: 999px; background: var(--panel-2); color: var(--ink); padding: 4px 10px; font-weight: 800; cursor: pointer;
+}
+.shop-tabs button.selected, .shop-owners button.selected { border-color: var(--highlight); background: var(--highlight); color: #111; }
+.shop-item-card { display: grid; gap: 4px; }
+.shop-compare { color: var(--highlight); font-size: 0.72rem; font-weight: 800; }
+.holdup-panel .negotiate-grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .results .shop { text-align: left; margin-top: 18px; }
 .c-personality { color: var(--muted); font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; }
 .charge-tag { background: var(--highlight); color: #111; }

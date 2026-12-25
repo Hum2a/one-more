@@ -1,6 +1,8 @@
 import { QUICK_SHADOW_POOL, WAVE_TIERS } from '../game/data'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
-import { applyAction, buyItem, createBattle, normalizeWallet, performEnemyTurn, randomEnemyTeam, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
+import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
+import type { EquipSlot } from '../game/data'
+import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { applyBestiary, emptyBestiary, forgetSpecies, harvestBestiary, mergeBestiary, type Bestiary } from '../lib/bestiary'
 import { TUTORIAL_ENEMIES, TUTORIAL_PARTY, TUTORIAL_SEED, tipForEvents, type TipId } from '../lib/codex'
 import { defaultPrefs, normalizePrefs, type GamePrefs } from '../lib/prefs'
@@ -43,6 +45,9 @@ export interface SessionState {
   bossId: 'satan' | 'satanael'
   theme: ThemeId
   wallet: Wallet
+  personaXp: Record<string, PersonaProgress>
+  thiefXp: Record<string, ThiefProgress>
+  compendium: string[]
   negotiateTargetUid: string | null
   shareNote: string
   inspectUid: string | null
@@ -84,6 +89,9 @@ export type SessionAction =
   | { type: 'set-negotiate-target'; uid: string }
   | { type: 'set-share-note'; note: string }
   | { type: 'buy'; itemId: string }
+  | { type: 'sell'; itemId: string }
+  | { type: 'equip'; ownerId: string; itemId: string }
+  | { type: 'unequip'; ownerId: string; slot: EquipSlot }
   | { type: 'sync-items'; items: Record<string, number> }
   | { type: 'credit-yen'; delta: number }
   | { type: 'start-battle'; seed: number; mode: Mode; wave: number; carry?: Record<string, { hp: number; sp: number }>; recruited?: BattleState['recruited']; preview?: boolean }
@@ -131,6 +139,9 @@ export function initialSession(): SessionState {
     bossId: 'satan',
     theme: loadTheme(),
     wallet: readWallet(),
+    personaXp: {},
+    thiefXp: {},
+    compendium: [],
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: null,
@@ -307,7 +318,13 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'set-share-note':
       return { state: { ...state, shareNote: action.note }, events: [] }
     case 'buy':
-      return { state: { ...state, wallet: buyItem(state.wallet, action.itemId) }, events: [] }
+      return { state: { ...state, wallet: buyItem(state.wallet, action.itemId, state.wave) }, events: [] }
+    case 'sell':
+      return { state: { ...state, wallet: sellItem(state.wallet, action.itemId) }, events: [] }
+    case 'equip':
+      return { state: { ...state, wallet: equipItem(state.wallet, action.ownerId, action.itemId) }, events: [] }
+    case 'unequip':
+      return { state: { ...state, wallet: unequipItem(state.wallet, action.ownerId, action.slot) }, events: [] }
     case 'sync-items':
       if (JSON.stringify(state.wallet.items) === JSON.stringify(action.items)) return { state, events: [] }
       return { state: { ...state, wallet: { ...state.wallet, items: { ...action.items } } }, events: [] }
@@ -327,6 +344,10 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         carry: action.carry,
         items: state.wallet.items,
         recruited: action.recruited ?? [],
+        loadouts: state.wallet.loadouts,
+        personaXp: state.personaXp,
+        thiefXp: state.thiefXp,
+        compendium: state.compendium,
       })
       const seeded = seedBattle(battle, state.bestiary)
       return {
@@ -401,13 +422,24 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         events: [],
       }
     }
-    case 'apply':
-      return commitAction(state, action.action)
+    case 'apply': {
+      const result = commitAction(state, action.action)
+      if (!result.state.battle) return result
+      return {
+        state: {
+          ...result.state,
+          personaXp: result.state.battle.personaXp,
+          thiefXp: result.state.battle.thiefXp,
+          compendium: result.state.battle.compendium,
+        },
+        events: result.events,
+      }
+    }
     case 'enemy-turn': {
       if (!state.battle || state.battle.phase !== 'enemy') return { state, events: [] }
       const { state: battle, events } = performEnemyTurn(state.battle)
       const record = state.record ? recordStep(state.record, { kind: 'enemy-turn' }, events, state.battle.round) : null
-      return { state: afterEvents({ ...state, battle, record }, events), events }
+      return { state: afterEvents({ ...state, battle, record, personaXp: battle.personaXp, thiefXp: battle.thiefXp, compendium: battle.compendium }, events), events }
     }
     case 'hydrate': {
       const settings = action.settings
@@ -420,6 +452,9 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           difficulty: action.progress.difficulty,
           bossId: action.progress.bossId,
           wave: action.progress.wave,
+          personaXp: action.progress.personaXp ?? {},
+          thiefXp: action.progress.thiefXp ?? {},
+          compendium: action.progress.compendium ?? [],
           theme: settings.theme,
           muted: settings.muted,
           musicOn: settings.musicOn,

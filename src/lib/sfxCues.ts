@@ -8,7 +8,7 @@ export const BATTLE_EVENT_KINDS = [
   'instant', 'barrier', 'counter', 'gun',
 ] as const satisfies readonly BattleEvent['kind'][]
 
-export type BattleEventKind = (typeof BATTLE_EVENT_KINDS)[number]
+export type BattleEventKind = (typeof BATTLE_EVENT_KINDS)[number] | 'learn' | 'telegraph' | 'level-up'
 
 export type CueId = string
 
@@ -61,6 +61,9 @@ export const EVENT_CUES: Record<BattleEventKind, EventCuePlan> = {
   barrier: { cue: 'sfx.barrier', ...LIGHT },
   counter: { cue: 'sfx.counter', ...IMPACT },
   gun: { cue: 'sfx.gun', ...IMPACT },
+  learn: { cue: 'sfx.buff', ...LIGHT },
+  telegraph: { cue: 'sfx.charge', ...LIGHT },
+  'level-up': { cue: 'sfx.win', ...LIGHT },
 }
 
 const PRIORITY: BattleEventKind[] = [
