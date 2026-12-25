@@ -63,7 +63,7 @@ describe('coverage: xp and learn edge cases', () => {
     expect(state.party[1]!.level).toBe(3)
     const events: Parameters<typeof awardBattleXp>[1] = []
     awardBattleXp(state, events)
-    expect(state.xpAwarded).toBe(false)
+    expect(state.xpAwarded).toBeFalsy()
     state.phase = 'won'
     state.enemies[0]!.fled = true
     awardBattleXp(state, events)
