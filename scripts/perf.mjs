@@ -166,6 +166,72 @@ async function playBattle(page) {
   return { phase, rounds, steps }
 }
 
+// Targeted measurements supplement (never replace) the existing seeded baseline.
+async function frameWindow(page, action) {
+  await page.evaluate(() => {
+    window.__oneMorePerfProbe.frames.length = 0
+    window.__oneMorePerfProbe.longTasks.length = 0
+  })
+  await action()
+  const sample = await page.evaluate(() => ({
+    frames: window.__oneMorePerfProbe.frames,
+    longTasks: window.__oneMorePerfProbe.longTasks,
+  }))
+  const frameTimeMs = summarize(sample.frames)
+  return {
+    frameTimeMs, fpsMean: fpsFromFrameTimes(frameTimeMs),
+    frameBudgetMet: frameTimeMs.p95 === null ? null : frameTimeMs.p95 <= BUDGETS.frameTimeP95Ms,
+    longTasks: sample.longTasks.length,
+  }
+}
+
+async function targetedPerformance(browser) {
+  const results = {}
+  const page = await browser.newPage({ viewport: { width: 430, height: 932 }, reducedMotion: 'no-preference' })
+  await page.addInitScript(PROBE)
+  try {
+    // The actual game engine with seed 2 has Pandora + two Lucy enemies.
+    // Mona's Magaru knocks down both Lucy; Down Shot knocks down Pandora.
+    await page.goto(`http://127.0.0.1:${PORT}/?perf=2`, { waitUntil: 'load' })
+    await page.locator('[data-kbd-command="persona"]').click()
+    await page.locator('[data-choice-id="magaru"]').click()
+    await page.locator('[data-kbd-command="down-shot"]').click()
+    await page.locator('[data-unit-uid="enemy-pandora-0"]').click()
+    await page.locator('[data-kbd-layer="confirm"] button.primary').click()
+    await page.waitForSelector('main.battle[data-phase="holdup"]')
+    results.allOut = await frameWindow(page, async () => {
+      await page.locator('[data-kbd-command="all-out"]').click()
+      await page.waitForSelector('.arena.all-out-rush')
+      await page.waitForSelector('.arena.all-out-rush', { state: 'detached' })
+    })
+    results.allOut.endingScene = await page.locator('.scene-host').getAttribute('data-scene')
+    results.allOut.seed = 2
+    results.allOut.actions = ['magaru', 'down-shot:enemy-pandora-0', 'all-out']
+  } catch (error) {
+    results.allOut = { error: String(error.message).slice(0, 400) }
+  }
+  try {
+    await page.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' })
+    async function transition(name, click, scene) {
+      const sample = await frameWindow(page, async () => {
+        await click()
+        await page.waitForSelector(`.scene-host[data-scene="${scene}"] .scene-content[inert]`)
+        await page.waitForSelector(`.scene-host[data-scene="${scene}"] .scene-content:not([inert])`)
+      })
+      return { name, ...sample }
+    }
+    const scenes = []
+    scenes.push(await transition('home → shop', () => page.getByRole('button', { name: 'Shop', exact: true }).click(), 'shop'))
+    scenes.push(await transition('shop → home', () => page.locator('.shop-screen .battle-head button').click(), 'home'))
+    scenes.push(await transition('home → preview', () => page.locator('.start-button').click(), 'preview'))
+    scenes.push(await transition('preview → battle', () => page.locator('.start-button').click(), 'battle'))
+    results.sceneTransitions = scenes
+  } catch (error) {
+    results.sceneTransitions = { error: String(error.message).slice(0, 400) }
+  } finally { await page.close() }
+  return results
+}
+
 async function main() {
   await ensureDist()
   const load = firstLoad()
@@ -207,6 +273,8 @@ async function main() {
         heap: memory ? { usedBytes: memory.usedJSHeapSize, totalBytes: memory.totalJSHeapSize } : null,
       }
     })
+    await page.close()
+    const targeted = await targetedPerformance(browser)
     await browser.close()
 
     const frameTime = summarize(probe.frames)
@@ -232,6 +300,7 @@ async function main() {
         script: 'Attack the first living enemy, or All-Out Attack on a Hold Up.',
         steps: battle.steps,
       },
+      targeted,
       budgets: BUDGETS,
       withinBudget: compareToBudgets(measured),
       webVitals: {
