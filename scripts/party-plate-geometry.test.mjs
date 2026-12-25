@@ -135,10 +135,8 @@ describe('party plates stay inside their columns', () => {
     const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
     try {
       await page.goto(`http://127.0.0.1:${port}/?perf=42`, { waitUntil: 'networkidle' })
-      const counts = await page.evaluate(async () => {
-        const { measureArenaRenders } = await import('/scripts/fixtures/arena-render-harness.tsx')
-        return measureArenaRenders()
-      })
+      // Pass a browser-side expression so Vitest's SSR transform cannot rewrite import().
+      const counts = await page.evaluate("import('/scripts/fixtures/arena-render-harness.tsx').then(module => module.measureArenaRenders())")
       expect(counts.control).toEqual({ mount: 6, appear: 6, expire: 6 })
       expect(counts.optimised).toEqual({ mount: 6, appear: 2, expire: 2 })
     } finally {
