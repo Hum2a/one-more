@@ -305,10 +305,10 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
           )}
 
           <div className="flex flex-wrap gap-2">
-            <label>Acting unit <select value={actor?.uid ?? ''} onChange={(event) => setActorChoice(event.target.value)}>
+            <label>Acting unit <select aria-label="Acting unit" value={actor?.uid ?? ''} onChange={(event) => setActorChoice(event.target.value)}>
               {actors.map((unit) => <option key={unit.uid} value={unit.uid}>{unit.name}</option>)}
             </select></label>
-            <label>Target <select value={firstTarget?.uid ?? ''} onChange={(event) => setTargetChoice(event.target.value)}>
+            <label>Target <select aria-label="Target" value={firstTarget?.uid ?? ''} onChange={(event) => setTargetChoice(event.target.value)}>
               {targets.map((unit) => <option key={unit.uid} value={unit.uid}>{unit.name}</option>)}
             </select></label>
             <button
