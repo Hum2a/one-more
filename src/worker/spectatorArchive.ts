@@ -11,6 +11,13 @@ const MAX_ARCHIVES = 500
 interface MatchPrivacy { participants: [string, string]; consent: [boolean, boolean] }
 interface LiveMatch extends MatchPrivacy { matchId: string; frames: TimestampedFrame[] }
 interface StoredReplay extends MatchPrivacy { matchId: string; shareId: string; finishedAtMs: number; replay: ReplayRecord }
+export interface FinishedReplaySummary {
+  shareId: string
+  finishedAtMs: number
+  expiresAtMs: number
+  winner: ReplayRecord['winner']
+  actions: number
+}
 export interface SpectatorState { live: LiveMatch[]; archived: StoredReplay[] }
 type BlockCheck = (a: string, b: string) => boolean
 function allowed(match: MatchPrivacy, actor: string, blocked: BlockCheck): boolean {
@@ -60,6 +67,15 @@ export class SpectatorArchive {
     this.data.archived.push({ matchId, shareId, participants: [...match.participants], consent: [...match.consent], finishedAtMs: nowMs, replay: structuredClone(replay) })
     this.data.archived = this.data.archived.slice(-MAX_ARCHIVES)
     return shareId
+  }
+  /** List only currently visible, delayed, consented finished replay metadata.
+   * No participant identities, handles or raw match IDs leave the server. */
+  listFinished(actor: string, nowMs: number, blocked: BlockCheck): FinishedReplaySummary[] {
+    return this.data.archived.filter((r) => r.finishedAtMs + DEFAULT_SPECTATOR_DELAY_MS <= nowMs &&
+      r.finishedAtMs + REPLAY_RETENTION_MS > nowMs && allowed(r, actor, blocked))
+      .sort((a, b) => b.finishedAtMs - a.finishedAtMs).slice(0, 100)
+      .map((r) => ({ shareId: r.shareId, finishedAtMs: r.finishedAtMs, expiresAtMs: r.finishedAtMs + REPLAY_RETENTION_MS,
+        winner: r.replay.winner, actions: r.replay.actions.length }))
   }
   readReplay(actor: string, shareId: string, nowMs: number, blocked: BlockCheck): ReplayRecord | null {
     const entry = this.data.archived.find((r) => r.shareId === shareId && r.finishedAtMs + DEFAULT_SPECTATOR_DELAY_MS <= nowMs && r.finishedAtMs + REPLAY_RETENTION_MS > nowMs)

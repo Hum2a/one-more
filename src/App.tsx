@@ -7,10 +7,12 @@ import { BestiaryScreen } from './screens/meta/BestiaryScreen'
 import { HotseatScreen } from './screens/hotseat/HotseatScreen'
 import { KeyboardProvider } from './lib/useKeyboard'
 import { SessionProvider, useSession } from './ui/SessionProvider'
+import type { SpectatorBrowserAdapter } from './multiplayer/spectatorClient'
 
-function AppShell() {
+export interface SpectatorIntegration { spectator?: SpectatorBrowserAdapter; liveMatchId?: string }
+function AppShell({ spectator, liveMatchId }: SpectatorIntegration) {
   const { screen, setScreen } = useSession()
-  if (screen === 'home') return <HomeScreen />
+  if (screen === 'home') return <HomeScreen spectator={spectator} liveMatchId={liveMatchId} />
   if (screen === 'preview') return <PreviewScreen />
   if (screen === 'settings') return <SettingsScreen />
   if (screen === 'codex') return <CodexScreen />
@@ -19,11 +21,11 @@ function AppShell() {
   return <BattleScreen />
 }
 
-export default function App() {
+export default function App({ spectator, liveMatchId }: SpectatorIntegration = {}) {
   return (
     <SessionProvider>
       <KeyboardProvider>
-        <AppShell />
+        <AppShell spectator={spectator} liveMatchId={liveMatchId} />
       </KeyboardProvider>
     </SessionProvider>
   )

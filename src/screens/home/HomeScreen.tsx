@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { ELEMENT_LABEL, PARTY } from '../../game/data'
 import type { Difficulty } from '../../engine'
 import { playSfx } from '../../lib/audio'
@@ -14,8 +15,11 @@ import { SaveSlots } from './SaveSlots'
 import { InstallButton } from './InstallButton'
 import { isFlagOn } from '../../lib/flags'
 import { SoloReplaysButton } from '../replays/SoloReplays'
+import type { SpectatorBrowserAdapter } from '../../multiplayer/spectatorClient'
 
-export function HomeScreen() {
+const SpectatorBrowser = lazy(() => import('../replays/SpectatorBrowser').then((module) => ({ default: module.SpectatorBrowser })))
+
+export function HomeScreen({ spectator, liveMatchId }: { spectator?: SpectatorBrowserAdapter; liveMatchId?: string } = {}) {
   const {
     theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, startBattle, wave,
     setScreen, startTutorial, prefs,
@@ -36,6 +40,7 @@ export function HomeScreen() {
           <button type="button" className="ghost-btn" onClick={() => setScreen('bestiary')}>Bestiary</button>
           <button type="button" className="ghost-btn" onClick={() => startTutorial()}>{prefs.tutorialDone ? 'Guided battle' : 'First battle'}</button>
           {isFlagOn('multiplayer') && <SoloReplaysButton />}
+          {isFlagOn('multiplayer') && spectator && <Suspense fallback={<span role="status">Loading spectator library…</span>}><SpectatorBrowser adapter={spectator} liveMatchId={liveMatchId} /></Suspense>}
           {isFlagOn('multiplayer') && <button type="button" className="ghost-btn" onClick={() => setScreen('hotseat')}>Local PvP</button>}
         </nav>
         <InstallButton />
