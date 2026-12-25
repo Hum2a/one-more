@@ -9,6 +9,8 @@ import {
 import { hashState, type Action, type AutoConfig, type BattleState } from '../engine'
 import { configureTelemetry, recordEvent, setDebugContext } from '../lib/telemetry'
 import { CONTENT_VERSION, type EquipSlot } from '../game/data'
+import { applyTeamEquipment } from '../lib/teamPresets'
+import { parseTeamCode, type TeamCode } from '../lib/teamCode'
 import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
@@ -55,7 +57,9 @@ interface SessionApi extends SessionState {
   equip: (ownerId: string, itemId: string) => void
   unequip: (ownerId: string, slot: EquipSlot) => void
   toggleTeam: (id: string) => void
-  setTeam: (team: string[]) => void
+  applyTeamCode: (code: TeamCode) => string | null
+  saveTeamPreset: (name: string, code: TeamCode) => void
+  deleteTeamPreset: (name: string) => void
   setMode: (mode: Mode) => void
   setDifficulty: (difficulty: SessionState['difficulty']) => void
   setBossId: (bossId: SessionState['bossId']) => void
@@ -177,7 +181,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!adapter) return
     const progress: SaveProgress = {
       wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
-      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
+      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium, teamPresets: state.teamPresets,
     }
     const settings = packSettings(state)
     setSaveDoc((current) => {
@@ -187,7 +191,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.teamPresets, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -345,7 +349,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     equip: (ownerId, itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'equip', ownerId, itemId }); playSfx('select') },
     unequip: (ownerId, slot) => { setAutosaveAt(Date.now()); dispatch({ type: 'unequip', ownerId, slot }); playSfx('select') },
     toggleTeam: (id) => { playSfx('select'); dispatch({ type: 'toggle-team', id }) },
-    setTeam: (team) => dispatch({ type: 'set-team', team }),
+    applyTeamCode: (code) => {
+      try {
+        const safe = parseTeamCode(JSON.stringify(code))
+        if (safe.jokerPersonaId) return 'Persona assignment is not available yet.'
+        const wallet = applyTeamEquipment(stateRef.current.wallet, safe)
+        dispatch({ type: 'set-team-and-wallet', team: safe.team, wallet })
+        return null
+      } catch (error) { return error instanceof Error ? error.message : 'Could not apply team.' }
+    },
+    saveTeamPreset: (name, code) => dispatch({ type: 'save-team-preset', preset: { name, code } }),
+    deleteTeamPreset: (name) => dispatch({ type: 'delete-team-preset', name }),
     setMode: (mode) => dispatch({ type: 'set-mode', mode }),
     setDifficulty: (difficulty) => dispatch({ type: 'set-difficulty', difficulty }),
     setBossId: (bossId) => dispatch({ type: 'set-boss', bossId }),
@@ -372,7 +386,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const progress: SaveProgress = {
         wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
-        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
+        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium, teamPresets: stateRef.current.teamPresets,
       }
       const settings = packSettings(stateRef.current)
       setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings, stateRef.current.bestiary), index, Date.now()) : current))

@@ -14,25 +14,28 @@ import { SpeedControl } from '../battle/SpeedControl'
 import { SaveSlots } from './SaveSlots'
 import { InstallButton } from './InstallButton'
 import { encodeTeamCode, parseTeamCode } from '../../lib/teamCode'
+import { MAX_TEAM_PRESETS } from '../../lib/teamPresets'
 
 export function HomeScreen() {
   const {
-    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, setTeam, startBattle, wave,
+    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, applyTeamCode, teamPresets, saveTeamPreset, deleteTeamPreset, startBattle, wave,
     setScreen, startTutorial, prefs,
   } = useSession()
   const finePointer = useFinePointer()
   const [teamCode, setTeamCode] = useState('')
   const [teamCodeMessage, setTeamCodeMessage] = useState('')
+  const [presetName, setPresetName] = useState('')
+
+  function currentTeamCode() {
+    const loadouts = Object.fromEntries(team.filter((id) => wallet.loadouts[id]).map((id) => [id, wallet.loadouts[id]]))
+    return parseTeamCode(encodeTeamCode(team, loadouts))
+  }
 
   function importTeam() {
     try {
       const code = parseTeamCode(teamCode)
-      if (Object.values(code.loadouts).some((loadout) => Object.keys(loadout).length)) {
-        setTeamCodeMessage('This code includes equipment. Import a party-only code here; equipment presets are coming next.')
-        return
-      }
-      setTeam(code.team)
-      setTeamCodeMessage('Party imported. Your saved equipment is unchanged.')
+      const error = applyTeamCode(code)
+      setTeamCodeMessage(error ?? 'Team imported. Owned equipment has been assigned.')
     } catch (error) { setTeamCodeMessage(error instanceof Error ? error.message : 'Invalid team code.') }
   }
 
@@ -124,14 +127,24 @@ export function HomeScreen() {
       </section>
 
       <section className="home-team" aria-label="Team code">
-        <h2>Party code</h2>
-        <p>Share four roster IDs. Equipment and earned progress stay in your save.</p>
+        <h2>Team presets and code</h2>
+        <p>Codes contain roster and equipment IDs only. Import requires you to own the equipment.</p>
         <label htmlFor="team-code">Code</label>
         <textarea id="team-code" value={teamCode} onChange={(event) => setTeamCode(event.target.value)} rows={3} />
         <div>
-          <button type="button" className="ghost-btn" disabled={team.length !== 4} onClick={() => { setTeamCode(encodeTeamCode(team)); setTeamCodeMessage('Party code ready to copy.') }}>Create code</button>
+          <button type="button" className="ghost-btn" disabled={team.length !== 4} onClick={() => { setTeamCode(JSON.stringify(currentTeamCode())); setTeamCodeMessage('Team code ready to copy.') }}>Create code</button>
           <button type="button" className="ghost-btn" onClick={importTeam}>Import code</button>
         </div>
+        <label htmlFor="preset-name">Preset name</label>
+        <input id="preset-name" maxLength={32} value={presetName} onChange={(event) => setPresetName(event.target.value)} />
+        <button type="button" className="ghost-btn" disabled={team.length !== 4 || !presetName.trim() || (teamPresets.length >= MAX_TEAM_PRESETS && !teamPresets.some((preset) => preset.name === presetName.trim()))} onClick={() => { saveTeamPreset(presetName.trim(), currentTeamCode()); setTeamCodeMessage('Preset saved with your game data.') }}>Save preset</button>
+        <ul>
+          {teamPresets.map((preset) => <li key={preset.name}>
+            <span>{preset.name}</span>{' '}
+            <button type="button" className="ghost-btn" onClick={() => setTeamCodeMessage(applyTeamCode(preset.code) ?? `Loaded ${preset.name}.`)}>Load</button>{' '}
+            <button type="button" className="ghost-btn" onClick={() => deleteTeamPreset(preset.name)}>Delete</button>
+          </li>)}
+        </ul>
         <p role="status">{teamCodeMessage}</p>
       </section>
 

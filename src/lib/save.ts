@@ -5,9 +5,10 @@ import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } f
 import { emptyBestiary, normalizeBestiary, type Bestiary } from './bestiary'
 import { defaultPrefs, normalizePrefs, type GamePrefs } from './prefs'
 import { normalizeTheme, type ThemeId } from './theme'
+import { normalizeTeamPresets, type TeamPreset } from './teamPresets'
 
 /** Current on-disk save schema. Bump only with a migration in `MIGRATIONS`. */
-export const SAVE_SCHEMA_VERSION = 5
+export const SAVE_SCHEMA_VERSION = 6
 export type SaveSchemaVersion = typeof SAVE_SCHEMA_VERSION
 
 export const SAVE_KEY = 'one-more:save'
@@ -46,6 +47,7 @@ export interface SaveProgress {
   personaXp: Record<string, PersonaProgress>
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
+  teamPresets: TeamPreset[]
 }
 
 export interface SaveSlot {
@@ -138,6 +140,8 @@ const MIGRATIONS: Record<number, (raw: Loose) => Loose> = {
       },
     }
   },
+  // Schema 6 adds named, validated team presets to progress and save slots.
+  5: (raw) => ({ ...raw, schemaVersion: 6 }),
 }
 
 export function defaultProgress(): SaveProgress {
@@ -151,6 +155,7 @@ export function defaultProgress(): SaveProgress {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    teamPresets: [],
   }
 }
 
@@ -177,6 +182,7 @@ function cloneProgress(progress: SaveProgress): SaveProgress {
     personaXp: structuredClone(progress.personaXp ?? {}),
     thiefXp: structuredClone(progress.thiefXp ?? {}),
     compendium: [...progress.compendium],
+    teamPresets: structuredClone(progress.teamPresets ?? []),
   }
 }
 
@@ -197,6 +203,7 @@ export function normalizeProgress(value: unknown): SaveProgress {
     personaXp: normalizePersonaXp(raw.personaXp),
     thiefXp: normalizeThiefXp(raw.thiefXp),
     compendium: Array.isArray(raw.compendium) ? raw.compendium.filter((id): id is string => typeof id === 'string') : [],
+    teamPresets: normalizeTeamPresets(raw.teamPresets),
   }
 }
 
@@ -346,7 +353,22 @@ function verifyChecksum(raw: Loose, version: number) {
   const checksum = raw.checksum
   if (typeof checksum !== 'string' || !/^[0-9a-f]{8}$/.test(checksum)) throw new SaveError('Save checksum is missing.')
   const body = version === SAVE_SCHEMA_VERSION ? documentBody(raw) : legacyChecksumBody(raw, version)
-  if (fnv1a(canonicalize(body)) !== checksum) throw new SaveError('Save checksum does not match.')
+  if (fnv1a(canonicalize(body)) === checksum) return
+  // Older exports did not have the teamPresets field in any progress snapshot.
+  if (version < SAVE_SCHEMA_VERSION && fnv1a(canonicalize(stripTeamPresets(body))) === checksum) return
+  throw new SaveError('Save checksum does not match.')
+}
+
+function stripTeamPresets<T>(body: T): T {
+  const copy = structuredClone(body) as Loose
+  const strip = (slot: unknown) => {
+    const progress = asLoose(asLoose(slot)?.progress)
+    if (progress) delete progress.teamPresets
+  }
+  strip({ progress: copy.progress })
+  if (Array.isArray(copy.slots)) copy.slots.forEach(strip)
+  strip(copy.autosave)
+  return copy as T
 }
 
 /** Body hashed by an older schema before `MIGRATIONS` runs. */
@@ -374,6 +396,12 @@ function legacyChecksumBody(raw: Loose, version: number) {
       wave: progress.wave,
     }
     return { schemaVersion: 4, settings: normalizeSettings(raw.settings), progress: p4, slots, autosave, bestiary: normalizeBestiary(raw.bestiary) }
+  }
+  if (version === 5) {
+    return stripTeamPresets({
+      schemaVersion: 5, settings: normalizeSettings(raw.settings), progress,
+      slots, autosave, bestiary: normalizeBestiary(raw.bestiary),
+    })
   }
   throw new SaveError(`No checksum rules for save schema ${version}.`)
 }

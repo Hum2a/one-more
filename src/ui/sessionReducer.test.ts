@@ -15,6 +15,7 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     mode: 'quick',
     difficulty: 'normal',
     team: ['joker', 'skull', 'panther', 'mona'],
+    teamPresets: [],
     battle: null,
     wave: 1,
     menu: 'skills',
@@ -66,6 +67,7 @@ describe('session reducer', () => {
         personaXp: {},
         thiefXp: {},
         compendium: [],
+        teamPresets: [],
       },
       settings: { ...defaultSettings(), theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings(), telemetryOptIn: true },
     }).state

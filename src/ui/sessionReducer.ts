@@ -8,6 +8,7 @@ import { TUTORIAL_ENEMIES, TUTORIAL_PARTY, TUTORIAL_SEED, tipForEvents, type Tip
 import { defaultPrefs, normalizePrefs, type GamePrefs } from '../lib/prefs'
 import { loadTheme, type ThemeId } from '../lib/theme'
 import type { SaveProgress, SaveSettings } from '../lib/save'
+import { normalizeTeamPresets, type TeamPreset } from '../lib/teamPresets'
 import { readSpeeds, type BattleSpeed, type SpeedByMode } from '../lib/battleSpeed'
 import { recordStep, startRecord, type BattleRecord, type BattleSetup } from '../lib/battleLog'
 import { canGoBack, confirmCopy, emptyMenu, goBack as popMenu, pushMenu, remember, resetMenu, riskyKind, type ConfirmPrompt } from '../lib/menuStack'
@@ -33,6 +34,7 @@ export interface SessionState {
   mode: Mode
   difficulty: Difficulty
   team: string[]
+  teamPresets: TeamPreset[]
   battle: BattleState | null
   wave: number
   menu: Menu
@@ -67,7 +69,9 @@ export type SessionAction =
   | { type: 'set-mode'; mode: Mode }
   | { type: 'set-difficulty'; difficulty: Difficulty }
   | { type: 'toggle-team'; id: string }
-  | { type: 'set-team'; team: string[] }
+  | { type: 'set-team-and-wallet'; team: string[]; wallet: Wallet }
+  | { type: 'save-team-preset'; preset: TeamPreset }
+  | { type: 'delete-team-preset'; name: string }
   | { type: 'set-boss'; bossId: 'satan' | 'satanael' }
   | { type: 'set-theme'; theme: ThemeId }
   | { type: 'set-muted'; muted: boolean }
@@ -128,6 +132,7 @@ export function initialSession(): SessionState {
     mode: 'quick',
     difficulty: 'normal',
     team: ['joker', 'skull', 'panther', 'mona'],
+    teamPresets: [],
     battle: null,
     wave: 1,
     menu: 'main',
@@ -265,8 +270,12 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         : state.team.length < 4 ? [...state.team, action.id] : state.team
       return { state: { ...state, team }, events: [] }
     }
-    case 'set-team':
-      return { state: { ...state, team: [...action.team] }, events: [] }
+    case 'set-team-and-wallet':
+      return { state: { ...state, team: [...action.team], wallet: action.wallet }, events: [] }
+    case 'save-team-preset':
+      return { state: { ...state, teamPresets: normalizeTeamPresets([...state.teamPresets.filter((preset) => preset.name !== action.preset.name), action.preset]) }, events: [] }
+    case 'delete-team-preset':
+      return { state: { ...state, teamPresets: state.teamPresets.filter((preset) => preset.name !== action.name) }, events: [] }
     case 'set-boss':
       return { state: { ...state, bossId: action.bossId }, events: [] }
     case 'set-theme':
@@ -451,6 +460,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           ...state,
           wallet: action.progress.wallet,
           team: action.progress.team,
+          teamPresets: action.progress.teamPresets ?? [],
           mode: action.progress.mode,
           difficulty: action.progress.difficulty,
           bossId: action.progress.bossId,
