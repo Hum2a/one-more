@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { P5ArtImage } from '../../components/P5ArtImage'
 import { HomeBackdrop } from '../../components/combat'
-import { COMPENDIUM_IDS, compendiumCompletion, compendiumEntry, recallCost } from '../../lib/compendium'
+import { COMPENDIUM_IDS, compendiumCompletion, compendiumEntry, recallCost, canRecall } from '../../lib/compendium'
 import { resolvePersonaArt } from '../../lib/p5Art'
 import { useSession } from '../../ui/SessionProvider'
 
@@ -15,7 +15,7 @@ export function CompendiumScreen() {
   const completion = compendiumCompletion(compendium)
   const query = filter.trim().toLocaleLowerCase()
   const entries = COMPENDIUM_IDS.map((id) => compendiumEntry(id, compendium, stock)).filter((entry) => entry !== null)
-    .filter((entry) => (!ownedOnly || entry.owned) && (!query || [entry.persona.name, entry.persona.role,
+    .filter((entry) => (!ownedOnly || entry.owned) && (!query || [entry.persona.name, entry.persona.role, entry.arcana ?? '',
       ...Object.keys(entry.persona.affinities), ...entry.persona.skills.map((id) => SKILLS[id]?.name ?? id)]
       .some((value) => value.toLocaleLowerCase().includes(query))))
   const detail = selected ? compendiumEntry(selected, compendium, stock) : null
@@ -28,7 +28,7 @@ export function CompendiumScreen() {
       <h1>COMPENDIUM</h1>
       <p className="tagline">{completion.owned} of {completion.total} entries recruited.</p>
     </header>
-    <label className="codex-search">Filter by name, role, affinity or skill
+    <label className="codex-search">Filter by name, arcana, affinity or skill
       <input value={filter} onChange={(event) => setFilter(event.target.value)} type="search" />
     </label>
     <label className="setting-check"><input type="checkbox" checked={ownedOnly} onChange={(event) => setOwnedOnly(event.target.checked)} /> Owned only</label>
@@ -45,11 +45,11 @@ export function CompendiumScreen() {
           <h2>{detail.owned || seenPersonas.includes(detail.persona.id) ? detail.persona.name : 'Unknown Persona'}</h2>
           {detail.owned && <>
             <P5ArtImage src={resolvePersonaArt(detail.persona.name)} alt={detail.persona.name} className="compendium-art" />
-            <p>{detail.persona.role} · {detail.source}</p>
+            <p>{detail.arcana} · {detail.persona.role} · {detail.source}</p>
             <p>Stats: {Object.entries(detail.persona.stats).map(([key, value]) => `${key.toUpperCase()} ${value}`).join(' · ')}</p>
             <p>Affinities: {Object.entries(detail.persona.affinities).map(([key, value]) => `${ELEMENT_LABEL[key as keyof typeof ELEMENT_LABEL]} ${value}`).join(' · ') || 'None'}</p>
             <p>Skills: {detail.persona.skills.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>
-            {recallCost(detail.persona.id) !== null && <button type="button" className="ghost-btn" disabled={detail.inStock || recruited.length >= 8 || wallet.yen < (recallCost(detail.persona.id) ?? Infinity)} onClick={() => recallPersona(detail.persona.id)}>
+            {recallCost(detail.persona.id) !== null && <button type="button" className="ghost-btn" disabled={!canRecall(detail.persona.id, compendium, recruited, wallet.yen)} onClick={() => recallPersona(detail.persona.id)}>
               {detail.inStock ? 'In stock' : `Recall for ¥${(recallCost(detail.persona.id) ?? 0).toLocaleString()}`}
             </button>}
           </>}

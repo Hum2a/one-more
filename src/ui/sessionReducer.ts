@@ -1,5 +1,5 @@
 import { QUICK_SHADOW_POOL, SHADOW_BY_ID, WAVE_TIERS } from '../game/data'
-import { recallCost } from '../lib/compendium'
+import { recallCost, canRecall } from '../lib/compendium'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
 import type { EquipSlot } from '../game/data'
@@ -339,9 +339,9 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'recall-persona': {
       const shadow = SHADOW_BY_ID[action.shadowId]
       const cost = shadow ? recallCost(shadow.id) : null
-      if (!shadow || cost === null || !state.compendium.includes(shadow.id) || state.recruited.some((card) => card.shadowId === shadow.id) || state.recruited.length >= 8 || state.wallet.yen < cost) return { state, events: [] }
+      if (!shadow || cost === null || !canRecall(shadow.id, state.compendium, state.recruited, state.wallet.yen) || state.screen === 'battle' || state.screen === 'preview') return { state, events: [] }
       const card = { shadowId: shadow.id, shadowName: shadow.name, skillId: shadow.skills[0], ownerDefId: 'joker' }
-      return { state: { ...state, wallet: { ...state.wallet, yen: state.wallet.yen - cost }, recruited: [...state.recruited, card] }, events: [] }
+      return { state: { ...state, wallet: { ...state.wallet, yen: state.wallet.yen - cost }, recruited: [...state.recruited.filter((entry) => entry.shadowId !== shadow.id), card] }, events: [] }
     }
     case 'start-battle': {
       const enemyIds = enemyIdsFor(state, action.mode, action.wave, action.seed)

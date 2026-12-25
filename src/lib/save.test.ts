@@ -175,6 +175,8 @@ describe('save format', () => {
     const withStock = withLiveState(migrated, { ...migrated.progress, compendium: ['slime'], seenPersonas: ['slime', 'celestine'], recruited: [{ shadowId: 'slime', shadowName: 'Slime', skillId: 'lunge', ownerDefId: 'joker' }] }, migrated.settings)
     expect(importSave(exportSave(withStock)).progress.recruited[0].shadowId).toBe('slime')
     expect(importSave(exportSave(withStock)).progress.seenPersonas).toEqual(['slime', 'celestine'])
+    const lent = withLiveState(migrated, { ...withStock.progress, recruited: [{ ...withStock.progress.recruited[0], ownerDefId: 'skull' }] }, migrated.settings)
+    expect(importSave(exportSave(lent)).progress.recruited[0].ownerDefId).toBe('skull')
   })
 
   it('migrates a schema 2 document and defaults telemetry off', () => {

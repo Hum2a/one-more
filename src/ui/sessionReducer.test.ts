@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBattle, normalizeWallet } from '../engine'
+import { SHADOW_BY_ID } from '../game/data'
 import { defaultAudioSettings } from '../lib/audioSettings'
 import { emptyBestiary } from '../lib/bestiary'
 import { TUTORIAL_ENEMIES, TUTORIAL_SEED } from '../lib/codex'
@@ -55,6 +56,16 @@ describe('session reducer', () => {
     expect(sessionReducer(recalled, { type: 'recall-persona', shadowId: 'slime' }).state).toBe(recalled)
     expect(sessionReducer(owned, { type: 'recall-persona', shadowId: 'jack-frost' }).state).toBe(owned)
     expect(sessionReducer(session({ ...owned, wallet: normalizeWallet({ yen: 0 }) }), { type: 'recall-persona', shadowId: 'slime' }).state.wallet.yen).toBe(0)
+  })
+  it('counts Arsene towards the eight-slot limit, not cards lent to other thieves', () => {
+    const ids = ['slime', 'jack-frost', 'mothman', 'diego', 'black-frost', 'lucy', 'cendrillon']
+    const recruited = ids.map((id) => ({ shadowId: id, shadowName: SHADOW_BY_ID[id].name, skillId: SHADOW_BY_ID[id].skills[0], ownerDefId: 'joker' }))
+    const full = session({ compendium: ['quetzalcoatl'], recruited, wallet: normalizeWallet({ yen: 99999 }) })
+    expect(sessionReducer(full, { type: 'recall-persona', shadowId: 'quetzalcoatl' }).state).toBe(full)
+    const withLentCard = session({ ...full, recruited: recruited.map((card, index) => index === 0 ? { ...card, ownerDefId: 'skull' } : card) })
+    const recalled = sessionReducer(withLentCard, { type: 'recall-persona', shadowId: 'quetzalcoatl' }).state
+    expect(recalled.recruited.filter((card) => card.ownerDefId === 'joker')).toHaveLength(7)
+    expect(recalled.recruited.find((card) => card.shadowId === 'slime')?.ownerDefId).toBe('skull')
   })
   it('records encountered Persona species and carries recalled stock into battle', () => {
     const owned = session({ compendium: ['slime'], seenPersonas: [] })

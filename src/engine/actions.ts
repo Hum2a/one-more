@@ -1,4 +1,5 @@
 import { CONSUMABLES, ITEM_BY_ID, ITEMS, SKILLS, UNIT_BY_ID, type Skill } from '../game/data'
+import { PERSONA_STOCK_LIMIT } from '../game/compendium-data'
 import { TALK_PROMPTS } from '../game/talk'
 import { ailmentBlocksSkills, forcedAilmentAction } from './ailments'
 import { analyzeTarget } from './affinity'
@@ -28,7 +29,7 @@ function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combata
   const owner = state.party.find((member) => member.defId === 'joker' && member.hp > 0) ?? actor
   const candidates = target.skills.filter((skillId) => !owner.skills.includes(skillId) && SKILLS[skillId]?.kind !== 'charge')
   const joker = state.party.find((member) => member.defId === 'joker')
-  if (joker?.personaStock && joker.personaStock.length < 8 && !joker.personaStock.some((persona) => persona.id === target.defId) && !state.recruited.some((card) => card.shadowId === target.defId)) {
+  if (joker?.personaStock && joker.personaStock.length < PERSONA_STOCK_LIMIT && !joker.personaStock.some((persona) => persona.id === target.defId) && !state.recruited.some((card) => card.shadowId === target.defId)) {
     const skillId = candidates[0] ?? target.skills[0]
     joker.personaStock.push(personaFromShadow(UNIT_BY_ID[target.defId]))
     state.recruited.push({ shadowId: target.defId, shadowName: target.name, skillId, ownerDefId: 'joker' })
@@ -36,7 +37,7 @@ function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combata
     pushLog(state, events, { kind: 'negotiate', text: `${target.name} joins Joker's Persona stock! Switch to it from the Persona menu.`, targetUid: target.uid })
     return
   }
-  if (candidates.length && !state.recruited.some((card) => card.shadowId === target.defId)) {
+  if (owner.defId !== 'joker' && candidates.length && !state.recruited.some((card) => card.shadowId === target.defId)) {
     const skillId = candidates[Math.floor(rng(state) * candidates.length)]
     owner.skills.push(skillId)
     owner.bonusSkills.push(skillId)
@@ -47,7 +48,7 @@ function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combata
   }
   const yen = demandYen(state, target)
   state.stats.yenEarned += yen
-  pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power, so it leaves ¥${formatYen(yen)} instead.`, targetUid: target.uid, amount: yen })
+  pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power or the stock is full, so it leaves ¥${formatYen(yen)} instead.`, targetUid: target.uid, amount: yen })
 }
 
 export function applyAction(input: BattleState, action: Action): { state: BattleState; events: BattleEvent[] } {

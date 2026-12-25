@@ -5,6 +5,7 @@ import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } f
 import { emptyBestiary, normalizeBestiary, type Bestiary } from './bestiary'
 import { normalizeCompendium } from './compendium'
 import { SHADOW_BY_ID } from '../game/data'
+import { PERSONA_STOCK_LIMIT } from '../game/compendium-data'
 import type { BattleState } from '../engine'
 import { defaultPrefs, normalizePrefs, type GamePrefs } from './prefs'
 import { normalizeTheme, type ThemeId } from './theme'
@@ -215,14 +216,17 @@ export function normalizeProgress(value: unknown): SaveProgress {
 function normalizeRecruited(value: unknown): BattleState['recruited'] {
   if (!Array.isArray(value)) return []
   const seen = new Set<string>()
+  let jokerCards = 0
   return value.flatMap((entry) => {
     if (!entry || typeof entry !== 'object') return []
     const card = entry as Partial<BattleState['recruited'][number]>
     const shadow = typeof card.shadowId === 'string' ? SHADOW_BY_ID[card.shadowId] : null
-    if (!shadow || seen.has(shadow.id) || typeof card.skillId !== 'string' || !shadow.skills.includes(card.skillId)) return []
+    if (!shadow || shadow.boss || seen.has(shadow.id) || !card.ownerDefId || !PARTY_IDS.has(card.ownerDefId) || typeof card.skillId !== 'string' || !shadow.skills.includes(card.skillId)) return []
+    if (card.ownerDefId === 'joker' && jokerCards >= PERSONA_STOCK_LIMIT - 1) return []
+    if (card.ownerDefId === 'joker') jokerCards++
     seen.add(shadow.id)
-    return [{ shadowId: shadow.id, shadowName: shadow.name, skillId: card.skillId, ownerDefId: 'joker' }]
-  }).slice(0, 7)
+    return [{ shadowId: shadow.id, shadowName: shadow.name, skillId: card.skillId, ownerDefId: card.ownerDefId }]
+  })
 }
 
 function normalizePersonaXp(value: unknown): Record<string, PersonaProgress> {

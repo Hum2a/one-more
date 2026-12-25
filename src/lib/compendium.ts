@@ -1,5 +1,15 @@
 import { JOKER_PERSONAS, PERSONA_BY_ID, SHADOW_BY_ID, SHADOWS } from '../game/data'
 import { personaFromShadow } from '../engine/combatants'
+import { arcanaOf, RECALL_PRICING, PERSONA_STOCK_LIMIT } from '../game/compendium-data'
+import type { BattleState } from '../engine'
+
+export function stockSize(cards: BattleState['recruited']): number {
+  return 1 + cards.filter((card) => card.ownerDefId === 'joker').length
+}
+export function canRecall(id: string, owned: readonly string[], cards: BattleState['recruited'], yen: number): boolean {
+  const cost = recallCost(id)
+  return cost !== null && owned.includes(id) && !cards.some((card) => card.shadowId === id && card.ownerDefId === 'joker') && stockSize(cards) < PERSONA_STOCK_LIMIT && yen >= cost
+}
 
 /** The roster is limited to entries backed by the validated, package-mapped Persona table. */
 export const COMPENDIUM_IDS = [...new Set([...JOKER_PERSONAS.map((persona) => persona.id), ...SHADOWS.filter((shadow) => !shadow.boss).map((shadow) => shadow.id)])]
@@ -19,6 +29,7 @@ export function compendiumEntry(id: string, owned: readonly string[], stock: rea
   if (!persona) return null
   return {
     persona,
+    arcana: arcanaOf(id),
     owned: id === 'arsene' || owned.includes(id),
     inStock: stock.includes(id),
     source: SHADOW_BY_ID[id] ? 'Negotiation' : 'Initial stock',
@@ -29,5 +40,5 @@ export function compendiumEntry(id: string, owned: readonly string[], stock: rea
 export function recallCost(id: string): number | null {
   const persona = SHADOW_BY_ID[id] && !SHADOW_BY_ID[id].boss ? personaFromShadow(SHADOW_BY_ID[id]) : PERSONA_BY_ID[id]
   if (!persona || !SHADOW_BY_ID[id] || SHADOW_BY_ID[id].boss) return null
-  return Math.max(100, Math.round(Object.values(persona.stats).reduce((sum, value) => sum + value, 0) * 12 / 100) * 100)
+  return Math.max(RECALL_PRICING.minimum, Math.round(Object.values(persona.stats).reduce((sum, value) => sum + value, 0) * RECALL_PRICING.perStat / RECALL_PRICING.roundTo) * RECALL_PRICING.roundTo)
 }

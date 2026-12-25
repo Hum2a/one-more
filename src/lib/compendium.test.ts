@@ -19,3 +19,10 @@ describe('compendium registry', () => {
     expect(recallCost('unknown')).toBeNull()
   })
 })
+
+describe('arcana and stock rules', () => {
+  it('assigns every registered Persona a recognized arcana and excludes bosses', () => {
+    expect(COMPENDIUM_IDS.every((id) => !!compendiumEntry(id, [], [])?.arcana)).toBe(true)
+    expect(COMPENDIUM_IDS).not.toContain('satan')
+  })
+})
