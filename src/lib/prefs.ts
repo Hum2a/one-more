@@ -2,6 +2,7 @@ import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } f
 import { normalizeTheme, type ThemeId } from './theme'
 import { TIP_IDS } from './codex'
 import { normalizeBindings, type Keybindings } from './keybindings'
+import { normalizeGamepadBindings, type GamepadBindings } from './gamepad'
 
 export const TEXT_SIZES = ['normal', 'large'] as const
 export type TextSize = (typeof TEXT_SIZES)[number]
@@ -23,6 +24,7 @@ export interface GamePrefs {
   tutorialDone: boolean
   tipsSeen: string[]
   keybindings: Keybindings
+  gamepadBindings: GamepadBindings
 }
 
 export function defaultPrefs(): GamePrefs {
@@ -37,6 +39,7 @@ export function defaultPrefs(): GamePrefs {
     tutorialDone: false,
     tipsSeen: [],
     keybindings: normalizeBindings(null),
+    gamepadBindings: normalizeGamepadBindings(null),
   }
 }
 
@@ -67,6 +70,7 @@ export function normalizePrefs(value: unknown): GamePrefs {
     tutorialDone: flag(raw.tutorialDone, fallback.tutorialDone),
     tipsSeen: [...new Set(tipsSeen)],
     keybindings: normalizeBindings(raw.keybindings),
+    gamepadBindings: normalizeGamepadBindings(raw.gamepadBindings),
   }
 }
 

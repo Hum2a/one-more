@@ -11,6 +11,8 @@ import { KeyHint } from '../../lib/useKeyboard'
 import { useSession } from '../../ui/SessionProvider'
 import { SaveSlots } from '../home/SaveSlots'
 import { BINDING_ACTIONS, DEFAULT_BINDINGS, bindingError, type BindingAction } from '../../lib/keybindings'
+import { DEFAULT_GAMEPAD_BINDINGS, GAMEPAD_PROMPTS, gamepadBindingError } from '../../lib/gamepad'
+import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
 
 const BUS_LABEL: Record<AudioBus, string> = {
   master: 'Master',
@@ -29,6 +31,8 @@ export function SettingsScreen() {
   const [resetArmed, setResetArmed] = useState(false)
   const [capturing, setCapturing] = useState<BindingAction | null>(null)
   const [bindingNotice, setBindingNotice] = useState('')
+  const [gamepadNotice, setGamepadNotice] = useState('')
+  const [haptics, setHaptics] = useState(() => readJuiceSettings().haptics)
   useEffect(() => subscribeAudioSettings((next) => setAudio(next)), [])
 
   return (
@@ -114,6 +118,32 @@ export function SettingsScreen() {
         ))}
         <p role="status" aria-live="polite" className="save-note">{bindingNotice}</p>
         <button type="button" className="ghost-btn" onClick={() => { setPrefs({ keybindings: { ...DEFAULT_BINDINGS } }); setCapturing(null); setBindingNotice('Keyboard controls reset.') }}>Reset keyboard controls</button>
+      </section>
+
+      <section aria-labelledby="controller-heading">
+        <h2 id="controller-heading">Controller</h2>
+        <p className="save-note">Any standard gamepad can navigate menus and battle. Directional pad and left stick navigate; buttons use the assignments below. Connect or disconnect at any time.</p>
+        {BINDING_ACTIONS.map((action) => (
+          <label className="setting-row" key={action}>
+            {action.replaceAll('-', ' ')}
+            <select value={prefs.gamepadBindings[action]} onChange={(event) => {
+              const button = Number(event.target.value)
+              const error = gamepadBindingError(prefs.gamepadBindings, action, button)
+              if (error) { setGamepadNotice(error); return }
+              setPrefs({ gamepadBindings: { ...prefs.gamepadBindings, [action]: button } })
+              setGamepadNotice(`${action.replaceAll('-', ' ')} controller button updated.`)
+            }}>
+              <option value={-1}>Unassigned</option>
+              {Object.entries(GAMEPAD_PROMPTS).map(([button, label]) => <option key={button} value={button}>{label}</option>)}
+            </select>
+          </label>
+        ))}
+        <p className="save-note" role="status" aria-live="polite">{gamepadNotice}</p>
+        <label className="setting-check"><input type="checkbox" checked={haptics} onChange={(event) => {
+          setHaptics(event.target.checked)
+          writeJuiceSettings({ ...readJuiceSettings(), haptics: event.target.checked })
+        }} />Vibration on hits and critical attacks</label>
+        <button type="button" className="ghost-btn" onClick={() => { setPrefs({ gamepadBindings: { ...DEFAULT_GAMEPAD_BINDINGS } }); setGamepadNotice('Controller buttons reset.') }}>Reset controller buttons</button>
       </section>
 
       <section aria-labelledby="display-heading">
