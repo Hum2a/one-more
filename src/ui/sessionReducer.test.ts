@@ -326,3 +326,10 @@ describe('bestiary and tutorial in the session', () => {
     expect(reset.prefs.tipsSeen).toEqual([])
   })
 })
+
+it('presents Showtime events as neutral text instead of All-Out art', () => {
+  const events: BattleEvent[] = [{ kind: 'showtime', text: 'Skull & Panther — Crossfire!', actorUid: 'a', participantUids: ['a', 'b'] }]
+  expect(bannerFromEvents(events)).toBe('SKULL & PANTHER — CROSSFIRE!')
+  expect(animFromEvents(events, () => 1)?.kind).toBe('showtime')
+  expect(sfxForEvents(events)).toBeNull()
+})

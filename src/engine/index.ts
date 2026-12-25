@@ -42,3 +42,5 @@ export type {
 export { personaFromShadow } from './combatants'
 export { AUTO_STOP_LABEL, DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, recruitable } from './autoplay'
 export type { AutoConfig, AutoStopReason } from './autoplay'
+
+export { availableShowtimes } from './showtime'

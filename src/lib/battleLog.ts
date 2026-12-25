@@ -18,7 +18,7 @@ export const CATEGORY_LABEL: Record<LogCategory, string> = {
 
 const CATEGORY_BY_KIND: Record<BattleEvent['kind'], LogCategory> = {
   damage: 'damage', heal: 'damage', miss: 'damage', weak: 'damage', crit: 'damage', resist: 'damage', null: 'damage',
-  drain: 'damage', repel: 'damage', down: 'damage', 'all-out': 'damage', technical: 'damage', instant: 'damage',
+  drain: 'damage', repel: 'damage', down: 'damage', 'all-out': 'damage', showtime: 'damage', technical: 'damage', instant: 'damage',
   barrier: 'damage', counter: 'damage', gun: 'damage',
   buff: 'status', status: 'status', guard: 'status', item: 'status', charge: 'status', summon: 'status', switch: 'status',
   'one-more': 'pass', baton: 'pass',

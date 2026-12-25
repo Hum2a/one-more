@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { CONSUMABLES, ELEMENT_LABEL, SKILLS } from '../../game/data'
-import { escapeChance, living, skillCosts } from '../../engine'
+import { availableShowtimes, escapeChance, living, skillCosts } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { COMMAND_HINT } from '../../lib/keyboard'
 import { KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
@@ -80,6 +80,7 @@ export function CommandMenu({ playerTurn }: { playerTurn: boolean }) {
           <button type="button" className="command" disabled={!playerTurn || escapeChance(battle) <= 0} data-kbd-item data-kbd-index={7} data-kbd-current={mark(7)} aria-current={mark(7)} data-kbd-command="escape" aria-keyshortcuts="8" onClick={() => requestAction({ type: 'escape' })}>
             Escape{escapeChance(battle) > 0 ? ` ${Math.round(escapeChance(battle) * 100)}%` : ''}<KeyHint>{COMMAND_HINT.escape}</KeyHint>
           </button>
+          {availableShowtimes(battle).map((pair, index) => <button key={pair.id} type="button" className="command primary" disabled={!playerTurn} data-kbd-item data-kbd-index={8 + index} data-kbd-current={mark(8 + index)} onClick={() => doAction({ type: 'showtime', pairId: pair.id })}>Showtime · {pair.title}</button>)}
         </div>
       )}
 

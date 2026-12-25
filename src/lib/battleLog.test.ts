@@ -55,7 +55,7 @@ describe('structured battle log', () => {
   })
 
   it('assigns every event kind a category', () => {
-    const kinds: BattleEvent['kind'][] = ['damage', 'heal', 'miss', 'weak', 'crit', 'resist', 'null', 'drain', 'repel', 'down', 'one-more', 'baton', 'holdup', 'all-out', 'buff', 'status', 'guard', 'item', 'info', 'win', 'lose', 'technical', 'negotiate', 'charge', 'summon', 'switch', 'escape', 'instant', 'barrier', 'counter', 'gun']
+    const kinds: BattleEvent['kind'][] = ['damage', 'heal', 'miss', 'weak', 'crit', 'resist', 'null', 'drain', 'repel', 'down', 'one-more', 'baton', 'holdup', 'all-out', 'showtime', 'buff', 'status', 'guard', 'item', 'info', 'win', 'lose', 'technical', 'negotiate', 'charge', 'summon', 'switch', 'escape', 'instant', 'barrier', 'counter', 'gun']
     for (const kind of kinds) expect(LOG_CATEGORIES).toContain(categoryOf(kind))
     expect(categoryOf('baton')).toBe('pass')
     expect(categoryOf('negotiate')).toBe('negotiation')

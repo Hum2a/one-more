@@ -3,7 +3,7 @@ import type { Sfx } from '../lib/audio'
 import { primaryCueForEvents } from '../lib/sfxCues'
 import type { Anim, Popup } from './types'
 
-const MAIN_KINDS = ['damage', 'weak', 'crit', 'technical', 'resist', 'heal', 'buff', 'status', 'instant', 'barrier', 'counter', 'gun', 'switch', 'charge', 'all-out']
+const MAIN_KINDS = ['damage', 'weak', 'crit', 'technical', 'resist', 'heal', 'buff', 'status', 'instant', 'barrier', 'counter', 'gun', 'switch', 'charge', 'all-out', 'showtime']
 
 const CUE_TO_SFX: Record<string, Sfx> = {
   'sfx.win': 'win', 'sfx.lose': 'lose', 'sfx.all-out': 'all-out', 'sfx.instant': 'instant',
@@ -55,9 +55,10 @@ export function animFromEvents(events: BattleEvent[], nextKey: () => number): An
 }
 
 export function bannerFromEvents(events: BattleEvent[]): string | null {
-  const big = events.find((e) => ['one-more', 'baton', 'holdup', 'all-out', 'negotiate', 'charge', 'telegraph', 'summon', 'level-up', 'learn'].includes(e.kind))
+  const big = events.find((e) => ['one-more', 'baton', 'holdup', 'all-out', 'showtime', 'negotiate', 'charge', 'telegraph', 'summon', 'level-up', 'learn'].includes(e.kind))
   if (!big) return null
   if (big.kind === 'one-more') return 'ONE MORE!'
+  if (big.kind === 'showtime') return big.text.toUpperCase()
   if (big.kind === 'baton') return 'BATON PASS!'
   if (big.kind === 'holdup') return 'HOLD UP!'
   if (big.kind === 'negotiate') return 'NEGOTIATION!'

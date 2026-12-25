@@ -1,3 +1,4 @@
+import { validateShowtimes } from '../engine/showtime'
 import { EXAMPLE_BOSSES, ITEM_BY_ID, ITEMS, PARTY, SHADOWS, SKILLS } from './data'
 import { AI_BY_SHADOW, BOSS_SCRIPTS, DEFAULT_AI } from './ai-data'
 import { GROWTH } from './growth'
@@ -5,7 +6,7 @@ import { REACTION_BRANCHES, TALK_PROMPTS } from './talk'
 import type { Personality } from './data'
 
 export function validateContent(): string[] {
-  const errors: string[] = []
+  const errors = validateShowtimes()
   const units = [...PARTY, ...SHADOWS, ...EXAMPLE_BOSSES]
   for (const unit of units) {
     for (const skillId of unit.skills) {

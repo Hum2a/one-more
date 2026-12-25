@@ -3,7 +3,7 @@ import type { BattleEvent } from '../engine'
 /** Every engine event kind, in one place so the cue table cannot drift. */
 export const BATTLE_EVENT_KINDS = [
   'damage', 'heal', 'miss', 'weak', 'crit', 'resist', 'null', 'drain', 'repel', 'down',
-  'one-more', 'baton', 'holdup', 'all-out', 'buff', 'status', 'guard', 'item', 'info',
+  'one-more', 'baton', 'holdup', 'all-out', 'showtime', 'buff', 'status', 'guard', 'item', 'info',
   'win', 'lose', 'technical', 'negotiate', 'charge', 'summon', 'switch', 'escape',
   'instant', 'barrier', 'counter', 'gun',
 ] as const satisfies readonly BattleEvent['kind'][]
@@ -43,6 +43,7 @@ export const EVENT_CUES: Record<BattleEventKind, EventCuePlan> = {
   'one-more': { cue: 'silent', cooldownMs: 0 },
   baton: { cue: 'sfx.baton', ...LIGHT },
   holdup: { cue: 'sfx.holdup', ...LIGHT },
+  showtime: { cue: 'silent', cooldownMs: 0 },
   'all-out': { cue: 'sfx.all-out', cooldownMs: 120, duck: true },
   buff: { cue: 'sfx.buff', ...LIGHT },
   status: { cue: 'sfx.status', ...LIGHT },
