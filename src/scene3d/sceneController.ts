@@ -1,5 +1,6 @@
 import { AmbientLight, BoxGeometry, Color, DoubleSide, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
 import { unitPosition, type ScenePresentation } from './presentation'
+import { cameraPose } from './cameraRig'
 
 /** Owns all GPU resources created by the 3D foundation. No battle state lives here. */
 export interface SceneController { update: (presentation: ScenePresentation) => void; dispose: () => void }
@@ -75,7 +76,12 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     const { width, height } = canvas.getBoundingClientRect()
     if (!width || !height) return
     camera.aspect = width / height
+    const pose = cameraPose(camera.aspect)
+    camera.fov = pose.fov
+    camera.position.set(0, pose.height, pose.distance)
+    camera.lookAt(0, pose.targetY, 0)
     camera.updateProjectionMatrix()
+    for (const mesh of unitMeshes.values()) mesh.quaternion.copy(camera.quaternion)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(width, height, false)
     invalidate()
