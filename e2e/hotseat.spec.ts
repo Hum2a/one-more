@@ -10,7 +10,8 @@ test('two people can pick teams and finish an offline match', async ({ page }) =
 
   await expect(page.getByRole('region', { name: 'Pass device for team selection' })).toBeVisible()
   await expect(page.locator('.hotseat-pick-grid')).toHaveCount(0)
-  await page.getByRole('button', { name: 'P2 Ready' }).click()
+  await page.getByRole('button', { name: 'P2 Ready' }).focus()
+  await page.keyboard.press('Enter')
   const p2 = page.getByRole('region', { name: 'P2 team selection' })
   for (let i = 4; i < 8; i++) await p2.locator('.hotseat-pick-grid button').nth(i).click()
   await p2.getByRole('button', { name: 'Start match' }).click()
@@ -19,8 +20,12 @@ test('two people can pick teams and finish an offline match', async ({ page }) =
     if (await page.getByRole('button', { name: 'Rematch' }).count()) break
     if (await page.getByRole('button', { name: /P[12] Ready/ }).count()) {
       await expect(page.locator('.hotseat-teams')).toHaveCount(0)
+      await expect(page.getByRole('region', { name: 'Local replays' })).toHaveCount(0)
       await page.getByRole('button', { name: /P[12] Ready/ }).click()
     } else {
+      const target = page.getByLabel('Target', { exact: true })
+      await expect(target).toBeVisible()
+      if (await target.locator('option').count() > 1) await target.selectOption({ index: 1 })
       await page.getByRole('button', { name: /^Attack / }).click()
     }
   }
