@@ -74,6 +74,7 @@ export const JUICE_PROFILES = {
 export type JuiceKind = keyof typeof JUICE_PROFILES
 
 export function prefersReducedMotion(media?: { matches: boolean } | null): boolean {
+  if (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduce') return true
   if (media) return media.matches
   if (typeof matchMedia !== 'function') return false
   return matchMedia('(prefers-reduced-motion: reduce)').matches

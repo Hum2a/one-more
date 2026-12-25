@@ -28,11 +28,11 @@
   text-transform: uppercase;
   pointer-events: none;
 }
-.affinity-tip .aff-weak { color: #ff5252; }
-.affinity-tip .aff-resist { color: var(--cyan); }
+.affinity-tip .aff-weak { color: var(--aff-weak, #ff5252); }
+.affinity-tip .aff-resist { color: var(--aff-resist, var(--cyan)); }
 .affinity-tip .aff-null,
 .affinity-tip .aff-drain,
-.affinity-tip .aff-repel { color: var(--highlight); }
+.affinity-tip .aff-repel { color: var(--aff-guard, var(--highlight)); }
 .affinity-tip .aff-neutral { color: #d9d4c8; }
 [data-theme='persona-4'] .affinity-tip {
   background: #111;

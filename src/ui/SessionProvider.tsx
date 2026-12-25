@@ -127,9 +127,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { writeSpeeds(state.speeds) }, [state.speeds])
   useEffect(() => {
     document.documentElement.dataset.textSize = state.prefs.textSize
+    document.documentElement.dataset.motion = state.prefs.motion
+    document.documentElement.dataset.contrast = state.prefs.highContrast ? 'high' : 'normal'
+    document.documentElement.dataset.readingFont = state.prefs.readingFont ? 'on' : 'off'
+    document.documentElement.dataset.colourPalette = state.prefs.colourPalette
     document.documentElement.dataset.quality = state.prefs.quality
     document.documentElement.dataset.fx = state.prefs.effectsOn ? 'on' : 'off'
-  }, [state.prefs.textSize, state.prefs.quality, state.prefs.effectsOn])
+  }, [state.prefs.textSize, state.prefs.motion, state.prefs.highContrast, state.prefs.readingFont, state.prefs.colourPalette, state.prefs.quality, state.prefs.effectsOn])
   useEffect(() => installAudioUnlock(), [])
   useEffect(() => subscribeAudioSettings(() => setAudioTick((tick) => tick + 1)), [])
   useEffect(() => {

@@ -207,6 +207,9 @@ export function BattleScreen() {
           : battle.pendingOneMore ? `One More. ${active.name} acts again, or pass the baton.`
           : playerTurn ? `${active.name}'s turn.` : `${active.name} is moving.`}
       </p>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="battle-announcement">
+        {battle.log.slice(-4).join(' ')}
+      </p>
       {sideLog ? <BattleLog variant="panel" /> : (
         <section className="log" aria-label="Recent log" tabIndex={0} ref={logRef}>
           {battle.log.map((line, i) => <p key={`${i}-${line}`}>{line}</p>)}

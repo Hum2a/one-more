@@ -3,7 +3,7 @@ import {
   applyAudioSettings, AUDIO_BUSES, defaultAudioSettings, getAudioSettings, setBusMuted, setBusVolume, subscribeAudioSettings,
   type AudioBus,
 } from '../../lib/audio'
-import { LANGUAGES, QUALITY_TIERS, TEXT_SIZES } from '../../lib/prefs'
+import { COLOUR_PALETTES, LANGUAGES, MOTION_SETTINGS, QUALITY_TIERS, TEXT_SIZES } from '../../lib/prefs'
 import { THEMES } from '../../lib/theme'
 import { BATTLE_SPEEDS, SPEED_LABEL } from '../../lib/battleSpeed'
 import { HomeBackdrop } from '../../components/combat'
@@ -100,7 +100,7 @@ export function SettingsScreen() {
         <label className="setting-row">
           Text size
           <select value={prefs.textSize} onChange={(event) => setPrefs({ textSize: event.target.value as typeof prefs.textSize })}>
-            {TEXT_SIZES.map((size) => <option key={size} value={size}>{size === 'large' ? 'Large' : 'Normal'}</option>)}
+            {TEXT_SIZES.map((size) => <option key={size} value={size}>{size === 'double' ? '200%' : size === 'large' ? 'Large' : 'Normal'}</option>)}
           </select>
         </label>
         <label className="setting-check">
@@ -125,7 +125,19 @@ export function SettingsScreen() {
 
       <section aria-labelledby="access-heading">
         <h2 id="access-heading">Accessibility</h2>
-        <p className="save-note">Colour-blind affinity badges use letters (W / R / N / P / D), not colour alone. Keyboard shortcuts are listed from Help (?). Reduced motion is honoured by the browser.</p>
+        <label className="setting-row">Motion
+          <select value={prefs.motion} onChange={(event) => setPrefs({ motion: event.target.value as typeof prefs.motion })}>
+            {MOTION_SETTINGS.map((option) => <option key={option} value={option}>{option === 'reduce' ? 'Reduce motion and flashes' : 'Follow device setting'}</option>)}
+          </select>
+        </label>
+        <label className="setting-check"><input type="checkbox" checked={prefs.highContrast} onChange={(event) => setPrefs({ highContrast: event.target.checked })} />High contrast</label>
+        <label className="setting-check"><input type="checkbox" checked={prefs.readingFont} onChange={(event) => setPrefs({ readingFont: event.target.checked })} />Reading font with wider spacing</label>
+        <label className="setting-row">Affinity palette
+          <select value={prefs.colourPalette} onChange={(event) => setPrefs({ colourPalette: event.target.value as typeof prefs.colourPalette })}>
+            {COLOUR_PALETTES.map((palette) => <option key={palette} value={palette}>{palette === 'standard' ? 'Standard' : palette === 'blue-amber' ? 'Blue and amber' : 'Rose and green'}</option>)}
+          </select>
+        </label>
+        <p className="save-note">Affinity badges also show letters and names, so colour is never the only signal. Keyboard shortcuts are listed from Help (?).</p>
       </section>
 
       <section aria-labelledby="learn-heading">
