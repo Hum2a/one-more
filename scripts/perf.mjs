@@ -190,14 +190,11 @@ async function targetedPerformance(browser) {
   const page = await browser.newPage({ viewport: { width: 430, height: 932 }, reducedMotion: 'no-preference' })
   await page.addInitScript(PROBE)
   try {
-    // The actual game engine with seed 2 has Pandora + two Lucy enemies.
-    // Mona's Magaru knocks down both Lucy; Down Shot knocks down Pandora.
-    await page.goto(`http://127.0.0.1:${PORT}/?perf=2`, { waitUntil: 'load' })
+    // The actual game engine with seed 25 has three wind-weak enemies.
+    // Mona's Magaru knocks down all three, reaching Hold Up via normal UI.
+    await page.goto(`http://127.0.0.1:${PORT}/?perf=25`, { waitUntil: 'load' })
     await page.locator('[data-kbd-command="persona"]').click()
     await page.locator('[data-choice-id="magaru"]').click()
-    await page.locator('[data-kbd-command="down-shot"]').click()
-    await page.locator('[data-unit-uid="enemy-pandora-0"]').click()
-    await page.locator('[data-kbd-layer="confirm"] button.primary').click()
     await page.waitForSelector('main.battle[data-phase="holdup"]')
     results.allOut = await frameWindow(page, async () => {
       await page.locator('[data-kbd-command="all-out"]').click()
@@ -205,8 +202,8 @@ async function targetedPerformance(browser) {
       await page.waitForSelector('.arena.all-out-rush', { state: 'detached' })
     })
     results.allOut.endingScene = await page.locator('.scene-host').getAttribute('data-scene')
-    results.allOut.seed = 2
-    results.allOut.actions = ['magaru', 'down-shot:enemy-pandora-0', 'all-out']
+    results.allOut.seed = 25
+    results.allOut.actions = ['magaru', 'all-out']
   } catch (error) {
     results.allOut = { error: String(error.message).slice(0, 400) }
   }
