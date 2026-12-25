@@ -19,6 +19,16 @@ const hello = (overrides: Record<string, unknown> = {}) =>
   })
 
 describe('MatchRoomCore authoritative server (MP 07 / #104)', () => {
+  it('rejects actions before both players are ready without changing state', () => {
+    const room = MatchRoomCore.create(config, 1000)
+    room.handleMessage('p1', hello(), 1000)
+    const before = room.getStateHash()
+    const result = room.handleMessage('p1', JSON.stringify({ type: 'forfeit', clientActionId: 'early' }), 1001)
+    expect(result[0]?.message).toMatchObject({ type: 'error', code: 'ILLEGAL_ACTION' })
+    expect(room.getLifecycle()).toBe('ready-check')
+    expect(room.getStateHash()).toBe(before)
+  })
+
   it('completes handshake and rejects version/content mismatches with 4409', () => {
     const room = MatchRoomCore.create(config, 1000)
     const badProto = room.handleMessage('p1', hello({ protocolVersion: 99 }), 1000)
@@ -84,6 +94,24 @@ describe('MatchRoomCore authoritative server (MP 07 / #104)', () => {
     // Timeout alarm works cleanly on restored room.
     restored.handleTimeoutAlarm(50_000)
     expect(restored.getStateHash()).not.toBe(hashAfterFirst)
+  })
+
+  it('scopes action IDs per player and ignores early timeout alarms', () => {
+    const room = MatchRoomCore.create(config, 1000)
+    room.handleMessage('p1', hello(), 1000)
+    room.handleMessage('p2', hello(), 1000)
+    const before = room.getStateHash()
+    expect(room.handleTimeoutAlarm(1001)).toEqual([])
+    expect(room.getStateHash()).toBe(before)
+
+    const first = room.serialize().state.activePlayer
+    const second = first === 'p1' ? 'p2' : 'p1'
+    const guard = (version: number) => JSON.stringify({ type: 'action', clientActionId: 'shared-id', expectedVersion: version, action: { type: 'guard' } })
+    room.handleMessage(first, guard(room.serialize().state.stateVersion), 2000)
+    const afterFirst = room.getStateHash()
+    room.handleMessage(second, guard(room.serialize().state.stateVersion), 3000)
+    expect(room.getStateHash()).not.toBe(afterFirst)
+    expect(room.serialize().processedActionIds).toEqual([`${first}:shared-id`, `${second}:shared-id`])
   })
 
   it('finishes a match cleanly on forfeit with matching final hashes for both viewers', () => {

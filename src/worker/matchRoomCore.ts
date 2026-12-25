@@ -116,7 +116,8 @@ export class MatchRoomCore {
 
   /** Direct server-side action runner (for authoritative PvP intents & tests). */
   applyAuthoritativeAction(player: PlayerId, action: HotseatAction, clientActionId: string, expectedVersion: number, nowMs = Date.now()): OutboundEnvelope[] {
-    if (this.processedActionIds.includes(clientActionId)) {
+    const scopedActionId = `${player}:${clientActionId}`
+    if (this.processedActionIds.includes(scopedActionId)) {
       return [
         {
           target: player,
@@ -143,6 +144,18 @@ export class MatchRoomCore {
           },
         },
       ]
+    }
+
+    if (this.lifecycle !== 'in-progress' || !this.ready[player]) {
+      return [{
+        target: player,
+        message: {
+          type: 'error',
+          code: 'ILLEGAL_ACTION',
+          message: 'Both players must complete the ready check before acting',
+          stateVersion: this.state.stateVersion,
+        },
+      }]
     }
 
     if (action.type !== 'forfeit' && expectedVersion !== this.state.stateVersion) {
@@ -205,7 +218,7 @@ export class MatchRoomCore {
 
     this.state = nextState
     this.actionCount += 1
-    this.processedActionIds.push(clientActionId)
+    this.processedActionIds.push(scopedActionId)
     if (this.processedActionIds.length > MAX_PROCESSED_IDS) {
       this.processedActionIds.shift()
     }
@@ -350,7 +363,8 @@ export class MatchRoomCore {
 
   /** Called by the Durable Object alarm() handler when a player's turn timer expires. */
   handleTimeoutAlarm(nowMs = Date.now()): OutboundEnvelope[] {
-    if (this.lifecycle !== 'in-progress' || this.state.winner !== null) return []
+    if (this.lifecycle !== 'in-progress' || this.state.winner !== null ||
+      this.timerDeadlineMs === undefined || nowMs < this.timerDeadlineMs) return []
     const timedOut = this.state.activePlayer
     this.state = applyHotseatAction(this.state, { type: 'timeout' })
     this.actionCount += 1
