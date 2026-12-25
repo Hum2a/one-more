@@ -1,3 +1,4 @@
+import { VelvetRoomPanel } from './VelvetRoomPanel'
 import { useState } from 'react'
 import { ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { P5ArtImage } from '../../components/P5ArtImage'
@@ -7,10 +8,11 @@ import { resolvePersonaArt } from '../../lib/p5Art'
 import { useSession } from '../../ui/SessionProvider'
 
 export function CompendiumScreen() {
-  const { theme, setScreen, compendium, seenPersonas, recruited, wallet, recallPersona } = useSession()
+  const { theme, setScreen, compendium, seenPersonas, recruited, wallet, personaXp, recallPersona } = useSession()
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [ownedOnly, setOwnedOnly] = useState(false)
+  const [velvet, setVelvet] = useState(false)
   const stock = ['arsene', ...recruited.filter((card) => card.ownerDefId === 'joker').map((card) => card.shadowId)]
   const completion = compendiumCompletion(compendium)
   const query = filter.trim().toLocaleLowerCase()
@@ -28,6 +30,8 @@ export function CompendiumScreen() {
       <h1>COMPENDIUM</h1>
       <p className="tagline">{completion.owned} of {completion.total} entries recruited.</p>
     </header>
+    <button type="button" className="ghost-btn" aria-pressed={velvet} onClick={() => setVelvet(!velvet)}>{velvet ? 'Return to Compendium' : 'Velvet Room'}</button>
+    {velvet ? <VelvetRoomPanel /> : <>
     <label className="codex-search">Filter by name, arcana, affinity or skill
       <input value={filter} onChange={(event) => setFilter(event.target.value)} type="search" />
     </label>
@@ -48,7 +52,7 @@ export function CompendiumScreen() {
             <p>{detail.arcana} · {detail.persona.role} · {detail.source}</p>
             <p>Stats: {Object.entries(detail.persona.stats).map(([key, value]) => `${key.toUpperCase()} ${value}`).join(' · ')}</p>
             <p>Affinities: {Object.entries(detail.persona.affinities).map(([key, value]) => `${ELEMENT_LABEL[key as keyof typeof ELEMENT_LABEL]} ${value}`).join(' · ') || 'None'}</p>
-            <p>Skills: {detail.persona.skills.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>
+            <p>Skills: {(personaXp[detail.persona.id]?.skills ?? detail.persona.skills).map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>
             {recallCost(detail.persona.id) !== null && <button type="button" className="ghost-btn" disabled={!canRecall(detail.persona.id, compendium, recruited, wallet.yen)} onClick={() => recallPersona(detail.persona.id)}>
               {detail.inStock ? 'In stock' : `Recall for ¥${(recallCost(detail.persona.id) ?? 0).toLocaleString()}`}
             </button>}
@@ -57,6 +61,7 @@ export function CompendiumScreen() {
         </>}
       </section>
     </div>
+    </>}
     <footer>Unofficial fan project, not affiliated with Atlus.</footer>
   </main>
 }

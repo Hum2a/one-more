@@ -1,4 +1,5 @@
 import { QUICK_SHADOW_POOL, SHADOW_BY_ID, WAVE_TIERS } from '../game/data'
+import { executeFusion, retirePersona, type FusionRequest } from '../engine/fusion'
 import { recallCost, canRecall } from '../lib/compendium'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
@@ -98,6 +99,8 @@ export type SessionAction =
   | { type: 'sync-items'; items: Record<string, number> }
   | { type: 'credit-yen'; delta: number }
   | { type: 'recall-persona'; shadowId: string }
+  | { type: 'fuse-personas'; request: FusionRequest }
+  | { type: 'retire-persona'; id: string }
   | { type: 'start-battle'; seed: number; mode: Mode; wave: number; carry?: Record<string, { hp: number; sp: number }>; recruited?: BattleState['recruited']; preview?: boolean }
   | { type: 'start-seeded'; seed: number; partyIds: string[] }
   | { type: 'start-tutorial' }
@@ -336,6 +339,13 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return { state: { ...state, wallet: { ...state.wallet, items: { ...action.items } } }, events: [] }
     case 'credit-yen':
       return { state: { ...state, wallet: { ...state.wallet, yen: state.wallet.yen + action.delta } }, events: [] }
+    case 'fuse-personas':
+    case 'retire-persona': {
+      if (state.screen !== 'compendium') return { state, events: [] }
+      const input = { recruited: state.recruited, compendium: state.compendium, personaXp: state.personaXp, jokerLevel: state.thiefXp.joker?.level ?? 1 }
+      const next = action.type === 'fuse-personas' ? executeFusion(input, action.request).state : retirePersona(input, action.id)
+      return { state: next === input ? state : { ...state, recruited: next.recruited, compendium: next.compendium, personaXp: next.personaXp }, events: [] }
+    }
     case 'recall-persona': {
       const shadow = SHADOW_BY_ID[action.shadowId]
       const cost = shadow ? recallCost(shadow.id) : null

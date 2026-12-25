@@ -74,6 +74,20 @@ describe('session reducer', () => {
     expect(started.battle?.party[0].personaStock?.some((persona) => persona.id === 'slime')).toBe(true)
     expect(started.seenPersonas).toContain(started.battle?.enemies[0].defId)
   })
+  it('fuses only from the Velvet Room and persists the preview skill list into the next fight', () => {
+    const ids = ['slime', 'jack-frost']
+    const recruited = ids.map((id) => ({ shadowId: id, shadowName: SHADOW_BY_ID[id].name, skillId: SHADOW_BY_ID[id].skills[0], ownerDefId: 'joker' }))
+    const state = session({ screen: 'compendium', recruited, compendium: ids, thiefXp: { joker: { id: 'joker', level: 99, xp: 0 } } })
+    const action = { type: 'fuse-personas' as const, request: { first: 'slime', second: 'jack-frost', inherit: [] } }
+    expect(sessionReducer({ ...state, screen: 'battle' }, action).state.recruited).toEqual(recruited)
+    const fused = sessionReducer(state, action).state
+    expect(fused.recruited.map((card) => card.shadowId)).toEqual(['black-frost'])
+    const started = sessionReducer(fused, { type: 'start-battle', seed: 42, mode: 'quick', wave: 1 }).state
+    expect(started.battle?.party.find((member) => member.defId === 'joker')?.personaStock?.find((persona) => persona.id === 'black-frost')?.skills).toEqual(fused.personaXp['black-frost'].skills)
+    const retired = sessionReducer(fused, { type: 'retire-persona', id: 'black-frost' }).state
+    expect(retired.recruited).toHaveLength(0)
+    expect(retired.compendium).toContain('black-frost')
+  })
   it('caps the party at four thieves', () => {
     const full = session()
     expect(sessionReducer(full, { type: 'toggle-team', id: 'fox' }).state.team).toEqual(full.team)

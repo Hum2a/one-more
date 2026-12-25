@@ -57,3 +57,8 @@ html[data-fx='off'] .popup, html[data-fx='off'] .fx, html[data-fx='off'] .shake 
   .app.meta { max-width: 920px; margin-inline: auto; }
   .coach, .tip-toast { left: auto; right: max(24px, calc((100vw - var(--layout-content-max, 1200px)) / 2 + 24px)); bottom: 88px; width: min(380px, 32vw); }
 }
+.velvet-panel { display: grid; gap: 12px; min-width: 0; }
+.velvet-panel .setting-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.velvet-panel .setting-row select { width: 100%; }
+.velvet-panel fieldset { min-width: 0; }
+.velvet-panel button { min-height: 44px; }

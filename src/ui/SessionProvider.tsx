@@ -1,3 +1,4 @@
+import type { FusionRequest } from '../engine/fusion'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings, syncMusic } from '../lib/audio'
 import { emptyBestiary } from '../lib/bestiary'
@@ -55,6 +56,8 @@ interface SessionApi extends SessionState {
   equip: (ownerId: string, itemId: string) => void
   unequip: (ownerId: string, slot: EquipSlot) => void
   recallPersona: (shadowId: string) => void
+  fusePersonas: (request: FusionRequest) => void
+  retirePersona: (id: string) => void
   toggleTeam: (id: string) => void
   setMode: (mode: Mode) => void
   setDifficulty: (difficulty: SessionState['difficulty']) => void
@@ -363,6 +366,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setShareNote: (note) => dispatch({ type: 'set-share-note', note }),
     setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
     recallPersona: (shadowId) => dispatch({ type: 'recall-persona', shadowId }),
+    fusePersonas: (request) => dispatch({ type: 'fuse-personas', request }),
+    retirePersona: (id) => dispatch({ type: 'retire-persona', id }),
     saveDoc,
     saveReady,
     saveNotice,

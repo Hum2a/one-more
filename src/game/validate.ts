@@ -1,3 +1,4 @@
+import { validateFusionData } from '../engine/fusion'
 import { EXAMPLE_BOSSES, ITEM_BY_ID, ITEMS, PARTY, SHADOWS, SKILLS, JOKER_PERSONAS } from './data'
 import { AI_BY_SHADOW, BOSS_SCRIPTS, DEFAULT_AI } from './ai-data'
 import { arcanaOf, PERSONA_ARCANA, PERSONA_STOCK_LIMIT, RECALL_PRICING } from './compendium-data'
@@ -6,7 +7,7 @@ import { REACTION_BRANCHES, TALK_PROMPTS } from './talk'
 import type { Personality } from './data'
 
 export function validateContent(): string[] {
-  const errors: string[] = []
+  const errors = validateFusionData()
   const compendiumIds = new Set([...JOKER_PERSONAS.map((persona) => persona.id), ...SHADOWS.filter((shadow) => !shadow.boss).map((shadow) => shadow.id)])
   for (const id of compendiumIds) if (!arcanaOf(id)) errors.push(`${id} missing compendium arcana`)
   for (const id of Object.keys(PERSONA_ARCANA)) if (!compendiumIds.has(id)) errors.push(`${id} orphan compendium metadata`)
