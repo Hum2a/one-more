@@ -32,6 +32,9 @@ export interface ScenePresentation {
   animationSpeed?: number
   reducedMotion?: boolean
   hitStop?: boolean
+  effectElement?: string
+  summonArt?: string | null
+  lowQuality?: boolean
 }
 
 export function unitPosition(unit: SceneUnit): [number, number, number] {

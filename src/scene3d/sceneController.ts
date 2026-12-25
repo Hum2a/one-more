@@ -1,7 +1,8 @@
-import { AmbientLight, BoxGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Fog, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, MeshToonMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
+import { AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Fog, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, MeshToonMaterial, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
 import { unitPosition, type SceneArena, type ScenePresentation } from './presentation'
 import { cameraPose } from './cameraRig'
-import { advanceShot, cinematicPose, idleShot } from './cinematics'
+import { SHOTS, advanceShot, cinematicPose, idleShot } from './cinematics'
+import { MAX_PARTICLES, allOutPhase, effectFor, effectPoints } from './vfx'
 
 /** Owns all GPU resources created by the 3D foundation. No battle state lives here. */
 export interface SceneController { update: (presentation: ScenePresentation) => void; dispose: () => void }
@@ -100,6 +101,36 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     return texture
   }
   const unitMeshes = new Map<string, Mesh<BoxGeometry | PlaneGeometry, MeshStandardMaterial>>()
+  const effectGeometry = new BufferGeometry()
+  const effectPosition = new BufferAttribute(new Float32Array(MAX_PARTICLES * 3), 3)
+  effectGeometry.setAttribute('position', effectPosition)
+  effectGeometry.setDrawRange(0, 0)
+  const effectMaterial = new PointsMaterial({ color: '#fff', size: 0.12, transparent: true, depthWrite: false })
+  const particles = new Points(effectGeometry, effectMaterial)
+  particles.frustumCulled = false
+  scene.add(particles)
+  const apparition = new Mesh(billboardGeometry, new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, alphaTest: 0.08, side: DoubleSide }))
+  apparition.visible = false
+  scene.add(apparition)
+  let summonUrl: string | null = null
+  let summonTexture: Texture | null = null
+  const updateSummon = (url: string | null) => {
+    if (summonUrl === url) return
+    summonUrl = url
+    summonTexture?.dispose()
+    summonTexture = null
+    apparition.material.map = null
+    apparition.visible = false
+    if (url) summonTexture = loader.load(url, (texture) => {
+      if (disposed || summonUrl !== url || summonTexture !== texture) { texture.dispose(); return }
+      texture.colorSpace = 'srgb'
+      apparition.material.map = texture
+      apparition.material.needsUpdate = true
+      invalidate()
+    }, undefined, () => {
+      if (summonUrl === url) { apparition.material.map = null; apparition.visible = false; invalidate() }
+    })
+  }
   const raycaster = new Raycaster()
   const pointer = new Vector2()
   let frame = 0
@@ -127,6 +158,50 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
         mesh.quaternion.copy(camera.quaternion)
         if (mesh.userData.down) mesh.rotateZ(-Math.PI / 3)
       }
+    }
+    effectGeometry.setDrawRange(0, 0)
+    apparition.visible = false
+    if (current && clock.kind && current.effectsOn) {
+      const t = clock.elapsed / SHOTS[clock.kind].duration
+      const reduced = current.reducedMotion || current.lowQuality
+      const isAllOut = current.animationKind === 'all-out'
+      const effect = effectFor(current.effectElement, isAllOut)
+      const targets = current.units.filter((u) => current?.targetUids.includes(u.uid))
+      const center = targets.length ? targets.reduce((p, u) => {
+        const [x, y, z] = unitPosition(u)
+        return [p[0] + x / targets.length, p[1] + y / targets.length, p[2] + z / targets.length]
+      }, [0, 0, 0]) : [0, 0, 0]
+      if (effect && (!isAllOut || allOutPhase(t) === 'brawl')) {
+        const points = effectPoints(effect, reduced ? 0.4 : t, Boolean(reduced))
+        effectPosition.array.set(points)
+        effectPosition.needsUpdate = true
+        effectGeometry.setDrawRange(0, points.length / 3)
+        particles.position.set(center[0], center[1], center[2])
+        effectMaterial.color.set(effect.color)
+        effectMaterial.size = isAllOut ? 0.23 : 0.12
+        effectMaterial.opacity = reduced ? 0.45 : Math.sin(Math.PI * t) * 0.8
+      }
+      if (isAllOut && allOutPhase(t) === 'finisher' && !reduced) {
+        for (const mentor of current.units.filter((u) => u.side === 'party' && u.alive && !u.down)) {
+          const mesh = unitMeshes.get(mentor.uid)
+          if (mesh) mesh.position.y = 0.2
+        }
+      } else {
+        for (const mesh of unitMeshes.values()) mesh.position.y = 0
+      }
+      const caster = current.units.find((u) => u.uid === current?.actorUid)
+      if (caster && apparition.material.map && !reduced && t < 0.55) {
+        const [x, y, z] = unitPosition(caster)
+        const image = apparition.material.map.image as { width?: number; height?: number } | undefined
+        const ratio = image?.width && image?.height ? image.width / image.height : 0.7
+        apparition.position.set(x, y + 0.65, z - 0.35)
+        apparition.scale.set(Math.min(1.8, ratio * 1.8), 1.8, 1)
+        apparition.quaternion.copy(camera.quaternion)
+        apparition.material.opacity = 0.42 * Math.sin(Math.PI * t / 0.55)
+        apparition.visible = true
+      }
+    } else {
+      for (const mesh of unitMeshes.values()) mesh.position.y = 0
     }
     renderer.render(scene, camera)
     lastTime = clock.kind ? time : undefined
@@ -168,6 +243,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   const update = (presentation: ScenePresentation) => {
     current = presentation
     const { arena, effectsOn, units, actorUid, targetUids } = presentation
+    updateSummon(presentation.effectsOn && !presentation.reducedMotion && !presentation.lowQuality ? presentation.summonArt ?? null : null)
     setArena(arena)
     keyLight.intensity = effectsOn ? 1.4 : 0.7
     scene.fog = effectsOn ? new Fog(arena.fog.color, arena.fog.near, arena.fog.far) : null
@@ -244,6 +320,10 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     billboardGeometry.dispose()
     geometry.dispose()
     material.dispose()
+    summonTexture?.dispose()
+    apparition.material.dispose()
+    effectGeometry.dispose()
+    effectMaterial.dispose()
     renderer.dispose()
     renderer.forceContextLoss()
   } }

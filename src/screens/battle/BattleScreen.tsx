@@ -4,7 +4,7 @@ import { activeCombatant, bossScriptOf, living, type Combatant } from '../../eng
 import { playSfx } from '../../lib/audio'
 import { rendererName } from '../../lib/flags'
 import { prefersReducedMotion, readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
-import { resolveAllOutArt, resolvePartySprite, resolveShadowArt } from '../../lib/p5Art'
+import { resolveAllOutArt, resolvePersonaArt, resolvePartySprite, resolveShadowArt } from '../../lib/p5Art'
 import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
 import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
@@ -92,6 +92,9 @@ export function BattleScreen() {
     animationSpeed: speedFactor(speed),
     reducedMotion: prefersReducedMotion() || !prefs.effectsOn,
     hitStop: juice.hitStop,
+    effectElement: anim?.element,
+    summonArt: anim?.kind === 'skill' ? resolvePersonaArt([...battle.party, ...battle.enemies].find((u) => u.uid === anim.actorUid)?.persona) : null,
+    lowQuality: prefs.quality === 'low',
   }
   const unitClick = (unit: Combatant) => {
     if (menu === 'baton' && targetable(unit)) { doAction({ type: 'baton', targetUid: unit.uid }); return }
