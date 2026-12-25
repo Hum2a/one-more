@@ -1,4 +1,4 @@
-import { browserQualityCapabilities, qualityFromQuery, resolveQuality } from '../lib/quality'
+import { observeAutoQuality, qualityFromQuery } from '../lib/quality'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings, syncMusic } from '../lib/audio'
 import { emptyBestiary } from '../lib/bestiary'
@@ -128,10 +128,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => { writeSpeeds(state.speeds) }, [state.speeds])
   useEffect(() => {
     document.documentElement.dataset.textSize = state.prefs.textSize
-    const queryChoice = qualityFromQuery(window.location.search)
-    document.documentElement.dataset.quality = resolveQuality(queryChoice ?? state.prefs.quality, browserQualityCapabilities())
     document.documentElement.dataset.fx = state.prefs.effectsOn ? 'on' : 'off'
-  }, [state.prefs.textSize, state.prefs.quality, state.prefs.effectsOn])
+  }, [state.prefs.textSize, state.prefs.effectsOn])
+  useEffect(() => {
+    const choice = qualityFromQuery(window.location.search) ?? state.prefs.quality
+    const apply = (tier: string) => { document.documentElement.dataset.quality = tier }
+    if (choice !== 'auto') { apply(choice); return }
+    return observeAutoQuality(apply, state.screen === 'battle')
+  }, [state.prefs.quality, state.screen])
   useEffect(() => installAudioUnlock(), [])
   useEffect(() => subscribeAudioSettings(() => setAudioTick((tick) => tick + 1)), [])
   useEffect(() => {
