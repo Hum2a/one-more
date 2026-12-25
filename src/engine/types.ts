@@ -89,6 +89,13 @@ export interface BattleEvent {
   skillId?: string
   /** Battle round when the event happened. Stamped by the engine. */
   round?: number
+  rank?: number
+  fromUid?: string
+  participantUids?: string[]
+  stat?: BuffStat
+  stage?: number
+  turns?: number
+  ailment?: Ailment
 }
 
 /** Bump when BattleState's shape changes in a way old JSON cannot be read. */
@@ -106,6 +113,8 @@ export interface BattleState {
   phase: Phase
   pendingOneMore: boolean
   batonRank: number
+  /** Party uids who have already passed in this One More chain. */
+  batonChain: string[]
   actedUids: string[]
   items: Record<string, number>
   difficulty: Difficulty
@@ -146,7 +155,7 @@ export type Action =
   | { type: 'down-shot'; targetUid: string }
 
 
-export interface HitResult { downed: boolean; crit: boolean; weak: boolean; technical: boolean }
+export interface HitResult { downed: boolean; crit: boolean; weak: boolean; technical: boolean; amount: number }
 export interface DamageOptions { counter?: boolean; guaranteedDown?: boolean }
 
 export interface CreateOptions {

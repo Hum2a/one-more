@@ -2,10 +2,12 @@ import { normalizeWallet, type Wallet } from '../engine'
 import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { PARTY } from '../game/data'
 import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
+import { emptyBestiary, normalizeBestiary, type Bestiary } from './bestiary'
+import { defaultPrefs, normalizePrefs, type GamePrefs } from './prefs'
 import { normalizeTheme, type ThemeId } from './theme'
 
 /** Current on-disk save schema. Bump only with a migration in `MIGRATIONS`. */
-export const SAVE_SCHEMA_VERSION = 3
+export const SAVE_SCHEMA_VERSION = 5
 export type SaveSchemaVersion = typeof SAVE_SCHEMA_VERSION
 
 export const SAVE_KEY = 'one-more:save'
@@ -24,12 +26,14 @@ export type GameMode = (typeof MODES)[number]
 export type GameDifficulty = (typeof DIFFICULTIES)[number]
 export type BossId = (typeof BOSSES)[number]
 
-export interface SaveSettings {
+export interface SaveSettings extends GamePrefs {
   theme: ThemeId
   muted: boolean
   musicOn: boolean
   /** Per-bus slider values. The Sound button still uses `muted`. */
   audio: AudioBusSettings
+  /** Local diagnostics only. Off by default; never sent off-device. */
+  telemetryOptIn: boolean
 }
 
 export interface SaveProgress {
@@ -57,6 +61,8 @@ export interface SaveDocument {
   progress: SaveProgress
   slots: (SaveSlot | null)[]
   autosave: SaveSlot | null
+  /** Discovered affinities per shadow species. Shared across modes. */
+  bestiary: Bestiary
 }
 
 export interface SaveAdapter {
@@ -99,11 +105,31 @@ const MIGRATIONS: Record<number, (raw: Loose) => Loose> = {
       settings: { ...previous, audio: previous.audio ?? defaultAudioSettings() },
     }
   },
+  // Schema 3 adds the local telemetry opt-in, default off.
   2: (raw) => {
-    const previous = asLoose(raw.progress) ?? {}
+    const previous = asLoose(raw.settings) ?? {}
     return {
       ...raw,
       schemaVersion: 3,
+      settings: { ...previous, telemetryOptIn: previous.telemetryOptIn === true },
+    }
+  },
+  // Schema 4 adds gameplay/display prefs and the persistent bestiary.
+  3: (raw) => {
+    const previous = asLoose(raw.settings) ?? {}
+    return {
+      ...raw,
+      schemaVersion: 4,
+      settings: { ...previous, ...defaultPrefs() },
+      bestiary: raw.bestiary ?? emptyBestiary(),
+    }
+  },
+  // Schema 5 adds equipment loadouts on the wallet plus personaXp, thiefXp and compendium.
+  4: (raw) => {
+    const previous = asLoose(raw.progress) ?? {}
+    return {
+      ...raw,
+      schemaVersion: 5,
       progress: {
         ...previous,
         personaXp: previous.personaXp ?? {},
@@ -129,7 +155,14 @@ export function defaultProgress(): SaveProgress {
 }
 
 export function defaultSettings(): SaveSettings {
-  return { theme: 'persona-5', muted: false, musicOn: false, audio: defaultAudioSettings() }
+  return {
+    theme: 'persona-5',
+    muted: false,
+    musicOn: false,
+    audio: defaultAudioSettings(),
+    telemetryOptIn: false,
+    ...defaultPrefs(),
+  }
 }
 
 function cloneProgress(progress: SaveProgress): SaveProgress {
@@ -203,13 +236,33 @@ export function normalizeSettings(value: unknown): SaveSettings {
     muted: raw.muted === true,
     musicOn: raw.musicOn === true,
     audio: normalizeAudioSettings(raw.audio ?? fallback.audio),
+    telemetryOptIn: raw.telemetryOptIn === true,
+    ...normalizePrefs(raw),
   }
 }
 
 /** Schema 1 settings, without bus levels, for the pre-migration checksum. */
-function legacySettings(value: unknown): { theme: ThemeId; muted: boolean; musicOn: boolean } {
+function legacySettingsV1(value: unknown): { theme: ThemeId; muted: boolean; musicOn: boolean } {
   const settings = normalizeSettings(value)
   return { theme: settings.theme, muted: settings.muted, musicOn: settings.musicOn }
+}
+
+/** Schema 2 settings, without telemetry, for the pre-migration checksum. */
+function legacySettingsV2(value: unknown): { theme: ThemeId; muted: boolean; musicOn: boolean; audio: AudioBusSettings } {
+  const settings = normalizeSettings(value)
+  return { theme: settings.theme, muted: settings.muted, musicOn: settings.musicOn, audio: settings.audio }
+}
+
+/** Schema 3 settings, without prefs/bestiary, for the pre-migration checksum. */
+function legacySettingsV3(value: unknown): { theme: ThemeId; muted: boolean; musicOn: boolean; audio: AudioBusSettings; telemetryOptIn: boolean } {
+  const settings = normalizeSettings(value)
+  return {
+    theme: settings.theme,
+    muted: settings.muted,
+    musicOn: settings.musicOn,
+    audio: settings.audio,
+    telemetryOptIn: settings.telemetryOptIn,
+  }
 }
 
 function normalizeSlot(value: unknown): SaveSlot | null {
@@ -253,6 +306,7 @@ export function freshDocument(): SaveDocument {
     progress: defaultProgress(),
     slots: Array.from({ length: SLOT_COUNT }, () => null),
     autosave: null,
+    bestiary: emptyBestiary(),
   })
 }
 
@@ -272,8 +326,8 @@ export function parseDocument(value: unknown): SaveDocument {
   const declared = current.schemaVersion
   if (typeof declared !== 'number' || !Number.isInteger(declared) || declared < 1) throw new SaveError('Save has no schemaVersion.')
   let version = declared
-  if (declared > SAVE_SCHEMA_VERSION) throw new SaveError(`Save schema ${String(declared)} is newer than this app.`)
-  verifyChecksum(current, declared)
+  if (version > SAVE_SCHEMA_VERSION) throw new SaveError(`Save schema ${String(version)} is newer than this app.`)
+  verifyChecksum(current, version)
   while (version < SAVE_SCHEMA_VERSION) {
     const step = MIGRATIONS[version]
     if (!step) throw new SaveError(`No migration from save schema ${version}.`)
@@ -295,53 +349,35 @@ function verifyChecksum(raw: Loose, version: number) {
   if (fnv1a(canonicalize(body)) !== checksum) throw new SaveError('Save checksum does not match.')
 }
 
-function progressV2(value: unknown) {
-  const progress = normalizeProgress(value)
-  return {
-    bossId: progress.bossId,
-    difficulty: progress.difficulty,
-    mode: progress.mode,
-    team: progress.team,
-    wallet: { items: progress.wallet.items, yen: progress.wallet.yen },
-    wave: progress.wave,
-  }
-}
-
-/** Body hashed by an older schema. New fields must not be part of that checksum. */
+/** Body hashed by an older schema before `MIGRATIONS` runs. */
 function legacyChecksumBody(raw: Loose, version: number) {
   const slotsRaw = Array.isArray(raw.slots) ? raw.slots : []
+  const slots = Array.from({ length: SLOT_COUNT }, (_, index) => normalizeSlot(slotsRaw[index]))
+  const progress = normalizeProgress(raw.progress)
+  const autosave = normalizeSlot(raw.autosave)
   if (version === 1) {
-    return {
-      schemaVersion: 1,
-      settings: legacySettings(raw.settings),
-      progress: progressV2(raw.progress),
-      slots: Array.from({ length: SLOT_COUNT }, (_, index) => {
-        const slot = normalizeSlot(slotsRaw[index])
-        return slot ? { savedAt: slot.savedAt, progress: progressV2(slot.progress) } : null
-      }),
-      autosave: (() => {
-        const slot = normalizeSlot(raw.autosave)
-        return slot ? { savedAt: slot.savedAt, progress: progressV2(slot.progress) } : null
-      })(),
-    }
+    return { schemaVersion: 1, settings: legacySettingsV1(raw.settings), progress, slots, autosave }
   }
   if (version === 2) {
-    return {
-      schemaVersion: 2,
-      settings: normalizeSettings(raw.settings),
-      progress: progressV2(raw.progress),
-      slots: Array.from({ length: SLOT_COUNT }, (_, index) => {
-        const slot = normalizeSlot(slotsRaw[index])
-        return slot ? { savedAt: slot.savedAt, progress: progressV2(slot.progress) } : null
-      }),
-      autosave: (() => {
-        const slot = normalizeSlot(raw.autosave)
-        return slot ? { savedAt: slot.savedAt, progress: progressV2(slot.progress) } : null
-      })(),
+    return { schemaVersion: 2, settings: legacySettingsV2(raw.settings), progress, slots, autosave }
+  }
+  if (version === 3) {
+    return { schemaVersion: 3, settings: legacySettingsV3(raw.settings), progress, slots, autosave }
+  }
+  if (version === 4) {
+    const p4 = {
+      bossId: progress.bossId,
+      difficulty: progress.difficulty,
+      mode: progress.mode,
+      team: progress.team,
+      wallet: { items: progress.wallet.items, yen: progress.wallet.yen },
+      wave: progress.wave,
     }
+    return { schemaVersion: 4, settings: normalizeSettings(raw.settings), progress: p4, slots, autosave, bestiary: normalizeBestiary(raw.bestiary) }
   }
   throw new SaveError(`No checksum rules for save schema ${version}.`)
 }
+
 
 function documentBody(raw: Loose): Omit<SaveDocument, 'checksum'> {
   const slotsRaw = Array.isArray(raw.slots) ? raw.slots : []
@@ -352,6 +388,7 @@ function documentBody(raw: Loose): Omit<SaveDocument, 'checksum'> {
     progress: normalizeProgress(raw.progress),
     slots,
     autosave: normalizeSlot(raw.autosave),
+    bestiary: normalizeBestiary(raw.bestiary),
   }
 }
 
@@ -370,13 +407,18 @@ export function importSave(text: string): SaveDocument {
   return parseDocument(value)
 }
 
-export function withLiveState(document: SaveDocument, progress: SaveProgress, settings: SaveSettings): SaveDocument {
+function cloneBestiary(bestiary: Bestiary): Bestiary {
+  return normalizeBestiary(bestiary)
+}
+
+export function withLiveState(document: SaveDocument, progress: SaveProgress, settings: SaveSettings, bestiary: Bestiary = document.bestiary): SaveDocument {
   return seal({
     schemaVersion: SAVE_SCHEMA_VERSION,
     settings: normalizeSettings(settings),
     progress: normalizeProgress(progress),
     slots: document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null)),
     autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null,
+    bestiary: cloneBestiary(bestiary),
   })
 }
 
@@ -384,14 +426,28 @@ export function writeSlot(document: SaveDocument, index: number, now: number): S
   if (index < 0 || index >= SLOT_COUNT) throw new SaveError('Save slot is out of range.')
   const slots = document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null))
   slots[index] = { savedAt: Math.floor(now), progress: cloneProgress(document.progress) }
-  return seal({ schemaVersion: SAVE_SCHEMA_VERSION, settings: document.settings, progress: cloneProgress(document.progress), slots, autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null })
+  return seal({
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    settings: document.settings,
+    progress: cloneProgress(document.progress),
+    slots,
+    autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null,
+    bestiary: cloneBestiary(document.bestiary),
+  })
 }
 
 export function clearSlot(document: SaveDocument, index: number): SaveDocument {
   if (index < 0 || index >= SLOT_COUNT) throw new SaveError('Save slot is out of range.')
   const slots = document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null))
   slots[index] = null
-  return seal({ schemaVersion: SAVE_SCHEMA_VERSION, settings: document.settings, progress: cloneProgress(document.progress), slots, autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null })
+  return seal({
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    settings: document.settings,
+    progress: cloneProgress(document.progress),
+    slots,
+    autosave: document.autosave ? { savedAt: document.autosave.savedAt, progress: cloneProgress(document.autosave.progress) } : null,
+    bestiary: cloneBestiary(document.bestiary),
+  })
 }
 
 export function stampAutosave(document: SaveDocument, now: number): SaveDocument {
@@ -401,6 +457,7 @@ export function stampAutosave(document: SaveDocument, now: number): SaveDocument
     progress: cloneProgress(document.progress),
     slots: document.slots.map((slot) => (slot ? { savedAt: slot.savedAt, progress: cloneProgress(slot.progress) } : null)),
     autosave: { savedAt: Math.floor(now), progress: cloneProgress(document.progress) },
+    bestiary: cloneBestiary(document.bestiary),
   })
 }
 
@@ -412,10 +469,11 @@ export function fromLegacy(input: { walletJson: string | null; theme: string | n
   }
   return seal({
     schemaVersion: SAVE_SCHEMA_VERSION,
-    settings: { theme: normalizeTheme(input.theme), muted: input.muted === '1', musicOn: false, audio: defaultAudioSettings() },
+    settings: { ...defaultSettings(), theme: normalizeTheme(input.theme), muted: input.muted === '1' },
     progress: normalizeProgress({ ...defaultProgress(), wallet }),
     slots: Array.from({ length: SLOT_COUNT }, () => null),
     autosave: null,
+    bestiary: emptyBestiary(),
   })
 }
 

@@ -48,7 +48,7 @@ export function createBattle(opts: CreateOptions): BattleState {
     schemaVersion: SCHEMA_VERSION,
     contentVersion: CONTENT_VERSION,
     party, enemies, round: 1, queue: [], queueIndex: 0, activeUid: '', phase: 'player',
-    pendingOneMore: false, batonRank: 0, actedUids: [],
+    pendingOneMore: false, batonRank: 0, batonChain: [], actedUids: [],
     items: Object.fromEntries(CONSUMABLES.map((i) => [i.id, opts.items?.[i.id] ?? i.stock])),
     difficulty, rngState: (opts.seed ?? 123456789) >>> 0, log: ['The shadows stir…'],
     stats: { damageDealt: 0, allOuts: 0, turnsTaken: 0, oneMores: 0, yenEarned: 0, negotiationsWon: 0 },

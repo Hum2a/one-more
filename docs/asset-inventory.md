@@ -80,13 +80,13 @@ Category labels for Persona/shadow models are not normalised. Three strings exis
 
 No entry has an audio extension, an audio category, or a music/SFX path. `usable for audio`: none. The two `extraFiles` are a CSV and a text file under `assets/art/`, not sound.
 
-In-repo sound stays synthesised in `src/lib/audio.ts`.
+Playback policy (24 Dec 2026): audio comes **only** from this package. There is no in-repo synth fallback and no third-party bank. Cues with no package file are silence. See `docs/audio.md`.
 
 ## What this means for later tickets
 
 - **3D characters (#87).** Playable, outfit, NPC, DLC and Persona/shadow zips are the candidates. Coverage is a sample, not the compendium: many roster Personas have a still and no zip. Inner format, skeleton and animation clips are not in the manifest, so a glTF/Draco/KTX2 plan cannot be chosen from this catalogue alone.
 - **3D environments.** One location zip (Cafe Leblanc). No palace, Mementos, or battle-arena mesh. Arenas have to be original geometry, or 2D backdrops (the skyline still already used as `ui.battleBg`).
-- **Audio (#74).** The package cannot supply an audio bank at 2.0.0. A bank exists only if a later package version adds audio under the same licence. Until then the fallback is silence or the in-repo synth, never a substituted file.
+- **Audio (#74).** The package cannot supply an audio bank at 2.0.0. The pipeline already has an audio category (`AUDIO_SELECTION` → `P5_AUDIO_INDEX`). A bank exists only if a later package version adds audio under the same licence. Until then every cue is silent — never a substituted or synthesised file.
 
 ## Open questions
 
@@ -97,4 +97,4 @@ These block #87 (package models) and #74 (audio). They need a decision or a pack
 3. **Is Cafe Leblanc the only environment we will ever get?** One location zip cannot fill palaces or Mementos. Confirm whether more location zips will be added to the package, or whether arenas stay original geometry plus 2D backdrops.
 4. **How should the 36.7 MB Kamoshida zip be treated?** It cannot be deployed as one Workers static file. Either exclude it, or extract and compress under the cap at build time. The unzipped size is unknown.
 5. **Will Persona/shadow category names be normalised?** Three labels describe the same kind of model. Selection survives that, but a 3D loader that filters on `category` will miss entries until the labels match or the loader matches `character` instead.
-6. **Does the package gain an audio category?** #74 cannot ship a package audio bank from 2.0.0. Either audio stays synthesised only, or the private package grows a licensed audio set (format, loop points, loudness) before the pipeline in #34 learns an audio category. Official game rips that are not already in the package stay out of scope.
+6. **When does the package gain audio files?** The pipeline already has an audio category (`AUDIO_SELECTION` → `P5_AUDIO_INDEX`). Package 2.0.0 has no `audio` type, so every cue is silent until a later licensed drop. Official game rips that are not already in the package stay out of scope.

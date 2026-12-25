@@ -108,6 +108,7 @@ export function deserialize(raw: string): BattleState {
   state.compendium ??= []
   state.personaXp ??= {}
   state.thiefXp ??= {}
+  if (!Array.isArray(state.batonChain)) state.batonChain = []
   return state
 }
 

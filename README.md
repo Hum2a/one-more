@@ -23,7 +23,7 @@ Phone-first turn-based battle simulator in the spirit of Persona 5 — an instal
 
 Unofficial fan project, **not affiliated with Atlus**. Character, Persona, shadow and skill names and game facts belong to their owners. Presentation, writing and audio in this repo are original.
 
-Character sprites, portraits, All-Out cards, Persona stills and menu backgrounds are licensed Persona 5 artwork. They are **never committed**. Deployed builds pull them from [`@hum2a/persona5-assets`](https://www.npmjs.com/package/@hum2a/persona5-assets) at build time into a gitignored `public/p5/` folder. Without the licence key the UI shows a neutral empty frame — it does not draw a character. Atlus logos, fonts, music and SFX are not used — every sound is synthesized live with Web Audio.
+Character sprites, portraits, All-Out cards, Persona stills and menu backgrounds are licensed Persona 5 artwork. They are **never committed**. Deployed builds pull them from [`@hum2a/persona5-assets`](https://www.npmjs.com/package/@hum2a/persona5-assets) at build time into a gitignored `public/p5/` folder (stills, optional meshes/textures, optional audio). Without the licence key the UI shows a neutral empty frame — it does not draw a character. Atlus logos and fonts are not used. **Music and SFX play only when the private package actually contains those files**; otherwise the mixer stays silent. Third-party audio packs and synthesised placeholder cues are not used.
 
 ## Features
 
@@ -33,18 +33,18 @@ Character sprites, portraits, All-Out cards, Persona stills and menu backgrounds
 - **Party of four** from eight Phantom Thieves (Joker, Skull, Panther, Mona, Fox, Queen, Noir, Crow), each with their initial Persona, real skills and affinities
 - **Difficulty** Easy / Normal / Hard — scales shadow stats and how eagerly the AI hunts weaknesses
 - **Arena UI** — team preview, inspect panels, affinity discovery (`???` → revealed), persistent battle log, idle motion, attack lunges, Persona apparitions, element FX and damage popups
-- **One More / Baton Pass / Hold Up / All-Out Attack** — knockdown chains, pass ranks, and finishers
+- **One More / Baton Pass / Hold Up / All-Out Attack** — knockdown chains, Baton ranks 1–3 (damage/heal bonus, SP discount, SP restore), All-Out scaling by standing thieves
 - **Negotiation** — demand yen, demand an item, or recruit a shadow as a Persona card for Joker; personalities and wounds change the odds
 - **Joker Wild Card** — switch Personas once per turn (stock grows from recruits); other Thieves keep a fixed Persona
 - **Guns & ammo**, **Down Shot**, **instant kill** (Hama/Mudo), **barriers**, **ailments** + Technicals, **passives**, accuracy/evasion, and chance-based escape (blocked on bosses)
 - **Yen wallet + item shop** persisted on-device (Medicine, Snuff Soul, Revival Bead, Amrita Soda, Life Ointment, Soul Food)
-- **Themes** — Persona 5 (default), Persona 3 moonlight, Persona 4 TV yellow — menus, banners, sound voicings and battle groove follow your pick
+- **Themes** — Persona 5 (default), Persona 3 moonlight, Persona 4 TV yellow — menus, banners, and (when package tracks exist) music/SFX voicing follow your pick
 - **Share card** — on-device PNG result card via Web Share (download fallback)
 - **Licensed art** — WebP sprites, portraits, All-Out cards, Persona stills, and title, menu, victory and battle backgrounds, pulled when `P5_ASSETS_KEY` is present
 
 ### Battle rules (short)
 
-Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty. Affinities: weak / resist / null / drain / repel (Almighty ignores affinities and barriers). Weakness hits and criticals knock down and grant **One More**; down every shadow for a **Hold Up**. Guard halves damage, blocks knockdown, and restores a little SP. Buffs/debuffs last three turns. Charge / Concentrate multiply the next physical / magic hit by 2.5×. Multi-hit skills strike repeatedly.
+Turn order by agility. Elements: Physical, Gun, Fire, Ice, Electric, Wind, Psychic, Nuclear, Bless, Curse, Almighty. Affinities: weak / resist / null / drain / repel (Almighty ignores affinities and barriers). Weakness hits and criticals knock down and grant **One More**; down every shadow for a **Hold Up**. Guard halves damage, blocks knockdown, and restores a little SP. Attack/Defence/Agility buffs and debuffs stack in stages (cap ±2), last three turns, and refresh on reapply; Dekaja strips boosts, Dekunda clears drops, Charge/Concentrate and barriers are separate. Charge / Concentrate multiply the next physical / magic hit by 2.5×. Multi-hit skills strike repeatedly. **Baton Pass** ranks 1–3 add 25%/50%/75% damage, 15%/30%/45% healing, 20%/40%/60% SP discount, and restore 10 SP per rank; you cannot pass to a downed or skip-locked ally. **All-Out Attack** damage scales with how many thieves are standing (a solo finisher is weaker than a full party). Skills are authored as composable effect primitives — see `docs/skill-effects.md`.
 
 ## Desktop & responsive layout
 
@@ -91,9 +91,9 @@ The PWA installs on phone and desktop (`orientation: any`, so desktop windows ca
 | UI | React 19 + TypeScript, custom CSS (no Tailwind), phone-first responsive PWA (430px phone column, desktop grid ≥1024px) |
 | Build | Vite 8, Sharp WebP pipeline |
 | Engine | Seeded `src/engine/` combat module — `state + action → new state + events`. Plain JSON state, no clock, no React or DOM imports. |
-| Data | `src/game/data.ts` — real names/skills/affinities, original flavour text only |
+| Data | `content/*.json` validated in `src/game/schema.ts`, exported from `src/game/data.ts` — original flavour text only |
 | Art | `@hum2a/persona5-assets` pull (`scripts/p5-assets.mjs`); empty frames when the key is absent |
-| Audio | Synthesized Web Audio in `src/lib/audio.ts` (music off by default, mute toggle) |
+| Audio | Package files only (`docs/audio.md`); silent fallback; music off by default |
 | Host | Cloudflare Worker `one-more` serving `dist/` (SPA fallback for pages, 404 for missing `/assets/*`) |
 
 ## Setup
@@ -125,10 +125,10 @@ P5_ASSETS_KEY=your-licence-key
 | Missing, `npm run dev` (including when `CI` is set) | Exit 0, because `predev` passes `--allow-missing`. Empty frames (no drawn characters) |
 | Missing, a non-CI `npm run build` | Exit 0, null art index → empty frames |
 | Missing, CI `npm run build` or `P5_ASSETS_REQUIRED=1` without `--allow-missing` | Exit 1 with a short explanation. The Deploy workflow always sets this. |
-| Present & valid | Download curated stills and any roster model zips → WebP under `public/p5/` → regenerate `src/game/p5AssetIndex.generated.ts` |
+| Present & valid | Download curated stills, optional meshes/textures/audio → gitignored `public/p5/` → regenerate `src/game/p5AssetIndex.generated.ts` |
 | Present & rejected, or a selected file missing | Exit 1 (fail the build) |
 
-`npm run deploy` rebuilds first, then refuses to upload unless every index slot is filled and the matching file is in `dist/`. Pulled files are gitignored. The service worker precaches only the app shell; `/p5/` loads when an image asks for it and is kept in a separate runtime cache. Team portraits and the battle backdrop use lazy loading. Never commit asset images, models or zips; never print the key.
+`npm run deploy` rebuilds first, then refuses to upload unless every **required** art slot is filled and every filled index path (including optional mesh/audio/texture) is in `dist/`. Empty optional slots are allowed. Pulled files are gitignored. The service worker precaches only the app shell; `/p5/` loads when an image asks for it and is kept in a separate runtime cache. Team portraits and the battle backdrop use lazy loading. Never commit asset images, models, audio or zips; never print the key. Policy: [`docs/audio.md`](./docs/audio.md), juice: [`docs/juice.md`](./docs/juice.md).
 
 The Shadow roster and Joker’s recruitable stock only include Personas that have a 2D still or a model zip in `@hum2a/persona5-assets`. Model zips are extracted in a gitignored cache and a real image already inside (preview or albedo, never a drawn copy) is converted to WebP. Mona’s Persona is Mercurius (concept still) because Zorro has neither a still nor a zip. Alice Hiiragi and the Joker/Pixie showtime are different pictures and are not used as stand-ins. Raw zips stay out of `public/` so they are not uploaded.
 
@@ -152,7 +152,7 @@ Verify before shipping: `npm run check:assets`, `npm run test`, `npm run typeche
 
 ## CI
 
-Pull requests and pushes to `main` run [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (workflow name **CI**, job name **`ci`**). Mark `ci` as the required check. It installs with `npm ci`, then runs `npm run check:assets`, `npm run typecheck`, `npm run lint`, `npm run test`, and a keyless build: `node scripts/p5-assets.mjs --allow-missing`, then `tsc -b` and `vite build`. Actions sets `CI`, so a plain `npm run build` would stop without a licence key; the keyless flag keeps fork PRs on the empty-frame path. The workflow reads no secrets. A failing guard, typecheck, lint, test or build fails the job. The job summary lists `dist/` sizes and does not enforce a budget. After the build it confirms the dev perf overlay is absent from `dist`, runs `npm run perf`, and uploads `perf-report.json`. A missed budget or a failed browser run does not fail `ci`. This workflow does not deploy and does not turn on Cloudflare preview URLs. Production publish stays on the dispatch-only Deploy workflow.
+Pull requests and pushes to `main` run [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (workflow name **CI**, job name **`ci`**). Mark `ci` as the required check. It installs with `npm ci`, then runs `npm run check:assets`, `npm run typecheck`, `npm run lint`, `npm run test`, and a keyless build: `node scripts/p5-assets.mjs --allow-missing`, then `tsc -b` and `vite build`. Actions sets `CI`, so a plain `npm run build` would stop without a licence key; the keyless flag keeps fork PRs on the empty-frame path. The workflow reads no secrets. A failing guard, typecheck, lint, test or build fails the job. The job summary lists `dist/` sizes and does not enforce a budget. After the build it confirms the dev perf overlay is absent from `dist`, runs `npm run perf`, and uploads `perf-report.json`. A missed budget or a failed browser run does not fail `ci`. This workflow does not deploy and does not turn on Cloudflare preview URLs. Production publish stays on the dispatch-only Deploy workflow. Feature flags are client-side (`docs/feature-flags.md`); there is no staging Worker.
 
 ## Deploy
 
@@ -186,4 +186,4 @@ npm run deploy
 
 ## Licence
 
-Unofficial fan project, **not affiliated with Atlus**. Character, Persona, shadow and skill names and game facts belong to their owners. Writing and audio in this repository are original. Official Persona 5 artwork is **not stored here** — it is pulled only with a private licence key via `@hum2a/persona5-assets` and must not be redistributed from forks or CI caches. Atlus logos, fonts, music and sound effects are not used.
+Unofficial fan project, **not affiliated with Atlus**. Character, Persona, shadow and skill names and game facts belong to their owners. Writing in this repository is original. Official Persona 5 artwork and audio are **not stored here** — they are pulled only with a private licence key via `@hum2a/persona5-assets` and must not be redistributed from forks or CI caches. Atlus logos and fonts are not used. Missing package audio is silence.

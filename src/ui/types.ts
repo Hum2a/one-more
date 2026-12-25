@@ -2,7 +2,7 @@ import type { Element } from '../game/data'
 
 export type Mode = 'quick' | 'waves' | 'boss'
 export type Menu = 'main' | 'skills' | 'items' | 'baton'
-export type Screen = 'home' | 'preview' | 'battle'
+export type Screen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary'
 
 export interface Pending {
   action: 'attack' | 'gun' | 'down-shot' | 'skill' | 'item'
@@ -17,6 +17,8 @@ export interface Anim {
   targetUids: string[]
   element?: Element
   kind: string
+  /** Engine event kind that triggered the anim (weak/crit even when kind is skill). */
+  impact?: string
   key: number
 }
 

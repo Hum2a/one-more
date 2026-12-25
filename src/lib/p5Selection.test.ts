@@ -2,10 +2,10 @@ import { find } from '@hum2a/persona5-assets'
 import spritesSource from '../components/Sprites.tsx?raw'
 import { describe, expect, it } from 'vitest'
 import { JOKER_PERSONAS, PARTY, SHADOWS } from '../game/data'
-import { ART_SELECTION, findModelForName, MAX_BYTES, MODEL_SELECTION, MODEL_TARGETS, PERSONA_NAME_TO_SLOT, SELECTION } from '../../scripts/p5-selection.mjs'
+import { ART_SELECTION, AUDIO_SELECTION, CATEGORY_REQUIRED, MESH_SELECTION, TEXTURE_SELECTION, findModelForName, MAX_BYTES, MODEL_SELECTION, MODEL_TARGETS, PERSONA_NAME_TO_SLOT, SELECTION } from '../../scripts/p5-selection.mjs'
 import { artPullPlan, artPullPlanFromEnv } from '../../scripts/p5-assets-policy.mjs'
 import { MAX_UNCOMPRESSED_BYTES, MAX_ZIP_ENTRIES, pickStillFromFiles, scoreStillPath } from '../../scripts/p5-model-still.mjs'
-import { indexBlock, isRegularFile, missingArtFiles, nullSlotCount, quotedArtPaths, shippedArtStatus } from '../../scripts/require-shipped-art.mjs'
+import { indexBlock, isRegularFile, missingArtFiles, nullSlotCount, quotedArtPaths, quotedOptionalPaths, shippedArtStatus } from '../../scripts/require-shipped-art.mjs'
 
 describe('licensed art selection', () => {
   it('points every slot at a real file under the size cap', () => {
@@ -103,6 +103,22 @@ describe('art pull policy', () => {
   })
 })
 
+describe('optional pipeline categories', () => {
+  it('ships selection configs for mesh, audio and textures without requiring package files', () => {
+    expect(CATEGORY_REQUIRED.art).toBe(true)
+    expect(CATEGORY_REQUIRED.audio).toBe(false)
+    expect(CATEGORY_REQUIRED.mesh).toBe(false)
+    expect(CATEGORY_REQUIRED.texture).toBe(false)
+    expect(AUDIO_SELECTION.some((pick) => pick.slot === 'sfx.hit')).toBe(true)
+    expect(AUDIO_SELECTION.some((pick) => pick.slot === 'music.battle')).toBe(true)
+    expect(MESH_SELECTION.some((pick) => pick.slot === 'mesh.shadow.slime')).toBe(true)
+    expect(MESH_SELECTION.some((pick) => pick.slot === 'mesh.env.leblanc')).toBe(true)
+    expect(TEXTURE_SELECTION.some((pick) => pick.slot === 'tex.env.battle')).toBe(true)
+    const slots = new Set(AUDIO_SELECTION.map((pick) => pick.slot))
+    expect(slots.size).toBe(AUDIO_SELECTION.length)
+  })
+})
+
 describe('deploy art gate', () => {
   it('counts empty index slots and ignores Persona names with no still', () => {
     const empty = "export const P5_ART_INDEX = {\n  'party.joker.portrait': null,\n}\nexport const P5_ART_AVAILABLE = false\n"
@@ -125,6 +141,24 @@ describe('deploy art gate', () => {
 
   it('refuses to scan the whole file when the index markers are missing', () => {
     expect(() => indexBlock('export const PERSONA_NAME_TO_SLOT = { Mercurius: null, }\n')).toThrow(/P5_ART_INDEX/)
+  })
+
+  it('allows empty optional slots and still checks filled optional paths', () => {
+    const source = [
+      'export const P5_MESH_INDEX = {',
+      "  'mesh.env.leblanc': null,",
+      '}',
+      'export const P5_MESH_AVAILABLE = false',
+      'export const P5_AUDIO_INDEX = {',
+      "  'sfx.hit': 'p5/audio/sfx-hit.ogg',",
+      '}',
+      'export const P5_AUDIO_AVAILABLE = true',
+      'export const P5_TEXTURE_INDEX = {',
+      "  'tex.env.battle': null,",
+      '}',
+      'export const P5_TEXTURE_AVAILABLE = false',
+    ].join('\n')
+    expect(quotedOptionalPaths(source)).toEqual(['p5/audio/sfx-hit.ogg'])
   })
 
   it('accepts a real file and rejects a directory or a missing path', () => {

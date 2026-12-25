@@ -1,0 +1,76 @@
+{
+  "validClientMessages": [
+    {
+      "type": "hello",
+      "protocolVersion": 1,
+      "contentVersion": "sim-2",
+      "contentHash": "abc12345",
+      "lastStateVersion": 0
+    },
+    {
+      "type": "action",
+      "clientActionId": "act-0001",
+      "expectedVersion": 3,
+      "action": { "type": "skill", "skillId": "agi", "targetUid": "enemy-1" }
+    },
+    {
+      "type": "action",
+      "clientActionId": "act-0002",
+      "expectedVersion": 4,
+      "action": { "type": "guard" }
+    },
+    { "type": "resync", "lastStateVersion": 2 },
+    { "type": "forfeit", "clientActionId": "forfeit-1" },
+    { "type": "ping", "sentAtMs": 1700000000000 }
+  ],
+  "invalidClientMessages": [
+    { "type": "hello", "protocolVersion": 1 },
+    { "type": "hello", "protocolVersion": 1, "contentVersion": "sim-2", "contentHash": "abc", "extra": true },
+    { "type": "action", "clientActionId": "act-1", "expectedVersion": -1, "action": { "type": "guard" } },
+    { "type": "action", "clientActionId": "act-2", "expectedVersion": 0, "action": { "type": "attack" } },
+    { "type": "action", "clientActionId": "act-3", "expectedVersion": 0, "action": { "type": "guard", "hp": 999 } },
+    { "type": "unknown", "foo": "bar" }
+  ],
+  "validServerMessages": [
+    {
+      "type": "welcome",
+      "protocolVersion": 1,
+      "contentVersion": "sim-2",
+      "contentHash": "abc12345",
+      "stateVersion": 0,
+      "stateHash": "h0001",
+      "snapshot": {
+        "stateVersion": 0,
+        "round": 1,
+        "phase": "player",
+        "activeUid": "p1",
+        "stateHash": "h0001",
+        "payload": {}
+      }
+    },
+    {
+      "type": "checkpoint",
+      "stateVersion": 5,
+      "stateHash": "h0005",
+      "actionCount": 5
+    },
+    {
+      "type": "reject",
+      "code": "CONTENT_MISMATCH",
+      "reason": "Content mismatch"
+    },
+    {
+      "type": "error",
+      "code": "STALE_VERSION",
+      "message": "Action version is out of date",
+      "stateVersion": 4
+    },
+    { "type": "pong", "sentAtMs": 1000, "serverTimeMs": 1012 }
+  ],
+  "invalidServerMessages": [
+    { "type": "checkpoint", "stateVersion": 1, "stateHash": "h1" },
+    { "type": "reject", "code": "MADE_UP", "reason": "nope" },
+    { "type": "error", "code": "INVALID_MESSAGE", "message": "" },
+    { "type": "pong", "sentAtMs": -5, "serverTimeMs": 10 }
+  ]
+}

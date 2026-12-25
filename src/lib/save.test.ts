@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { defaultAudioSettings } from './audioSettings'
+import { defaultPrefs, normalizePrefs } from './prefs'
 import {
   LEGACY_MUTED_KEY, LEGACY_THEME_KEY, LEGACY_WALLET_KEY, SAVE_BACKUP_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION,
-  canonicalize, clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave,
+  canonicalize, clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave, normalizeProgress,
   loadGame, openSaveAdapter, stampAutosave, writeSave, writeSlot,
 } from './save'
 
@@ -38,7 +39,15 @@ describe('save format', () => {
     expect(loaded.document.progress.wallet.items['revival-bead']).toBe(2)
     expect(loaded.document.progress.wallet.items['life-ointment']).toBe(1)
     expect(loaded.document.progress.wallet.items['snuff-soul']).toBeGreaterThan(0)
-    expect(loaded.document.settings).toEqual({ theme: 'persona-4', muted: true, musicOn: false, audio: defaultAudioSettings() })
+    expect(loaded.document.settings).toEqual({
+      theme: 'persona-4',
+      muted: true,
+      musicOn: false,
+      audio: defaultAudioSettings(),
+      telemetryOptIn: false,
+      ...defaultPrefs(),
+    })
+    expect(loaded.document.bestiary).toEqual({})
     expect(legacy.values.has(LEGACY_WALLET_KEY)).toBe(false)
     const again = await loadGame(adapter, legacy)
     expect(again.status).toBe('ok')
@@ -96,23 +105,25 @@ describe('save format', () => {
   })
 
   it('migrates a schema 1 document and keeps the captured wallet', () => {
-    const sealed = fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-3', muted: '0' })
-    const progress = {
-      bossId: sealed.progress.bossId,
-      difficulty: sealed.progress.difficulty,
-      mode: sealed.progress.mode,
-      team: sealed.progress.team,
-      wallet: { items: sealed.progress.wallet.items, yen: sealed.progress.wallet.yen },
-      wave: sealed.progress.wave,
+    const current = JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-3', muted: '0' }))) as Record<string, unknown>
+    const settings = { theme: 'persona-3', muted: false, musicOn: false }
+    const unsigned = {
+      schemaVersion: 1,
+      settings,
+      progress: normalizeProgress(current.progress),
+      slots: current.slots,
+      autosave: current.autosave,
     }
-    const settings = { theme: 'persona-3' as const, muted: false, musicOn: false }
-    const body = { schemaVersion: 1, settings, progress, slots: [null, null, null], autosave: null }
-    const legacy = { ...body, checksum: fnv1a(canonicalize(body)) }
+    const checksum = fnv1a(canonicalize(unsigned))
+    const legacy: Record<string, unknown> = { ...unsigned, checksum }
     const migrated = importSave(JSON.stringify(legacy))
     expect(migrated.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
     expect(migrated.settings.theme).toBe('persona-3')
     expect(migrated.settings.muted).toBe(false)
     expect(migrated.settings.audio).toEqual(defaultAudioSettings())
+    expect(migrated.settings.telemetryOptIn).toBe(false)
+    expect(migrated.settings.confirmActions).toBe(true)
+    expect(migrated.bestiary).toEqual({})
     expect(migrated.progress.wallet.yen).toBe(8800)
     expect(migrated.progress.wallet.loadouts).toEqual({})
     expect(migrated.progress.compendium).toEqual([])
@@ -121,33 +132,66 @@ describe('save format', () => {
     expect(() => importSave(JSON.stringify(legacy))).toThrow(/checksum/)
   })
 
-  it('migrates a schema 2 document into equipment and XP fields', () => {
-    const sealed = fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-4', muted: '1' })
-    const progress = {
-      bossId: sealed.progress.bossId,
-      difficulty: sealed.progress.difficulty,
-      mode: sealed.progress.mode,
-      team: sealed.progress.team,
-      wallet: { items: sealed.progress.wallet.items, yen: sealed.progress.wallet.yen },
-      wave: sealed.progress.wave,
-    }
+  it('migrates a schema 2 document into prefs, bestiary, equipment and XP fields', () => {
     const body = {
       schemaVersion: 2,
-      settings: sealed.settings,
-      progress,
+      settings: { theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings() },
+      progress: JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-4', muted: '1' }))).progress,
       slots: [null, null, null],
       autosave: null,
     }
-    const legacy = { ...body, checksum: fnv1a(canonicalize(body)) }
-    const migrated = importSave(JSON.stringify(legacy))
-    expect(migrated.schemaVersion).toBe(3)
+    const checksum = fnv1a(canonicalize(body))
+    const migrated = importSave(JSON.stringify({ ...body, checksum }))
+    expect(migrated.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
+    expect(migrated.settings.musicOn).toBe(true)
+    expect(migrated.settings.recommendWeak).toBe(true)
+    expect(migrated.settings.telemetryOptIn).toBe(false)
+    expect(migrated.bestiary).toEqual({})
     expect(migrated.progress.thiefXp).toEqual({})
     expect(migrated.progress.personaXp).toEqual({})
-    expect(migrated.settings.muted).toBe(true)
+  })
+
+  it('falls back to default prefs when stored settings are invalid', () => {
+    const sealed = fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-5', muted: '0' })
+    const parsed = importSave(exportSave(sealed))
+    expect(parsed.settings.textSize).toBe('normal')
+    expect(parsed.settings.confirmActions).toBe(true)
+    expect(normalizePrefs({ confirmActions: 'nope', textSize: 'gigantic' })).toEqual(defaultPrefs())
   })
 
   it('checksums the canonical body', () => {
     expect(fnv1a('one-more')).toMatch(/^[0-9a-f]{8}$/)
     expect(() => importSave('{"schemaVersion":1,"checksum":"00000000"}')).toThrow(/checksum/)
+  })
+
+  it('migrates a schema 2 document and defaults telemetry off', () => {
+    const body = {
+      schemaVersion: 2,
+      settings: { theme: 'persona-5', muted: false, musicOn: false, audio: defaultAudioSettings() },
+      progress: JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-5', muted: '0' }))).progress,
+      slots: [null, null, null],
+      autosave: null,
+    }
+    const previous = { ...body, checksum: fnv1a(canonicalize(body)) }
+    const migrated = importSave(JSON.stringify(previous))
+    expect(migrated.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
+    expect(migrated.settings.telemetryOptIn).toBe(false)
+    expect(migrated.progress.wallet.yen).toBe(8800)
+    expect(() => importSave(JSON.stringify({ ...previous, checksum: '00000000' }))).toThrow(/checksum/)
+  })
+
+  it('migrates a schema 3 document into prefs and an empty bestiary', () => {
+    const body = {
+      schemaVersion: 3,
+      settings: { theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings(), telemetryOptIn: true },
+      progress: JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: 'persona-4', muted: '1' }))).progress,
+      slots: [null, null, null],
+      autosave: null,
+    }
+    const migrated = importSave(JSON.stringify({ ...body, checksum: fnv1a(canonicalize(body)) }))
+    expect(migrated.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
+    expect(migrated.settings.telemetryOptIn).toBe(true)
+    expect(migrated.settings.confirmActions).toBe(true)
+    expect(migrated.bestiary).toEqual({})
   })
 })

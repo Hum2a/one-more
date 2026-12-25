@@ -16,6 +16,7 @@ import { InstallButton } from './InstallButton'
 export function HomeScreen() {
   const {
     theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, startBattle, wave,
+    setScreen, startTutorial, prefs,
   } = useSession()
   const finePointer = useFinePointer()
 
@@ -27,6 +28,12 @@ export function HomeScreen() {
         <h1>ONE<br />MORE!</h1>
         <p className="tagline">Hit the weakness. Pass the baton.<br />Finish with an All-Out Attack.</p>
         <HelpButton />
+        <nav className="home-nav" aria-label="Game pages">
+          <button type="button" className="ghost-btn" onClick={() => setScreen('settings')}>Settings</button>
+          <button type="button" className="ghost-btn" onClick={() => setScreen('codex')}>Codex</button>
+          <button type="button" className="ghost-btn" onClick={() => setScreen('bestiary')}>Bestiary</button>
+          <button type="button" className="ghost-btn" onClick={() => startTutorial()}>{prefs.tutorialDone ? 'Guided battle' : 'First battle'}</button>
+        </nav>
         <InstallButton />
       </header>
 
@@ -106,9 +113,9 @@ export function HomeScreen() {
 
       <section className="howto">
         <h2>How it works</h2>
-        <p>Units fight on screen in the arena — {pointLabel(finePointer, false)} any sprite to inspect stats, skills and affinities (enemy affinities reveal as you hit them, or use Analyze). Joker is a Wild Card: switch his Persona once per turn from the Persona menu. Guns use limited ammo; Down Shot guarantees one knockdown per battle. Weakness hits and criticals knock shadows down and grant <strong>One More</strong> — act again, or <strong>Baton Pass</strong> to an ally for bonus power and SP. Down every shadow for a <strong>Hold Up</strong> and an <strong>All-Out Attack</strong>. Guard halves damage and blocks knockdown. Burn, shock, freeze and dizzy set up <strong>Technical</strong> hits. Buffs and debuffs last three turns. In a Hold Up you can also <strong>negotiate</strong>: demand yen or an item, or recruit a shadow as a Persona card that teaches Joker a skill for the run — personalities matter, and refusal gives the shadows free turns. Battles earn yen for the item shop.{finePointer ? ' On desktop, hover previews affinities and every command has a keyboard shortcut — press ? for the list.' : ''}</p>
+        <p>Units fight on screen in the arena — {pointLabel(finePointer, false)} any sprite to inspect stats, skills and affinities (enemy affinities reveal as you hit them, or use Analyze). Joker is a Wild Card: switch his Persona once per turn from the Persona menu. Guns use limited ammo; Down Shot guarantees one knockdown per battle. Weakness hits and criticals knock shadows down and grant <strong>One More</strong> — act again, or <strong>Baton Pass</strong> to an ally (ranks 1–3 raise damage and healing, discount SP, and restore SP). Down every shadow for a <strong>Hold Up</strong> and an <strong>All-Out Attack</strong> that scales with how many thieves are standing. Guard halves damage and blocks knockdown. Burn, shock, freeze, dizzy, forget, sleep, confuse, fear, despair, rage, brainwash and hunger each have their own rules and <strong>Technical</strong> follow-ups. Buffs and debuffs stack to ±2 stages for three turns; Dekaja/Dekunda strip boosts or drops. In a Hold Up you can also <strong>negotiate</strong>: demand yen or an item, or recruit a shadow as a Persona card that teaches Joker a skill for the run — personalities matter, and refusal gives the shadows free turns. Battles earn yen for the item shop.{finePointer ? ' On desktop, hover previews affinities and every command has a keyboard shortcut — press ? for the list.' : ''}</p>
       </section>
-      <footer>Unofficial fan project, not affiliated with Atlus. Original presentation and synthesized audio; names and game facts belong to their owners.</footer>
+      <footer>Unofficial fan project, not affiliated with Atlus. Original presentation; audio plays only from the licensed package. Names and game facts belong to their owners.</footer>
     </main>
   )
 }

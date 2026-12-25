@@ -1,9 +1,9 @@
-import { AILMENT_LABEL, type BuffStat } from '../game/data'
-import { battleYenFor } from './affinity'
+import { BOSS_WEAKNESSES, battleYenFor } from './affinity'
 import { bossScriptOf, rotatingBoss } from './boss'
+import { tickBuffs } from './buffs'
 import { formatYen } from './format'
+import { tickAilment } from './inflict'
 import { pushLog } from './log'
-import { rng } from './rng'
 import { activeCombatant, allCombatants, effectiveAgility, findCombatant, living } from './selectors'
 import type { BattleEvent, BattleState, Combatant } from './types'
 import { awardBattleXp } from './xp'
@@ -50,21 +50,13 @@ export function beginTurn(state: BattleState, events: BattleEvent[]) {
   }
   if (state.queueIndex >= state.queue.length) {
     state.round++
-    // Buffs tick down at round end.
-    for (const c of allCombatants(state)) {
-      for (const key of ['atk', 'def', 'agi'] as BuffStat[]) {
-        if (c.buffs[key].turns > 0) {
-          c.buffs[key].turns--
-          if (c.buffs[key].turns === 0) c.buffs[key].stage = 0
-        }
-      }
-    }
+    tickBuffs(state)
     const rotator = rotatingBoss(state)
-    const rotation = bossScriptOf(rotator)?.weaknessRotation
-    if (state.bossWeakness && rotation?.length) {
+    const rotation = bossScriptOf(rotator)?.weaknessRotation ?? BOSS_WEAKNESSES
+    if (state.bossWeakness && rotation.length) {
       const idx = rotation.indexOf(state.bossWeakness)
       state.bossWeakness = rotation[(idx + 1 + rotation.length) % rotation.length]
-      pushLog(state, events, { kind: 'info', text: bossScriptOf(rotator)?.weaknessShiftText ?? 'The aura shifts…' })
+      pushLog(state, events, { kind: 'info', text: bossScriptOf(rotator)?.weaknessShiftText ?? 'Satan’s aura shifts…' })
     }
     startRound(state, events)
     return
@@ -79,6 +71,7 @@ export function beginTurn(state: BattleState, events: BattleEvent[]) {
     pushLog(state, events, { kind: 'info', text: `${unit.name} gets back up.`, targetUid: unit.uid })
   }
   state.switchedUid = undefined
+  state.batonChain = []
   // Passive regeneration at the start of the owner's turn.
   if (unit.passives.includes('regenerate-1') && unit.hp < unit.maxHp) {
     const amount = Math.min(unit.maxHp - unit.hp, Math.round(unit.maxHp * 0.04))
@@ -90,68 +83,17 @@ export function beginTurn(state: BattleState, events: BattleEvent[]) {
     unit.sp += amount
     pushLog(state, events, { kind: 'heal', text: `${unit.name}'s Invigorate restores ${amount} SP.`, targetUid: unit.uid, amount })
   }
-  // Status ticks at the start of the afflicted unit's turn.
-  if (unit.status) {
-    const { kind } = unit.status
-    let skip = false
-    if (kind === 'burn') {
-      const dmg = Math.max(4, Math.round(unit.maxHp * 0.06))
-      unit.hp = Math.max(1, unit.hp - dmg)
-      pushLog(state, events, { kind: 'status', text: `${unit.name} is burned for ${dmg}.`, targetUid: unit.uid, amount: dmg })
-    } else if (kind === 'despair') {
-      const drain = Math.min(unit.sp, Math.max(5, Math.round(unit.maxSp * 0.12)))
-      unit.sp -= drain
-      pushLog(state, events, { kind: 'status', text: `${unit.name} sinks into despair and loses ${drain} SP.`, targetUid: unit.uid, amount: drain })
-      if (unit.status.turns <= 1) {
-        unit.hp = 0
-        unit.status = undefined
-        pushLog(state, events, { kind: 'status', text: `Despair claims ${unit.name}!`, targetUid: unit.uid })
-        if (checkEnd(state, events)) return
-        state.queueIndex++
-        beginTurn(state, events)
-        return
-      }
-    } else if (kind === 'sleep') {
-      if (rng(state) < 0.55) {
-        pushLog(state, events, { kind: 'status', text: `${unit.name} is fast asleep.`, targetUid: unit.uid })
-        skip = true
-      } else {
-        pushLog(state, events, { kind: 'info', text: `${unit.name} wakes up!`, targetUid: unit.uid })
-        unit.status = undefined
-      }
-    } else if (kind === 'fear') {
-      const roll = rng(state)
-      if (unit.side === 'enemy' && !unit.boss && roll < 0.3) {
-        unit.fled = true
-        unit.status = undefined
-        pushLog(state, events, { kind: 'status', text: `${unit.name} flees in fear!`, targetUid: unit.uid })
-        if (checkEnd(state, events)) return
-        state.queueIndex++
-        beginTurn(state, events)
-        return
-      }
-      if (roll < 0.4) {
-        pushLog(state, events, { kind: 'status', text: `${unit.name} is too afraid to move!`, targetUid: unit.uid })
-        skip = true
-      }
-    } else if (kind === 'shock' || kind === 'freeze') {
-      if (rng(state) < 0.45) {
-        pushLog(state, events, { kind: 'status', text: `${unit.name} is ${kind === 'shock' ? 'shocked' : 'frozen'} and can't move!`, targetUid: unit.uid })
-        skip = true
-      }
-    }
-    if (unit.status) {
-      unit.status.turns--
-      if (unit.status.turns <= 0) {
-        pushLog(state, events, { kind: 'info', text: `${unit.name} shakes off the ${AILMENT_LABEL[kind].toLowerCase()}.`, targetUid: unit.uid })
-        unit.status = undefined
-      }
-    }
-    if (skip) {
-      state.queueIndex++
-      beginTurn(state, events)
-      return
-    }
+  const tick = tickAilment(state, events, unit)
+  if (tick === 'dead') {
+    if (checkEnd(state, events)) return
+    state.queueIndex++
+    beginTurn(state, events)
+    return
+  }
+  if (tick === 'skip') {
+    state.queueIndex++
+    beginTurn(state, events)
+    return
   }
   state.phase = unit.side === 'party' ? 'player' : 'enemy'
 }
@@ -162,6 +104,7 @@ export function advanceTurn(state: BattleState, events: BattleEvent[]) {
   if (!state.actedUids.includes(active.uid)) state.actedUids.push(active.uid)
   state.pendingOneMore = false
   state.batonRank = 0
+  state.batonChain = []
   state.queueIndex++
   beginTurn(state, events)
 }

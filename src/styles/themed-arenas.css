@@ -29,6 +29,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sprite-bob, .arena-unit.party.lunging .sprite-bob, .arena-unit.enemy.lunging .sprite-bob,
-  .arena-unit.hit .sprite-bob, .arena.all-out-rush .arena-unit.party .sprite-bob, .arena.shake { animation: none !important; }
+  .arena-unit.hit .sprite-bob, .arena.all-out-rush .arena-unit.party .sprite-bob, .arena.shake,
+  .arena.flash::after { animation: none !important; }
+  .arena.flash::after { content: none; }
   .apparition, .fx { animation-duration: 0.01ms !important; }
 }

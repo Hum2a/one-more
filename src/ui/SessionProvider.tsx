@@ -1,15 +1,29 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings } from '../lib/audio'
+import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings, syncMusic } from '../lib/audio'
+import { emptyBestiary } from '../lib/bestiary'
+import { type GamePrefs } from '../lib/prefs'
 import {
-  clearSlot, exportSave, importSave, loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
+  clearSlot, exportSave, freshDocument, importSave, loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
   type SaveAdapter, type SaveDocument, type SaveProgress, type SaveSettings,
 } from '../lib/save'
-import type { Action, AutoConfig, BattleState } from '../engine'
-import type { EquipSlot } from '../game/data'
+import { hashState, type Action, type AutoConfig, type BattleState } from '../engine'
+import { configureTelemetry, recordEvent, setDebugContext } from '../lib/telemetry'
+import { CONTENT_VERSION, type EquipSlot } from '../game/data'
 import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
 import { useBattleFx } from './useBattleFx'
+
+function packSettings(state: SessionState): SaveSettings {
+  return {
+    theme: state.theme,
+    muted: state.muted,
+    musicOn: state.musicOn,
+    audio: getAudioSettings(),
+    telemetryOptIn: state.telemetryOptIn,
+    ...state.prefs,
+  }
+}
 
 type StartBattle = (
   nextMode: Mode,
@@ -23,6 +37,7 @@ interface SessionApi extends SessionState {
   popups: ReturnType<typeof useBattleFx>['popups']
   banner: string | null
   anim: ReturnType<typeof useBattleFx>['anim']
+  juice: ReturnType<typeof useBattleFx>['juice']
   /** Battle speed for the current mode. */
   speed: BattleSpeed
   setSpeed: (speed: BattleSpeed) => void
@@ -46,13 +61,27 @@ interface SessionApi extends SessionState {
   setTheme: (theme: SessionState['theme']) => void
   setMutedUi: (muted: boolean) => void
   toggleMusic: () => void
+  setTelemetryOptIn: (optIn: boolean) => void
   setMenu: (menu: SessionState['menu'], clearPending?: boolean) => void
   setPending: (pending: Pending | null) => void
+  goBack: () => void
+  requestAction: (action: Action) => void
+  confirmYes: () => void
+  confirmNo: () => void
+  rememberChoice: (actorId: string, choice: { skillId?: string; itemId?: string }) => void
   toggleInspect: (uid: string) => void
   closeInspect: () => void
   setNegotiateTargetUid: (uid: string) => void
   setShareNote: (note: string) => void
   setScreen: (screen: SessionState['screen']) => void
+  setPrefs: (prefs: Partial<GamePrefs>) => void
+  forgetSpecies: (defId: string) => void
+  forgetBestiary: () => void
+  dismissTip: () => void
+  resetTips: () => void
+  startTutorial: () => void
+  endTutorial: () => void
+  resetSaveData: () => void
   saveDoc: SaveDocument | null
   saveReady: boolean
   saveNotice: string
@@ -71,6 +100,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(initialSession)
   const stateRef = useRef(state)
   const creditedRef = useRef<{ battleId: string; yen: number }>({ battleId: '', yen: 0 })
+  const telemetryBattleRef = useRef('')
+  const telemetryFinishedRef = useRef('')
   const adapterRef = useRef<SaveAdapter | null>(null)
   const writeChain = useRef(Promise.resolve())
   const wonStamp = useRef('')
@@ -80,7 +111,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [autosaveAt, setAutosaveAt] = useState(0)
   const [audioTick, setAudioTick] = useState(0)
   const getSpeed = useCallback((): BattleSpeed => stateRef.current.speeds[stateRef.current.mode], [])
-  const { popups, banner, anim, showEvents, clearAnim, skip: clearFx } = useBattleFx(getSpeed)
+  const getBattle = useCallback(() => stateRef.current.battle, [])
+  const getEffectsOn = useCallback(() => stateRef.current.prefs.effectsOn, [])
+  const { popups, banner, anim, juice, showEvents, clearAnim, skip: clearFx } = useBattleFx(getSpeed, getBattle, getEffectsOn)
 
   const dispatch = useCallback((action: Parameters<typeof sessionReducer>[1]) => {
     const next = sessionReducer(stateRef.current, action)
@@ -92,6 +125,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { setMuted(state.muted) }, [state.muted])
   useEffect(() => { writeSpeeds(state.speeds) }, [state.speeds])
+  useEffect(() => {
+    document.documentElement.dataset.textSize = state.prefs.textSize
+    document.documentElement.dataset.quality = state.prefs.quality
+    document.documentElement.dataset.fx = state.prefs.effectsOn ? 'on' : 'off'
+  }, [state.prefs.textSize, state.prefs.quality, state.prefs.effectsOn])
   useEffect(() => installAudioUnlock(), [])
   useEffect(() => subscribeAudioSettings(() => setAudioTick((tick) => tick + 1)), [])
   useEffect(() => {
@@ -100,6 +138,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (stateRef.current.musicOn) { stopMusic(); startMusic() }
   }, [state.theme])
   useEffect(() => { if (state.musicOn) startMusic(); else stopMusic() }, [state.musicOn])
+  useEffect(() => {
+    syncMusic({ screen: state.screen, mode: state.mode, battle: state.battle })
+  }, [state.screen, state.mode, state.battle, state.musicOn])
   useEffect(() => () => stopMusic(), [])
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -113,7 +154,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const result = await loadGame(adapter, legacy)
       if (cancel) return
       applyAudioSettings(result.document.settings.audio)
-      dispatch({ type: 'hydrate', progress: result.document.progress, settings: result.document.settings })
+      configureTelemetry({ optedIn: result.document.settings.telemetryOptIn })
+      dispatch({ type: 'hydrate', progress: result.document.progress, settings: result.document.settings, bestiary: result.document.bestiary })
+      recordEvent({ name: 'session_boot' })
       setSaveDoc(result.document)
       setSaveNotice(result.notice)
       setSaveReady(true)
@@ -135,15 +178,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
       personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
     }
-    const settings: SaveSettings = { theme: state.theme, muted: state.muted, musicOn: state.musicOn, audio: getAudioSettings() }
+    const settings = packSettings(state)
     setSaveDoc((current) => {
       if (!current) return current
-      let next = withLiveState(current, progress, settings)
+      let next = withLiveState(current, progress, settings, state.bestiary)
       if (autosaveAt > 0 && next.autosave?.savedAt !== autosaveAt) next = stampAutosave(next, autosaveAt)
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -197,6 +240,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [state.battle, dispatch])
 
+  useEffect(() => {
+    const record = state.record
+    const battle = state.battle
+    if (!record || !battle) {
+      setDebugContext({ battle: null })
+      return
+    }
+    setDebugContext({
+      battle: {
+        seed: record.setup.seed,
+        partyIds: record.setup.partyIds,
+        enemyIds: record.setup.enemyIds,
+        difficulty: record.setup.difficulty,
+        steps: record.steps,
+        stateHash: hashState(battle),
+        contentVersion: battle.contentVersion || CONTENT_VERSION,
+      },
+    })
+    if (telemetryBattleRef.current !== battle.battleId) {
+      telemetryBattleRef.current = battle.battleId
+      telemetryFinishedRef.current = ''
+      recordEvent({ name: 'battle_started', mode: state.mode, difficulty: state.difficulty })
+    }
+    if (
+      (battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped')
+      && telemetryFinishedRef.current !== battle.battleId
+    ) {
+      telemetryFinishedRef.current = battle.battleId
+      recordEvent({
+        name: 'battle_finished',
+        mode: state.mode,
+        difficulty: state.difficulty,
+        outcome: battle.phase,
+      })
+    }
+  }, [state.battle, state.record, state.mode, state.difficulty])
+
   const startBattle = useCallback<StartBattle>((nextMode, nextWave, carry, recruited = [], preview = false) => {
     dispatch({
       type: 'start-battle',
@@ -219,6 +299,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     popups,
     banner,
     anim,
+    juice,
     speed: state.speeds[state.mode],
     setSpeed: (speed) => dispatch({ type: 'set-speed', speed }),
     cycleSpeed: () => dispatch({ type: 'set-speed', speed: nextSpeed(stateRef.current.speeds[stateRef.current.mode]) }),
@@ -227,6 +308,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     doAction: (action) => {
       if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
       dispatch({ type: 'apply', action })
+    },
+    requestAction: (action) => {
+      if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
+      dispatch({ type: 'request-action', action })
+    },
+    goBack: () => dispatch({ type: 'go-back' }),
+    confirmYes: () => dispatch({ type: 'confirm-yes' }),
+    confirmNo: () => dispatch({ type: 'confirm-no' }),
+    rememberChoice: (actorId, choice) => dispatch({ type: 'remember', actorId, ...choice }),
+    setPrefs: (prefs) => dispatch({ type: 'set-prefs', prefs }),
+    forgetSpecies: (defId) => dispatch({ type: 'forget-species', defId }),
+    forgetBestiary: () => dispatch({ type: 'forget-bestiary' }),
+    dismissTip: () => dispatch({ type: 'dismiss-tip' }),
+    resetTips: () => dispatch({ type: 'reset-tips' }),
+    startTutorial: () => dispatch({ type: 'start-tutorial' }),
+    endTutorial: () => dispatch({ type: 'end-tutorial' }),
+    resetSaveData: () => {
+      const fresh = freshDocument()
+      applyAudioSettings(fresh.settings.audio)
+      configureTelemetry({ optedIn: fresh.settings.telemetryOptIn })
+      setSaveDoc(fresh)
+      dispatch({ type: 'hydrate', progress: fresh.progress, settings: fresh.settings, bestiary: emptyBestiary() })
+      dispatch({ type: 'set-theme', theme: fresh.settings.theme })
+      dispatch({ type: 'set-muted', muted: false })
+      dispatch({ type: 'set-music', musicOn: false })
+      dispatch({ type: 'set-screen', screen: 'home' })
+      setSaveNotice('Save data reset.')
     },
     startAuto: () => dispatch({ type: 'auto-start' }),
     stopAuto: () => dispatch({ type: 'auto-stop', reason: 'manual' }),
@@ -242,6 +350,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setTheme: (theme) => dispatch({ type: 'set-theme', theme }),
     setMutedUi: (muted) => dispatch({ type: 'set-muted', muted }),
     toggleMusic: () => dispatch({ type: 'set-music', musicOn: !stateRef.current.musicOn }),
+    setTelemetryOptIn: (optIn) => {
+      configureTelemetry({ optedIn: optIn })
+      dispatch({ type: 'set-telemetry', telemetryOptIn: optIn })
+    },
     setMenu: (menu, clearPending) => dispatch({ type: 'set-menu', menu, clearPending }),
     setPending: (pending) => dispatch({ type: 'set-pending', pending }),
     toggleInspect: (uid) => dispatch({ type: 'toggle-inspect', uid }),
@@ -260,15 +372,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
         personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
       }
-      const settings: SaveSettings = { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn, audio: getAudioSettings() }
-      setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings), index, Date.now()) : current))
+      const settings = packSettings(stateRef.current)
+      setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings, stateRef.current.bestiary), index, Date.now()) : current))
       setSaveNotice(`Saved slot ${index + 1}.`)
       playSfx('select')
     },
     loadSlot: (index) => {
       const slot = saveDoc?.slots[index]
       if (!slot) return
-      dispatch({ type: 'hydrate', progress: slot.progress, settings: { theme: stateRef.current.theme, muted: stateRef.current.muted, musicOn: stateRef.current.musicOn, audio: getAudioSettings() } })
+      dispatch({ type: 'hydrate', progress: slot.progress, settings: packSettings(stateRef.current), bestiary: saveDoc?.bestiary })
       setSaveNotice(`Loaded slot ${index + 1}.`)
       playSfx('select')
     },
@@ -290,8 +402,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const imported = importSave(text)
         applyAudioSettings(imported.settings.audio)
+        configureTelemetry({ optedIn: imported.settings.telemetryOptIn })
         setSaveDoc(imported)
-        dispatch({ type: 'hydrate', progress: imported.progress, settings: imported.settings })
+        dispatch({ type: 'hydrate', progress: imported.progress, settings: imported.settings, bestiary: imported.bestiary })
         setSaveNotice('Save imported.')
         return null
       } catch (error) {
@@ -300,7 +413,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return message
       }
     },
-  }), [state, popups, banner, anim, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice])
+  }), [state, popups, banner, anim, juice, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice])
 
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { AILMENT_LABEL, ELEMENT_LABEL, SKILLS, type Element } from '../game/data'
+import { AILMENT_LABEL, AILMENT_RULES, ELEMENT_LABEL, SKILLS, type BuffStat, type Element } from '../game/data'
 import { effectiveAffinity, type BattleState, type Combatant } from '../engine'
+import { AFFINITY_MARK, isKnownAffinity } from '../lib/bestiary'
 import { pointLabel, useFinePointer } from '../lib/useLayout'
 import { resolveUiArt } from '../lib/p5Art'
 import { PersonaApparition, ShadowSprite, ThiefSprite } from './Sprites'
@@ -10,18 +11,29 @@ export const ELEMENT_ICON: Record<Element, string> = {
   phys: '⚔', gun: '◎', fire: '♨', ice: '❄', elec: 'ϟ', wind: '≋', psy: '◉', nuke: '☢', bless: '✚', curse: '☾', almighty: '✦',
 }
 
+function buffArrows(stage: number): string {
+  const mark = stage > 0 ? '▲' : '▼'
+  return mark.repeat(Math.abs(stage))
+}
+
 export function unitTags(unit: Combatant): string[] {
   const buffs = (['atk', 'def', 'agi'] as const).filter((k) => unit.buffs[k].stage !== 0)
-    .map((k) => `${k === 'atk' ? 'ATK' : k === 'def' ? 'DEF' : 'AGI'}${unit.buffs[k].stage > 0 ? '▲' : '▼'}`)
+    .map((k) => `${k === 'atk' ? 'ATK' : k === 'def' ? 'DEF' : 'AGI'}${buffArrows(unit.buffs[k].stage)} ${unit.buffs[k].turns}t`)
   return [
     ...(unit.down && unit.hp > 0 ? ['DOWN'] : []),
     ...(unit.guarding ? ['GUARD'] : []),
     ...(unit.charge ? [unit.charge === 'phys' ? 'CHARGE' : 'CONCENTRATE'] : []),
     ...(unit.barrier ? [unit.barrier === 'phys' ? 'TETRAKARN' : 'MAKARAKARN'] : []),
     ...(unit.fled ? ['LEFT'] : []),
-    ...(unit.status ? [AILMENT_LABEL[unit.status.kind].toUpperCase()] : []),
+    ...(unit.status ? [`${AILMENT_LABEL[unit.status.kind].toUpperCase()} ${unit.status.turns}t`] : []),
     ...buffs,
   ]
+}
+
+function inspectBuffLine(unit: Combatant): string | null {
+  const parts = (['atk', 'def', 'agi'] as BuffStat[]).filter((stat) => unit.buffs[stat].stage !== 0)
+    .map((stat) => `${stat.toUpperCase()} ${unit.buffs[stat].stage > 0 ? '+' : ''}${unit.buffs[stat].stage} (${unit.buffs[stat].turns} turns)`)
+  return parts.length ? parts.join(' · ') : null
 }
 
 function ArtFrame({ src, className, imgClass }: { src: string | null; className: string; imgClass: string }) {
@@ -88,10 +100,11 @@ function knownEnemyAffinities(unit: Combatant): [Element, string][] {
     .map((element) => [element, String(unit.discovered[element])])
 }
 
-export function ArenaUnit({ unit, active, targetable, onClick, popup, anim, kbd }: {
+export function ArenaUnit({ unit, active, targetable, recommended, onClick, popup, anim, kbd }: {
   unit: Combatant
   active: boolean
   targetable: boolean
+  recommended?: boolean
   onClick?: () => void
   popup?: Popup
   anim?: Anim | null
@@ -108,6 +121,7 @@ export function ArenaUnit({ unit, active, targetable, onClick, popup, anim, kbd 
     'arena-unit', unit.side, active ? 'active' : '', unit.down ? 'down' : '', unit.hp <= 0 ? 'dead' : '',
     unit.fled ? 'fled' : '', targetable ? 'targetable' : '', inspects ? 'inspectable' : '',
     isActor ? 'lunging' : '', isTarget ? 'hit' : '', unit.boss ? 'boss' : '',
+    recommended ? 'recommended' : '',
   ].join(' ')
   return (
     <button
@@ -121,9 +135,15 @@ export function ArenaUnit({ unit, active, targetable, onClick, popup, anim, kbd 
       <span className="sr-only">{`HP ${unit.hp} of ${unit.maxHp}${unit.side === 'party' ? `, SP ${unit.sp} of ${unit.maxSp}` : ''}${unit.down ? ', knocked down' : ''}.${action}`}</span>
       {known.length > 0 && (
         <span className="affinity-tip" aria-hidden="true">
-          {known.map(([element, affinity]) => (
-            <span key={element} className={`tip-aff aff-${affinity}`}>{ELEMENT_ICON[element]} {affinity}</span>
-          ))}
+          {known.map(([element, affinity]) => {
+            const mark = isKnownAffinity(affinity) ? AFFINITY_MARK[affinity] : { letter: '?', word: affinity }
+            return (
+              <span key={element} className={`tip-aff aff-${affinity}`} title={mark.word}>
+                <span className="aff-letter" aria-hidden="true">{mark.letter}</span>
+                {ELEMENT_ICON[element]} {mark.word}
+              </span>
+            )
+          })}
         </span>
       )}
       {popup && <span key={popup.key} className="popup">{popup.label}</span>}
@@ -177,6 +197,13 @@ export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
           {unit.loadout && Object.values(unit.loadout).some(Boolean) && (
             <p>Gear: {Object.values(unit.loadout).filter(Boolean).join(' · ')}</p>
           )}
+          {unit.status && (
+            <p>
+              Ailment: {AILMENT_LABEL[unit.status.kind]} ({unit.status.turns} turns left)
+              <span aria-hidden="true" style={{ color: AILMENT_RULES[unit.status.kind].tint }}> ●</span>
+            </p>
+          )}
+          {inspectBuffLine(unit) && <p>Buffs: {inspectBuffLine(unit)}</p>}
           {unitTags(unit).length > 0 && <p>{unitTags(unit).join(' · ')}</p>}
         </div>
         <button ref={closeRef} type="button" className="ghost-btn" onClick={onClose} aria-label="Close details">✕</button>
@@ -187,7 +214,7 @@ export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
           return (
             <span key={element} className={`affinity-cell aff-${known ?? 'unknown'}`}>
               <strong>{ELEMENT_ICON[element]} {ELEMENT_LABEL[element]}</strong>
-              <em>{known ? known.toUpperCase() : '???'}</em>
+              <em>{known && isKnownAffinity(known) ? `${AFFINITY_MARK[known].letter} ${AFFINITY_MARK[known].word}` : known ? String(known).toUpperCase() : '???'}</em>
             </span>
           )
         })}

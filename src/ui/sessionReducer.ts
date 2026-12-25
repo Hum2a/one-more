@@ -1,23 +1,19 @@
-import { SHADOWS } from '../game/data'
+import { QUICK_SHADOW_POOL, WAVE_TIERS } from '../game/data'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
 import type { EquipSlot } from '../game/data'
 import type { PersonaProgress, ThiefProgress } from '../engine/types'
+import { applyBestiary, emptyBestiary, forgetSpecies, harvestBestiary, mergeBestiary, type Bestiary } from '../lib/bestiary'
+import { TUTORIAL_ENEMIES, TUTORIAL_PARTY, TUTORIAL_SEED, tipForEvents, type TipId } from '../lib/codex'
+import { defaultPrefs, normalizePrefs, type GamePrefs } from '../lib/prefs'
 import { loadTheme, type ThemeId } from '../lib/theme'
 import type { SaveProgress, SaveSettings } from '../lib/save'
 import { readSpeeds, type BattleSpeed, type SpeedByMode } from '../lib/battleSpeed'
 import { recordStep, startRecord, type BattleRecord, type BattleSetup } from '../lib/battleLog'
+import { canGoBack, confirmCopy, emptyMenu, goBack as popMenu, pushMenu, remember, resetMenu, riskyKind, type ConfirmPrompt } from '../lib/menuStack'
 import type { Menu, Mode, Pending, Screen } from './types'
 
-const SHADOW_POOL = SHADOWS.filter((s) => !s.boss).map((s) => s.id)
-
-export const WAVE_TIERS: string[][] = [
-  ['slime', 'jack-frost', 'mothman', 'diego'],
-  ['mothman', 'diego', 'black-frost', 'jack-frost', 'lucy', 'slime', 'pandora'],
-  ['black-frost', 'quetzalcoatl', 'cendrillon', 'gorokichi', 'necronomicon', 'celestine', 'ella'],
-  ['quetzalcoatl', 'cendrillon', 'gorokichi', 'valjean', 'lucy', 'fafnir', 'celestine'],
-  ['valjean', 'lucy', 'gorokichi', 'cendrillon', 'quetzalcoatl', 'hereward', 'fafnir'],
-]
+export { WAVE_TIERS } from '../game/data'
 
 export interface AutoState {
   enabled: boolean
@@ -41,8 +37,11 @@ export interface SessionState {
   wave: number
   menu: Menu
   pending: Pending | null
+  confirm: ConfirmPrompt | null
+  lastByActor: Record<string, { skillId?: string; itemId?: string }>
   muted: boolean
   musicOn: boolean
+  telemetryOptIn: boolean
   bossId: 'satan' | 'satanael'
   theme: ThemeId
   wallet: Wallet
@@ -57,6 +56,10 @@ export interface SessionState {
   /** Structured log, setup and steps for the current battle. Null before one starts. */
   record: BattleRecord | null
   auto: AutoState
+  prefs: GamePrefs
+  bestiary: Bestiary
+  tutorialActive: boolean
+  activeTip: TipId | null
 }
 
 export type SessionAction =
@@ -68,6 +71,7 @@ export type SessionAction =
   | { type: 'set-theme'; theme: ThemeId }
   | { type: 'set-muted'; muted: boolean }
   | { type: 'set-music'; musicOn: boolean }
+  | { type: 'set-telemetry'; telemetryOptIn: boolean }
   | { type: 'set-speed'; speed: BattleSpeed; mode?: Mode }
   | { type: 'auto-start' }
   | { type: 'auto-stop'; reason: AutoState['stopped'] }
@@ -75,6 +79,11 @@ export type SessionAction =
   | { type: 'auto-step' }
   | { type: 'set-menu'; menu: Menu; clearPending?: boolean }
   | { type: 'set-pending'; pending: Pending | null }
+  | { type: 'go-back' }
+  | { type: 'request-action'; action: Action }
+  | { type: 'confirm-yes' }
+  | { type: 'confirm-no' }
+  | { type: 'remember'; actorId: string; skillId?: string; itemId?: string }
   | { type: 'toggle-inspect'; uid: string }
   | { type: 'close-inspect' }
   | { type: 'set-negotiate-target'; uid: string }
@@ -87,9 +96,17 @@ export type SessionAction =
   | { type: 'credit-yen'; delta: number }
   | { type: 'start-battle'; seed: number; mode: Mode; wave: number; carry?: Record<string, { hp: number; sp: number }>; recruited?: BattleState['recruited']; preview?: boolean }
   | { type: 'start-seeded'; seed: number; partyIds: string[] }
+  | { type: 'start-tutorial' }
+  | { type: 'end-tutorial' }
   | { type: 'apply'; action: Action }
   | { type: 'enemy-turn' }
-  | { type: 'hydrate'; progress: SaveProgress; settings: SaveSettings }
+  | { type: 'hydrate'; progress: SaveProgress; settings: SaveSettings; bestiary?: Bestiary }
+  | { type: 'set-prefs'; prefs: Partial<GamePrefs> }
+  | { type: 'set-bestiary'; bestiary: Bestiary }
+  | { type: 'forget-species'; defId: string }
+  | { type: 'forget-bestiary' }
+  | { type: 'dismiss-tip' }
+  | { type: 'reset-tips' }
 
 export interface ReduceResult {
   state: SessionState
@@ -114,8 +131,11 @@ export function initialSession(): SessionState {
     wave: 1,
     menu: 'main',
     pending: null,
+    confirm: null,
+    lastByActor: {},
     muted: readMuted(),
     musicOn: false,
+    telemetryOptIn: false,
     bossId: 'satan',
     theme: loadTheme(),
     wallet: readWallet(),
@@ -128,7 +148,55 @@ export function initialSession(): SessionState {
     speeds: readSpeeds(),
     record: null,
     auto: initialAuto(),
+    prefs: defaultPrefs(),
+    bestiary: emptyBestiary(),
+    tutorialActive: false,
+    activeTip: null,
   }
+}
+
+function machineOf(state: SessionState) {
+  return {
+    stack: state.menu === 'main' ? (['main'] as Menu[]) : (['main', state.menu] as Menu[]),
+    pending: state.pending,
+    confirm: state.confirm,
+    lastByActor: state.lastByActor,
+  }
+}
+
+function withMachine(state: SessionState, machine: ReturnType<typeof machineOf>): SessionState {
+  return {
+    ...state,
+    menu: machine.stack[machine.stack.length - 1] ?? 'main',
+    pending: machine.pending,
+    confirm: machine.confirm,
+    lastByActor: machine.lastByActor,
+  }
+}
+
+function seedBattle(battle: BattleState, bestiary: Bestiary): BattleState {
+  return { ...battle, enemies: applyBestiary(battle.enemies, bestiary) }
+}
+
+function afterEvents(state: SessionState, events: BattleEvent[]): SessionState {
+  if (!state.battle) return state
+  const bestiary = mergeBestiary(state.bestiary, harvestBestiary(state.battle.enemies))
+  const kinds = events.map((event) => event.kind)
+  const tip = tipForEvents(kinds)
+  const unseen = tip && !state.prefs.tipsSeen.includes(tip)
+  return {
+    ...state,
+    bestiary,
+    activeTip: unseen ? tip : state.activeTip,
+  }
+}
+
+function commitAction(state: SessionState, action: Action): ReduceResult {
+  if (!state.battle) return { state, events: [] }
+  const { state: battle, events } = applyAction(state.battle, action)
+  const record = state.record ? recordStep(state.record, { kind: 'action', action }, events, state.battle.round) : null
+  const cleared = withMachine({ ...state, battle, record }, resetMenu(machineOf(state)))
+  return { state: afterEvents(cleared, events), events }
 }
 
 function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number): string[] {
@@ -137,13 +205,32 @@ function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number
     const tier = WAVE_TIERS[Math.min(WAVE_TIERS.length - 1, wave - 1)]
     return randomEnemyTeam(seed, Math.min(4, 2 + Math.floor(wave / 2)), tier)
   }
-  return randomEnemyTeam(seed, 3, SHADOW_POOL)
+  return randomEnemyTeam(seed, 3, QUICK_SHADOW_POOL)
 }
 
 export function sessionReducer(state: SessionState, action: SessionAction): ReduceResult {
   switch (action.type) {
     case 'set-screen':
       return { state: { ...state, screen: action.screen, auto: action.screen === 'battle' ? state.auto : { ...state.auto, enabled: false } }, events: [] }
+    case 'set-prefs':
+      return { state: { ...state, prefs: normalizePrefs({ ...state.prefs, ...action.prefs }) }, events: [] }
+    case 'set-bestiary':
+      return { state: { ...state, bestiary: action.bestiary }, events: [] }
+    case 'forget-species':
+      return { state: { ...state, bestiary: forgetSpecies(state.bestiary, action.defId) }, events: [] }
+    case 'forget-bestiary':
+      return { state: { ...state, bestiary: emptyBestiary() }, events: [] }
+    case 'dismiss-tip': {
+      if (!state.activeTip) return { state, events: [] }
+      const tipsSeen = state.prefs.tipsSeen.includes(state.activeTip)
+        ? state.prefs.tipsSeen
+        : [...state.prefs.tipsSeen, state.activeTip]
+      return { state: { ...state, activeTip: null, prefs: { ...state.prefs, tipsSeen } }, events: [] }
+    }
+    case 'reset-tips':
+      return { state: { ...state, prefs: { ...state.prefs, tipsSeen: [], tutorialDone: false }, activeTip: null }, events: [] }
+    case 'end-tutorial':
+      return { state: { ...state, tutorialActive: false, prefs: { ...state.prefs, tutorialDone: true } }, events: [] }
     case 'auto-config':
       return { state: { ...state, auto: { ...state.auto, config: { ...state.auto.config, ...action.config } } }, events: [] }
     case 'auto-start': {
@@ -185,15 +272,43 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return { state: { ...state, muted: action.muted }, events: [] }
     case 'set-music':
       return { state: { ...state, musicOn: action.musicOn }, events: [] }
+    case 'set-telemetry':
+      return { state: { ...state, telemetryOptIn: action.telemetryOptIn }, events: [] }
     case 'set-speed': {
       const mode = action.mode ?? state.mode
       if (state.speeds[mode] === action.speed) return { state, events: [] }
       return { state: { ...state, speeds: { ...state.speeds, [mode]: action.speed } }, events: [] }
     }
-    case 'set-menu':
-      return { state: { ...state, menu: action.menu, pending: action.clearPending ? null : state.pending }, events: [] }
+    case 'set-menu': {
+      const next = action.menu === 'main' ? resetMenu(machineOf(state)) : pushMenu(machineOf(state), action.menu)
+      const machine = action.clearPending ? { ...next, pending: null, confirm: null } : next
+      return { state: withMachine(state, machine), events: [] }
+    }
     case 'set-pending':
-      return { state: { ...state, pending: action.pending }, events: [] }
+      return { state: { ...state, pending: action.pending, confirm: null }, events: [] }
+    case 'go-back': {
+      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary')) {
+        return { state: { ...state, screen: 'home' }, events: [] }
+      }
+      return { state: withMachine(state, popMenu(machineOf(state))), events: [] }
+    }
+    case 'remember':
+      return { state: withMachine(state, remember(machineOf(state), action.actorId, { skillId: action.skillId, itemId: action.itemId })), events: [] }
+    case 'request-action': {
+      const kind = riskyKind(action.action)
+      if (kind && state.prefs.confirmActions) {
+        const copy = confirmCopy(kind)
+        return { state: { ...state, confirm: { ...copy, action: action.action } }, events: [] }
+      }
+      return sessionReducer(state, { type: 'apply', action: action.action })
+    }
+    case 'confirm-yes': {
+      if (!state.confirm) return { state, events: [] }
+      const queued = state.confirm.action
+      return sessionReducer({ ...state, confirm: null }, { type: 'apply', action: queued })
+    }
+    case 'confirm-no':
+      return { state: { ...state, confirm: null }, events: [] }
     case 'toggle-inspect':
       return { state: { ...state, inspectUid: state.inspectUid === action.uid ? null : action.uid }, events: [] }
     case 'close-inspect':
@@ -234,30 +349,59 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         thiefXp: state.thiefXp,
         compendium: state.compendium,
       })
+      const seeded = seedBattle(battle, state.bestiary)
       return {
         state: {
           ...state,
-          battle,
-          record: startRecord(setup, battle),
+          battle: seeded,
+          record: startRecord(setup, seeded),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: action.wave,
           menu: 'main',
           pending: null,
+          confirm: null,
           inspectUid: null,
+          tutorialActive: false,
           screen: action.preview ? 'preview' : 'battle',
         },
         events: [],
       }
     }
+    case 'start-tutorial': {
+      const partyIds = [...TUTORIAL_PARTY]
+      const enemyIds = [...TUTORIAL_ENEMIES]
+      const setup: BattleSetup = {
+        seed: TUTORIAL_SEED, partyIds, enemyIds, difficulty: 'easy', items: { ...state.wallet.items },
+      }
+      const battle = seedBattle(createBattle({
+        partyIds, enemyIds, difficulty: 'easy', seed: TUTORIAL_SEED, items: state.wallet.items,
+      }), state.bestiary)
+      return {
+        state: {
+          ...withMachine(state, emptyMenu()),
+          team: partyIds,
+          mode: 'quick',
+          difficulty: 'easy',
+          battle,
+          record: startRecord(setup, battle),
+          auto: { ...state.auto, enabled: false, stopped: null },
+          wave: 1,
+          inspectUid: null,
+          tutorialActive: true,
+          screen: 'battle',
+        },
+        events: [],
+      }
+    }
     case 'start-seeded': {
-      const enemyIds = randomEnemyTeam(action.seed, 3, SHADOW_POOL)
+      const enemyIds = randomEnemyTeam(action.seed, 3, QUICK_SHADOW_POOL)
       const setup: BattleSetup = { seed: action.seed, partyIds: [...action.partyIds], enemyIds, difficulty: 'normal' }
-      const battle = createBattle({
+      const battle = seedBattle(createBattle({
         partyIds: action.partyIds,
         enemyIds,
         difficulty: 'normal',
         seed: action.seed,
-      })
+      }), state.bestiary)
       return {
         state: {
           ...state,
@@ -271,6 +415,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           wave: 1,
           menu: 'main',
           pending: null,
+          confirm: null,
           inspectUid: null,
           screen: 'battle',
         },
@@ -278,18 +423,26 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       }
     }
     case 'apply': {
-      if (!state.battle) return { state, events: [] }
-      const { state: battle, events } = applyAction(state.battle, action.action)
-      const record = state.record ? recordStep(state.record, { kind: 'action', action: action.action }, events, state.battle.round) : null
-      return { state: { ...state, battle, record, menu: 'main', pending: null, personaXp: battle.personaXp, thiefXp: battle.thiefXp, compendium: battle.compendium }, events }
+      const result = commitAction(state, action.action)
+      if (!result.state.battle) return result
+      return {
+        state: {
+          ...result.state,
+          personaXp: result.state.battle.personaXp,
+          thiefXp: result.state.battle.thiefXp,
+          compendium: result.state.battle.compendium,
+        },
+        events: result.events,
+      }
     }
     case 'enemy-turn': {
       if (!state.battle || state.battle.phase !== 'enemy') return { state, events: [] }
       const { state: battle, events } = performEnemyTurn(state.battle)
       const record = state.record ? recordStep(state.record, { kind: 'enemy-turn' }, events, state.battle.round) : null
-      return { state: { ...state, battle, record, personaXp: battle.personaXp, thiefXp: battle.thiefXp, compendium: battle.compendium }, events }
+      return { state: afterEvents({ ...state, battle, record, personaXp: battle.personaXp, thiefXp: battle.thiefXp, compendium: battle.compendium }, events), events }
     }
-    case 'hydrate':
+    case 'hydrate': {
+      const settings = action.settings
       return {
         state: {
           ...state,
@@ -302,12 +455,16 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           personaXp: action.progress.personaXp ?? {},
           thiefXp: action.progress.thiefXp ?? {},
           compendium: action.progress.compendium ?? [],
-          theme: action.settings.theme,
-          muted: action.settings.muted,
-          musicOn: action.settings.musicOn,
+          theme: settings.theme,
+          muted: settings.muted,
+          musicOn: settings.musicOn,
+          telemetryOptIn: settings.telemetryOptIn,
+          prefs: normalizePrefs(settings),
+          bestiary: action.bestiary ?? state.bestiary,
         },
         events: [],
       }
+    }
     default:
       return { state, events: [] }
   }

@@ -1,0 +1,86 @@
+import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
+import { normalizeTheme, type ThemeId } from './theme'
+import { TIP_IDS } from './codex'
+
+export const TEXT_SIZES = ['normal', 'large'] as const
+export type TextSize = (typeof TEXT_SIZES)[number]
+
+export const QUALITY_TIERS = ['auto', 'high', 'low'] as const
+export type QualityTier = (typeof QUALITY_TIERS)[number]
+
+export const LANGUAGES = ['en'] as const
+export type LanguageId = (typeof LANGUAGES)[number]
+
+export interface GamePrefs {
+  confirmActions: boolean
+  rememberLastAction: boolean
+  recommendWeak: boolean
+  textSize: TextSize
+  effectsOn: boolean
+  quality: QualityTier
+  language: LanguageId
+  tutorialDone: boolean
+  tipsSeen: string[]
+}
+
+export function defaultPrefs(): GamePrefs {
+  return {
+    confirmActions: true,
+    rememberLastAction: true,
+    recommendWeak: true,
+    textSize: 'normal',
+    effectsOn: true,
+    quality: 'auto',
+    language: 'en',
+    tutorialDone: false,
+    tipsSeen: [],
+  }
+}
+
+function flag(value: unknown, fallback: boolean): boolean {
+  if (value === true) return true
+  if (value === false) return false
+  return fallback
+}
+
+export function normalizePrefs(value: unknown): GamePrefs {
+  const fallback = defaultPrefs()
+  if (!value || typeof value !== 'object') return fallback
+  const raw = value as Partial<GamePrefs>
+  const textSize = TEXT_SIZES.includes(raw.textSize as TextSize) ? raw.textSize as TextSize : fallback.textSize
+  const quality = QUALITY_TIERS.includes(raw.quality as QualityTier) ? raw.quality as QualityTier : fallback.quality
+  const language = LANGUAGES.includes(raw.language as LanguageId) ? raw.language as LanguageId : fallback.language
+  const tipsSeen = Array.isArray(raw.tipsSeen)
+    ? raw.tipsSeen.filter((id): id is string => typeof id === 'string' && (TIP_IDS as readonly string[]).includes(id))
+    : fallback.tipsSeen
+  return {
+    confirmActions: flag(raw.confirmActions, fallback.confirmActions),
+    rememberLastAction: flag(raw.rememberLastAction, fallback.rememberLastAction),
+    recommendWeak: flag(raw.recommendWeak, fallback.recommendWeak),
+    textSize,
+    effectsOn: flag(raw.effectsOn, fallback.effectsOn),
+    quality,
+    language,
+    tutorialDone: flag(raw.tutorialDone, fallback.tutorialDone),
+    tipsSeen: [...new Set(tipsSeen)],
+  }
+}
+
+export interface SaveSettingsV2 {
+  theme: ThemeId
+  muted: boolean
+  musicOn: boolean
+  audio: AudioBusSettings
+}
+
+export function schema2Settings(value: unknown): SaveSettingsV2 {
+  const fallback = { theme: 'persona-5' as ThemeId, muted: false, musicOn: false, audio: defaultAudioSettings() }
+  if (!value || typeof value !== 'object') return fallback
+  const raw = value as Partial<SaveSettingsV2>
+  return {
+    theme: normalizeTheme(raw.theme),
+    muted: raw.muted === true,
+    musicOn: raw.musicOn === true,
+    audio: normalizeAudioSettings(raw.audio ?? fallback.audio),
+  }
+}
