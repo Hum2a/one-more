@@ -6,7 +6,10 @@ import { completePalaceBattle, normalizePalaceSession, purchasePalaceItem, resol
 import { normalizeDifficultyRules, type DifficultyRules } from '../engine/difficulty'
 import { beginProfileBattle, consumeProfile, freshProfile, normalizeProfile, type Profile } from '../lib/profile'
 import type { AchievementId } from '../lib/achievements'
-import { QUICK_SHADOW_POOL, WAVE_TIERS } from '../game/data'
+import { awardBond, bondRank, bondRanks, normalizeBonds, type BondAward, type BondState, type BondRankEvent } from '../engine/bonds'
+import { QUICK_SHADOW_POOL, SHADOW_BY_ID, WAVE_TIERS } from '../game/data'
+import { executeFusion, retirePersona, type FusionRequest } from '../engine/fusion'
+import { recallCost, canRecall } from '../lib/compendium'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
 import type { EquipSlot } from '../game/data'
@@ -46,6 +49,8 @@ export interface SessionState {
   challengeBests?: ChallengeBests
   profile: Profile
   achievementNotices: AchievementId[]
+  bonds?: BondState
+  bondEvents?: BondRankEvent[]
   mode: Mode
   difficulty: Difficulty
   difficultyRules?: DifficultyRules
@@ -69,6 +74,8 @@ export interface SessionState {
   personaXp: Record<string, PersonaProgress>
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
+  seenPersonas: string[]
+  recruited: BattleState['recruited']
   negotiateTargetUid: string | null
   shareNote: string
   inspectUid: string | null
@@ -142,6 +149,9 @@ export type SessionAction =
   | { type: 'unequip'; ownerId: string; slot: EquipSlot }
   | { type: 'sync-items'; items: Record<string, number> }
   | { type: 'credit-yen'; delta: number }
+  | { type: 'recall-persona'; shadowId: string }
+  | { type: 'fuse-personas'; request: FusionRequest }
+  | { type: 'retire-persona'; id: string }
   | { type: 'start-battle'; seed: number; mode: Mode; wave: number; carry?: Record<string, { hp: number; sp: number }>; recruited?: BattleState['recruited']; preview?: boolean }
   | { type: 'start-seeded'; seed: number; partyIds: string[] }
   | { type: 'start-tutorial' }
@@ -192,6 +202,8 @@ export function initialSession(): SessionState {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    seenPersonas: [],
+    recruited: [],
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: null,
@@ -265,6 +277,22 @@ function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number
   return randomEnemyTeam(seed, 3, QUICK_SHADOW_POOL)
 }
 
+function palaceBondProgress(state: SessionState, before: PalaceSession, after: PalaceSession, wonBattle: boolean) {
+  if (before === after) return {}
+  const reasons: BondAward[] = []
+  if (wonBattle) reasons.push('encounter')
+  if (after.run.floorIndex > before.run.floorIndex) reasons.push('floor')
+  if (before.run.phase !== 'won' && after.run.phase === 'won') reasons.push('palace')
+  if (!reasons.length) return {}
+  let bonds = state.bonds ?? {}
+  const bondEvents: BondRankEvent[] = []
+  for (const reason of reasons) {
+    const awarded = awardBond(bonds, before.team, reason)
+    bonds = awarded.bonds; bondEvents.push(...awarded.events)
+  }
+  return { bonds, bondEvents }
+}
+
 export function sessionReducer(state: SessionState, action: SessionAction): ReduceResult {
   switch (action.type) {
     case 'start-challenge': {
@@ -303,24 +331,31 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     }
     case 'start-palace': {
       if (!state.team.length) return {state,events:[]}
-      return {state:{...state,palace:startPalace(action.seed,state.team,state.difficulty),battle:null,screen:'palace',mode:'palace',record:null},events:[]}
+      return {state:{...state,palace:startPalace(action.seed,state.team,state.difficulty),bondEvents:[],battle:null,screen:'palace',mode:'palace',record:null},events:[]}
     }
     case 'open-palace':
       return {state:{...state,screen:'palace',mode:'palace',battle:null,record:null},events:[]}
     case 'palace-enter': {
       if(!state.palace)return {state,events:[]}
-      const palace=startPalaceBattle(state.palace)
+      const palace=startPalaceBattle(state.palace,bondRanks(state.bonds ?? {}))
       if(!palace.battle)return {state,events:[]}
       return {state:{...withMachine(state,emptyMenu()),palace,battle:palace.battle,profile:state.profile.tracker.battleId===palace.battle.battleId?state.profile:beginProfileBattle(state.profile,palace.battle),screen:'battle',mode:'palace',wave:palace.run.floorIndex+1,record:null,auto:initialAuto()},events:[]}
     }
-    case 'palace-room':
-      return {state:{...state,palace:state.palace?resolvePalaceRoom(state.palace,action.choice):undefined},events:[]}
+    case 'palace-room': {
+      if (!state.palace) return {state,events:[]}
+      const palace = resolvePalaceRoom(state.palace,action.choice)
+      return {state:{...state,palace,...palaceBondProgress(state,state.palace,palace,false)},events:[]}
+    }
     case 'palace-persona':
       return {state:{...state,palace:state.palace?selectPalacePersona(state.palace,action.personaId):undefined},events:[]}
     case 'palace-buy':
       return {state:{...state,palace:state.palace?purchasePalaceItem(state.palace,action.itemId):undefined},events:[]}
-    case 'palace-complete':
-      return {state:{...state,palace:state.palace?completePalaceBattle(state.palace):undefined,battle:null,record:null,screen:'palace',auto:initialAuto()},events:[]}
+    case 'palace-complete': {
+      if (!state.palace) return {state,events:[]}
+      const palace = completePalaceBattle(state.palace)
+      if (palace === state.palace) return {state,events:[]}
+      return {state:{...state,palace,...palaceBondProgress(state,state.palace,palace,state.palace.battle?.phase === 'won'),battle:null,record:null,screen:'palace',auto:initialAuto()},events:[]}
+    }
     case 'profile-time':
       return { state: { ...state, profile: { ...state.profile, playedSeconds: state.profile.playedSeconds + Math.min(60, Math.max(0, Math.floor(action.seconds))) } }, events: [] }
     case 'profile-title':
@@ -418,7 +453,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'set-pending':
       return { state: { ...state, pending: action.pending, confirm: null }, events: [] }
     case 'go-back': {
-      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary' || state.screen === 'palace' || state.screen === 'mementos' || state.screen === 'challenge' || state.screen === 'profile')) {
+      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary' || state.screen === 'palace' || state.screen === 'mementos' || state.screen === 'challenge' || state.screen === 'profile' || state.screen === 'compendium')) {
         return { state: { ...state, screen: 'home' }, events: [] }
       }
       return { state: withMachine(state, popMenu(machineOf(state))), events: [] }
@@ -461,13 +496,27 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return { state: { ...state, wallet: { ...state.wallet, items: { ...action.items } } }, events: [] }
     case 'credit-yen':
       return { state: { ...state, wallet: { ...state.wallet, yen: state.wallet.yen + action.delta } }, events: [] }
+    case 'fuse-personas':
+    case 'retire-persona': {
+      if (state.screen !== 'compendium') return { state, events: [] }
+      const input = { recruited: state.recruited, compendium: state.compendium, personaXp: state.personaXp, jokerLevel: state.thiefXp.joker?.level ?? 1 }
+      const next = action.type === 'fuse-personas' ? executeFusion(input, action.request).state : retirePersona(input, action.id)
+      return { state: next === input ? state : { ...state, recruited: next.recruited, compendium: next.compendium, personaXp: next.personaXp }, events: [] }
+    }
+    case 'recall-persona': {
+      const shadow = SHADOW_BY_ID[action.shadowId]
+      const cost = shadow ? recallCost(shadow.id) : null
+      if (!shadow || cost === null || !canRecall(shadow.id, state.compendium, state.recruited, state.wallet.yen, bondRank(state.bonds?.joker ?? 0)) || state.screen === 'battle' || state.screen === 'preview') return { state, events: [] }
+      const card = { shadowId: shadow.id, shadowName: shadow.name, skillId: shadow.skills[0], ownerDefId: 'joker' }
+      return { state: { ...state, wallet: { ...state.wallet, yen: state.wallet.yen - cost }, recruited: [...state.recruited.filter((entry) => entry.shadowId !== shadow.id), card] }, events: [] }
+    }
     case 'start-battle': {
       const enemyIds = enemyIdsFor(state, action.mode, action.wave, action.seed)
       const setup: BattleSetup = {
         seed: action.seed, partyIds: [...state.team], enemyIds, difficulty: state.difficulty, difficultyRules: state.difficultyRules,
         jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
         loadouts: structuredClone(state.wallet.loadouts), personaXp: structuredClone(state.personaXp), thiefXp: structuredClone(state.thiefXp), compendium: [...state.compendium],
-        items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? [],
+        items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? state.recruited, bondRanks: bondRanks(state.bonds ?? {}),
       }
       const battle = createBattle({
         partyIds: state.team,
@@ -476,18 +525,20 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         seed: action.seed,
         carry: action.carry,
         items: state.wallet.items,
-        recruited: action.recruited ?? [],
+        recruited: action.recruited ?? state.recruited,
         jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
         loadouts: state.wallet.loadouts,
         personaXp: state.personaXp,
         thiefXp: state.thiefXp,
         compendium: state.compendium,
+        bondRanks: setup.bondRanks,
       })
       const seeded = seedBattle(battle, state.bestiary)
       return {
         state: {
           ...state,
           battle: seeded, profile: beginProfileBattle(state.profile, seeded),
+          seenPersonas: [...new Set([...state.seenPersonas, ...seeded.enemies.map((enemy) => enemy.defId)])],
           record: startRecord(setup, seeded),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: action.wave,
@@ -517,6 +568,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           mode: 'quick',
           difficulty: 'easy', difficultyRules: undefined,
           battle, profile: beginProfileBattle(state.profile, battle),
+          seenPersonas: [...new Set([...state.seenPersonas, ...battle.enemies.map((enemy) => enemy.defId)])],
           record: startRecord(setup, battle),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: 1,
@@ -544,6 +596,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           difficulty: 'normal',
           muted: true,
           battle, profile: beginProfileBattle(state.profile, battle),
+          seenPersonas: [...new Set([...state.seenPersonas, ...battle.enemies.map((enemy) => enemy.defId)])],
           record: startRecord(setup, battle),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: 1,
@@ -565,6 +618,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           personaXp: result.state.battle.personaXp,
           thiefXp: result.state.battle.thiefXp,
           compendium: result.state.battle.compendium,
+          seenPersonas: [...new Set([...result.state.seenPersonas, ...result.state.battle.enemies.map((enemy) => enemy.defId)])],
+          recruited: result.state.battle.recruited,
         },
         events: result.events,
       }
@@ -579,14 +634,14 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         return {state:{...next,battle:challenge.battle,profile:challenge.battle.battleId===battle.battleId?next.profile:beginProfileBattle(next.profile,challenge.battle)},events}
       }
       const record = state.record ? recordStep(state.record, { kind: 'enemy-turn' }, events, state.battle.round) : null
-      return { state: afterEvents({ ...state, battle, record, personaXp: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.personaXp:battle.personaXp, thiefXp: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.thiefXp:battle.thiefXp, compendium: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.compendium:battle.compendium }, events), events }
+      return { state: afterEvents({ ...state, battle, record, personaXp: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.personaXp:battle.personaXp, thiefXp: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.thiefXp:battle.thiefXp, compendium: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.compendium:battle.compendium, seenPersonas: [...new Set([...state.seenPersonas, ...battle.enemies.map((enemy) => enemy.defId)])], recruited: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.recruited:battle.recruited }, events), events }
     }
     case 'hydrate': {
       const settings = action.settings
       return {
         state: {
           ...state,
-          wallet: action.progress.wallet, profile: normalizeProfile(action.progress.profile), achievementNotices: [], palace: normalizePalaceSession(action.progress.palace),mementos:normalizeMementosSession(action.progress.mementos),mementosMeta:normalizeMementosMeta(action.progress.mementosMeta),challenge:normalizeChallengeSession(action.progress.challenge),challengeBests:normalizeChallengeBests(action.progress.challengeBests),
+          wallet: action.progress.wallet, bonds:action.progress.bonds?normalizeBonds(action.progress.bonds):undefined,bondEvents:[], profile: normalizeProfile(action.progress.profile), achievementNotices: [], palace: normalizePalaceSession(action.progress.palace),mementos:normalizeMementosSession(action.progress.mementos),mementosMeta:normalizeMementosMeta(action.progress.mementosMeta),challenge:normalizeChallengeSession(action.progress.challenge),challengeBests:normalizeChallengeBests(action.progress.challengeBests),
           team: action.progress.team,
           teamPresets: action.progress.teamPresets ?? [], jokerPersonaId: action.progress.jokerPersonaId, jokerStockIds: action.progress.jokerStockIds, jokerSkillIds: action.progress.jokerSkillIds,
           mode: action.progress.mode,
@@ -596,6 +651,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           personaXp: action.progress.personaXp ?? {},
           thiefXp: action.progress.thiefXp ?? {},
           compendium: action.progress.compendium ?? [],
+          seenPersonas: action.progress.seenPersonas ?? [],
+          recruited: action.progress.recruited ?? [],
           theme: settings.theme,
           muted: settings.muted,
           musicOn: settings.musicOn,

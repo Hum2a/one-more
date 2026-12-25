@@ -19,10 +19,11 @@ import { MAX_TEAM_PRESETS } from '../../lib/teamPresets'
 
 export function HomeScreen() {
   const {
-    theme, setTheme, mode, setMode, difficulty, setDifficulty, difficultyRules, setDifficultyRules, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, applyTeamCode, teamPresets, jokerPersonaId, jokerStockIds, jokerSkillIds, personaXp, setJokerLoadout, saveTeamPreset, deleteTeamPreset, startBattle, wave,
+    theme, setTheme, mode, setMode, difficulty, setDifficulty, difficultyRules, setDifficultyRules, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, applyTeamCode, teamPresets, jokerPersonaId, jokerStockIds, jokerSkillIds, personaXp, recruited, setJokerLoadout, saveTeamPreset, deleteTeamPreset, startBattle, wave,
     setScreen, startTutorial, prefs, openPalace, openMementos, openChallenge,
   } = useSession()
   const finePointer = useFinePointer()
+  const ownedPersonas = JOKER_PERSONAS.filter(p=>p.id==='arsene'||recruited.some(card=>card.ownerDefId==='joker'&&card.shadowId===p.id))
   const [teamCode, setTeamCode] = useState('')
   const [teamCodeMessage, setTeamCodeMessage] = useState('')
   const [presetName, setPresetName] = useState('')
@@ -56,6 +57,7 @@ export function HomeScreen() {
           <button type="button" className="ghost-btn" onClick={openMementos}>Mementos</button>
           <button type="button" className="ghost-btn" onClick={openChallenge}>Challenges</button>
           <button type="button" className="ghost-btn" onClick={() => setScreen('profile')}>Profile</button>
+          <button type="button" className="ghost-btn" onClick={() => setScreen('compendium')}>Compendium</button>
           <button type="button" className="ghost-btn" onClick={() => startTutorial()}>{prefs.tutorialDone ? 'Guided battle' : 'First battle'}</button>
         </nav>
         <InstallButton />
@@ -149,11 +151,11 @@ export function HomeScreen() {
         {team.includes('joker') && <fieldset><legend>Wild Card loadout</legend>
           <label htmlFor="opening-persona">Starting Persona</label>
           <select id="opening-persona" value={jokerPersonaId ?? (jokerStockIds?.[0] ?? 'arsene')} onChange={e => setJokerLoadout(e.target.value, jokerStockIds)}>
-            {JOKER_PERSONAS.filter(p => !jokerStockIds || jokerStockIds.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {ownedPersonas.filter(p => !jokerStockIds || jokerStockIds.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <p>Select the available starting stock (at least one Persona). Skills follow your learned Persona progress.</p>
-          {JOKER_PERSONAS.map(p => {
-            const stock = jokerStockIds ?? JOKER_PERSONAS.map(v => v.id)
+          {ownedPersonas.map(p => {
+            const stock = jokerStockIds ?? ownedPersonas.map(v => v.id)
             return <label key={p.id} style={{display:'block'}}><input type="checkbox" checked={stock.includes(p.id)} disabled={stock.length===1 && stock.includes(p.id)} onChange={e => {
               const next = e.target.checked ? [...stock,p.id] : stock.filter(id=>id!==p.id)
               setJokerLoadout(jokerPersonaId && next.includes(jokerPersonaId) ? jokerPersonaId : next[0], next)
@@ -190,7 +192,7 @@ export function HomeScreen() {
         <p role="status">{teamCodeMessage}</p>
       </section>
 
-      <button type="button" className="start-button" data-kbd-primary disabled={team.length === 0} onClick={() => startBattle(mode, 1, undefined, [], true)}>
+      <button type="button" className="start-button" data-kbd-primary disabled={team.length === 0} onClick={() => startBattle(mode, 1, undefined, undefined, true)}>
         {team.length > 0 ? <>Take Your Time — Fight!<KeyHint>Enter</KeyHint></> : 'Pick at least one'}
       </button>
 

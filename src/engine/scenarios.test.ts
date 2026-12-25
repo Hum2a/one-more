@@ -137,6 +137,8 @@ describe('Action variants', () => {
   it('switch: only Joker can swap Persona, and not to the active one or an unknown one', () => {
     const state = battle()
     expect(applyAction(state, { type: 'switch', personaId: state.party[0].activePersonaId ?? 'arsene' }).events).toHaveLength(0)
+    expect(applyAction(state, { type: 'switch', personaId: 'mothman' }).events).toHaveLength(0)
+    state.party[0].personaStock?.push({ id: 'mothman', name: 'Mothman', role: 'Electric', stats: { ...state.party[0].stats }, affinities: {}, skills: ['zionga'], passives: [], accent: '#fff', glyph: '*' })
     expect(applyAction(state, { type: 'switch', personaId: 'mothman' }).state.party[0].persona).toBe('Mothman')
     expect(applyAction(state, { type: 'switch', personaId: 'not-a-persona' }).events).toHaveLength(0)
   })

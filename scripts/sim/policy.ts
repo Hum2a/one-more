@@ -1,5 +1,5 @@
 import { SKILLS, type Element, type Skill } from '../../src/game/data.ts'
-import { activeCombatant, effectiveAffinity, living, skillCosts, type Action, type BattleState, type Combatant } from '../../src/engine/index.ts'
+import { activeCombatant, canReceiveBaton, effectiveAffinity, living, skillCosts, type Action, type BattleState, type Combatant } from '../../src/engine/index.ts'
 import type { PartyPolicy } from './types.ts'
 
 function usable(actor: Combatant, skill: Skill | undefined): skill is Skill {
@@ -58,7 +58,7 @@ export const greedy: PartyPolicy = {
     if (best) return { type: 'skill', skillId: best.skill.id, targetUid: best.skill.target === 'allEnemies' ? undefined : best.target.uid }
     // 4. With a One More and nothing weak left to hit, hand the turn to a fresh ally.
     if (state.pendingOneMore) {
-      const fresh = allies.find((c) => c.uid !== actor.uid && !state.actedUids.includes(c.uid))
+      const fresh = allies.find((c) => canReceiveBaton(state, actor, c))
       if (fresh) return { type: 'baton', targetUid: fresh.uid }
     }
     // 5. Strongest non-wasted damage skill if SP is comfortable.

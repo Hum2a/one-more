@@ -24,12 +24,12 @@ export function startPalace(seed: number, team: string[], difficulty: Difficulty
 export function palaceBattleId(session: PalaceSession): string {
   return 'palace-' + session.run.seed + '-' + session.run.floorIndex + '-' + session.run.nodeIndex
 }
-export function startPalaceBattle(session: PalaceSession): PalaceSession {
+export function startPalaceBattle(session: PalaceSession, ranks?: Record<string, number>): PalaceSession {
   if (session.battle) return session
   const node = currentPalaceNode(session.run)
   if (!node || (node.kind !== 'encounter' && node.kind !== 'boss')) return session
   const items = Object.fromEntries(CONSUMABLES.map(item=>[item.id,session.run.items[item.id]??0]))
-  const battle = createBattle({ partyIds:session.team, enemyIds:node.kind==='encounter' && session.alert>=60 && node.enemyIds.length<4 ? [...node.enemyIds,node.enemyIds[0]] : node.enemyIds, difficulty:session.difficulty, seed:(session.run.seed + session.run.floorIndex*7919 + session.run.nodeIndex)>>>0, carry:session.run.carry, allowFallenCarry:true, items, recruited:session.recruited, id:palaceBattleId(session) })
+  const battle = createBattle({ partyIds:session.team, enemyIds:node.kind==='encounter' && session.alert>=60 && node.enemyIds.length<4 ? [...node.enemyIds,node.enemyIds[0]] : node.enemyIds, difficulty:session.difficulty, seed:(session.run.seed + session.run.floorIndex*7919 + session.run.nodeIndex)>>>0, carry:session.run.carry, allowFallenCarry:true, items, recruited:session.recruited, bondRanks:ranks, id:palaceBattleId(session) })
   const joker=battle.party.find(p=>p.defId==='joker')
   if(session.personaId&&joker&&switchPersona(battle,[],joker,session.personaId)) {
     battle.switchedUid=undefined

@@ -1,6 +1,7 @@
 import {normalizeChallengeSession} from '../modes/challengeSession'
 import {normalizeChallengeBests,type ChallengeSession,type ChallengeBests} from '../modes/challenges'
 import {normalizeMementosSession,normalizeMementosMeta,type MementosSession,type MementosMeta} from '../modes/mementosSession'
+import { normalizeBonds, bondRank, wildcardSlots, type BondState } from '../engine/bonds'
 import { normalizePalaceSession, type PalaceSession } from '../modes/palaceSession'
 import { normalizeDifficultyRules } from '../engine/difficulty'
 import { PERSONA_BY_ID, SKILLS } from '../game/data'
@@ -10,6 +11,9 @@ import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { PARTY } from '../game/data'
 import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
 import { emptyBestiary, normalizeBestiary, type Bestiary } from './bestiary'
+import { normalizeCompendium } from './compendium'
+import { SHADOW_BY_ID } from '../game/data'
+import type { BattleState } from '../engine'
 import { defaultPrefs, normalizePrefs, type GamePrefs } from './prefs'
 import { normalizeTheme, type ThemeId } from './theme'
 import { normalizeTeamPresets, type TeamPreset } from './teamPresets'
@@ -65,6 +69,9 @@ export interface SaveProgress {
   jokerStockIds?: string[]
   jokerSkillIds?: string[]
   profile?: Profile
+  bonds?: BondState
+  seenPersonas: string[]
+  recruited: BattleState['recruited']
 }
 
 export interface SaveSlot {
@@ -173,6 +180,8 @@ export function defaultProgress(): SaveProgress {
     thiefXp: {},
     compendium: [],
     teamPresets: [],
+    seenPersonas: [],
+    recruited: [],
   }
 }
 
@@ -206,6 +215,9 @@ function cloneProgress(progress: SaveProgress): SaveProgress {
     ...(progress.palace ? { palace: structuredClone(progress.palace) } : {}),
     teamPresets: structuredClone(progress.teamPresets ?? []),
     ...(progress.profile ? { profile: structuredClone(progress.profile) } : {}),
+    ...(progress.bonds ? { bonds: { ...progress.bonds } } : {}),
+    seenPersonas: [...progress.seenPersonas],
+    recruited: structuredClone(progress.recruited),
   }
 }
 
@@ -235,9 +247,28 @@ export function normalizeProgress(value: unknown): SaveProgress {
     ...(raw.mementosMeta ? {mementosMeta:normalizeMementosMeta(raw.mementosMeta)}:{}),
     ...(raw.palace ? { palace: normalizePalaceSession(raw.palace) } : {}),
     ...(raw.profile ? { profile: normalizeProfile(raw.profile) } : {}),
-    compendium: Array.isArray(raw.compendium) ? raw.compendium.filter((id): id is string => typeof id === 'string') : [],
     teamPresets: normalizeTeamPresets(raw.teamPresets),
+    ...(raw.bonds ? { bonds: normalizeBonds(raw.bonds) } : {}),
+    compendium: normalizeCompendium(raw.compendium),
+    seenPersonas: normalizeCompendium(raw.seenPersonas),
+    recruited: normalizeRecruited(raw.recruited, bondRank(normalizeBonds(raw.bonds).joker ?? 0)),
   }
+}
+
+function normalizeRecruited(value: unknown, rank = 0): BattleState['recruited'] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  let jokerCards = 0
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return []
+    const card = entry as Partial<BattleState['recruited'][number]>
+    const shadow = typeof card.shadowId === 'string' ? SHADOW_BY_ID[card.shadowId] : null
+    if (!shadow || shadow.boss || seen.has(shadow.id) || !card.ownerDefId || !PARTY_IDS.has(card.ownerDefId) || typeof card.skillId !== 'string' || !shadow.skills.includes(card.skillId)) return []
+    if (card.ownerDefId === 'joker' && jokerCards >= wildcardSlots(rank) - 1) return []
+    if (card.ownerDefId === 'joker') jokerCards++
+    seen.add(shadow.id)
+    return [{ shadowId: shadow.id, shadowName: shadow.name, skillId: card.skillId, ownerDefId: card.ownerDefId }]
+  })
 }
 
 function normalizePersonaXp(value: unknown): Record<string, PersonaProgress> {
@@ -389,6 +420,24 @@ function verifyChecksum(raw: Loose, version: number) {
   if (fnv1a(canonicalize(body)) === checksum) return
   // Older exports did not have the teamPresets field in any progress snapshot.
   if (version < SAVE_SCHEMA_VERSION && fnv1a(canonicalize(stripTeamPresets(body))) === checksum) return
+  const compatible=structuredClone(body) as Loose
+  const trimAbsent=(normalized:unknown,source:unknown)=>{
+    const target=asLoose(normalized), original=asLoose(source)
+    if(!target||!original)return
+    for(const key of ['teamPresets','recruited','seenPersonas'])if(!Object.hasOwn(original,key))delete target[key]
+  }
+  trimAbsent(compatible.progress,raw.progress)
+  const originalSlots=Array.isArray(raw.slots)?raw.slots:[]
+  if(Array.isArray(compatible.slots))compatible.slots.forEach((slot,i)=>trimAbsent(asLoose(slot)?.progress,asLoose(originalSlots[i])?.progress))
+  trimAbsent(asLoose(compatible.autosave)?.progress,asLoose(raw.autosave)?.progress)
+  if(fnv1a(canonicalize(compatible))===checksum)return
+  // Schema 5 and the two additive schema-6 predecessors used different default
+  // progress fields. A checksum over the exact saved body still authenticates
+  // its corruption-detection checksum; the migration normalizes it afterward.
+  if(version>=5){
+    const original={schemaVersion:raw.schemaVersion,settings:raw.settings,progress:raw.progress,slots:raw.slots,autosave:raw.autosave,bestiary:raw.bestiary}
+    if(fnv1a(canonicalize(original))===checksum)return
+  }
   throw new SaveError('Save checksum does not match.')
 }
 
@@ -431,9 +480,18 @@ function legacyChecksumBody(raw: Loose, version: number) {
     return { schemaVersion: 4, settings: normalizeSettings(raw.settings), progress: p4, slots, autosave, bestiary: normalizeBestiary(raw.bestiary) }
   }
   if (version === 5) {
+    const withoutRecruited = (value: SaveProgress) => {
+      const { recruited: _recruited, seenPersonas: _seenPersonas, ...rest } = value
+      void _recruited
+      void _seenPersonas
+      return rest
+    }
     return stripTeamPresets({
-      schemaVersion: 5, settings: normalizeSettings(raw.settings), progress,
-      slots, autosave, bestiary: normalizeBestiary(raw.bestiary),
+      schemaVersion: 5, settings: normalizeSettings(raw.settings),
+      progress: withoutRecruited(progress),
+      slots: slots.map((slot) => slot && { ...slot, progress: withoutRecruited(slot.progress) }),
+      autosave: autosave && { ...autosave, progress: withoutRecruited(autosave.progress) },
+      bestiary: normalizeBestiary(raw.bestiary),
     })
   }
   throw new SaveError(`No checksum rules for save schema ${version}.`)

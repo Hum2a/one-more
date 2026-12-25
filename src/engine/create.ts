@@ -1,4 +1,5 @@
 import { CONSUMABLES, CONTENT_VERSION, PARTY_BY_ID, UNIT_BY_ID } from '../game/data'
+import { normalizeBondRanks, perkValues, wildcardSlots } from './bonds'
 import { BOSS_SCRIPTS } from '../game/ai-data'
 import { applyLoadout } from './equipment'
 import { switchPersona } from './persona'
@@ -27,26 +28,27 @@ export function createBattle(opts: CreateOptions): BattleState {
     thiefXp: opts.thiefXp?.[id],
   }))
   const joker = party.find(member => member.defId === 'joker')
-  if (opts.jokerStockIds && joker?.personaStock) {
-    const stock = joker.personaStock.filter(p => opts.jokerStockIds!.includes(p.id))
-    if (stock.length && stock.length === new Set(opts.jokerStockIds).size) joker.personaStock = stock
-  }
   const enemies = opts.enemyIds.map((id, i) => {
     const def = UNIT_BY_ID[id] ?? PARTY_BY_ID[id]
     if (!def) throw new Error(`engine: unknown unit id ${id}`)
     return makeCombatant(def, 'enemy', i, difficulty, { enemyScale: rules?.enemyScale })
   })
+  const bondRanks = normalizeBondRanks(opts.bondRanks)
   const recruited = structuredClone(opts.recruited ?? [])
   for (const card of recruited) {
     const owner = party.find((member) => member.defId === card.ownerDefId) ?? party[0]
     const joker = party.find((member) => member.defId === 'joker')
     const shadow = UNIT_BY_ID[card.shadowId]
-    if (joker?.personaStock && shadow && !joker.personaStock.some((persona) => persona.id === shadow.id)) {
+    if (card.ownerDefId === 'joker' && joker?.personaStock && shadow && !shadow.boss && joker.personaStock.length < wildcardSlots(bondRanks.joker ?? 0) && !joker.personaStock.some((persona) => persona.id === shadow.id)) {
       joker.personaStock.push(personaFromShadow(shadow))
-    } else if (owner && !owner.skills.includes(card.skillId)) {
+    } else if (card.ownerDefId !== 'joker' && owner && !owner.skills.includes(card.skillId)) {
       owner.skills.push(card.skillId)
       owner.bonusSkills.push(card.skillId)
     }
+  }
+  if (opts.jokerStockIds && joker?.personaStock) {
+    const stock = joker.personaStock.filter(p => opts.jokerStockIds!.includes(p.id))
+    if (stock.length && stock.length === new Set(opts.jokerStockIds).size) joker.personaStock = stock
   }
   const rotating = enemies.map((enemy) => BOSS_SCRIPTS[enemy.defId]).find((script) => script?.weaknessRotation?.length)
   const personaXp = { ...opts.personaXp }
@@ -74,6 +76,7 @@ export function createBattle(opts: CreateOptions): BattleState {
     compendium: [...(opts.compendium ?? [])],
     personaXp,
     thiefXp,
+    ...(Object.keys(bondRanks).length ? { bondRanks } : {}),
   }
   if (joker?.personaStock) {
     const initial = joker.personaStock.find(p => p.id === opts.jokerPersonaId) ??
@@ -99,6 +102,7 @@ export function createBattle(opts: CreateOptions): BattleState {
       if (saved) { member.hp = Math.max(opts.allowFallenCarry ? 0 : 1, Math.min(member.maxHp, saved.hp)); member.sp = Math.max(0, Math.min(member.maxSp, saved.sp)) }
     }
   }
+  for (const member of state.party) if (member.hp > 0 && bondRanks[member.defId]) member.sp = Math.min(member.maxSp, member.sp + perkValues(bondRanks[member.defId] ?? 0).openingSp)
   startRound(state, [])
   return state
 }

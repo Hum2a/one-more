@@ -1,12 +1,20 @@
 import { validateShowtimes } from '../engine/showtime'
-import { EXAMPLE_BOSSES, ITEM_BY_ID, ITEMS, PARTY, SHADOWS, SKILLS } from './data'
+import { validateBonds } from '../engine/bonds'
+import { validateFusionData } from '../engine/fusion'
+import { EXAMPLE_BOSSES, ITEM_BY_ID, ITEMS, PARTY, SHADOWS, SKILLS, JOKER_PERSONAS } from './data'
 import { AI_BY_SHADOW, BOSS_SCRIPTS, DEFAULT_AI } from './ai-data'
+import { arcanaOf, PERSONA_ARCANA, PERSONA_STOCK_LIMIT, RECALL_PRICING } from './compendium-data'
 import { GROWTH } from './growth'
 import { REACTION_BRANCHES, TALK_PROMPTS } from './talk'
 import type { Personality } from './data'
 
 export function validateContent(): string[] {
-  const errors = validateShowtimes()
+  const errors = [...validateShowtimes(), ...validateBonds(), ...validateFusionData()]
+  const compendiumIds = new Set([...JOKER_PERSONAS.map((persona) => persona.id), ...SHADOWS.filter((shadow) => !shadow.boss).map((shadow) => shadow.id)])
+  for (const id of compendiumIds) if (!arcanaOf(id)) errors.push(`${id} missing compendium arcana`)
+  for (const id of Object.keys(PERSONA_ARCANA)) if (!compendiumIds.has(id)) errors.push(`${id} orphan compendium metadata`)
+  if (!Number.isInteger(PERSONA_STOCK_LIMIT) || PERSONA_STOCK_LIMIT < 1) errors.push('invalid stock limit')
+  if (Object.values(RECALL_PRICING).some((value) => !Number.isFinite(value) || value <= 0)) errors.push('invalid recall pricing')
   const units = [...PARTY, ...SHADOWS, ...EXAMPLE_BOSSES]
   for (const unit of units) {
     for (const skillId of unit.skills) {

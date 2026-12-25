@@ -30,7 +30,7 @@ describe('single-player loadouts', () => {
     const code = parseTeamCode(encodeTeamCode(['joker'], {}, personaId, [personaId]))
     expect(code.team).toEqual(['joker'])
     expect(code.jokerStockIds).toEqual([personaId])
-    const battle = createBattle({ partyIds: code.team, enemyIds: ['slime'], jokerPersonaId: code.jokerPersonaId, jokerStockIds: code.jokerStockIds })
+    const battle = createBattle({ partyIds: code.team, enemyIds: ['slime'], jokerPersonaId: code.jokerPersonaId, jokerStockIds: code.jokerStockIds, recruited: [{shadowId:personaId,shadowName:personaId,skillId:JOKER_PERSONAS.find(p=>p.id===personaId)!.skills[0],ownerDefId:'joker'}] })
     expect(battle.party[0].activePersonaId).toBe(personaId)
     expect(battle.party[0].personaStock?.map(p=>p.id)).toEqual([personaId])
     expect(switchPersona(battle, [], battle.party[0], 'arsene')).toBe(false)

@@ -184,6 +184,7 @@ export interface CreateOptions {
   personaXp?: Record<string, PersonaProgress>
   thiefXp?: Record<string, ThiefProgress>
   compendium?: string[]
+  bondRanks?: Record<string, number>
   /** When set, this string is the battle id. Otherwise the id is derived from the seed and roster. */
   id?: string
 }
