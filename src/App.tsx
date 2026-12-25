@@ -8,6 +8,7 @@ import { ChallengeScreen } from './screens/meta/ChallengeScreen'
 import { MementosScreen } from './screens/meta/MementosScreen'
 import { PalaceScreen } from './screens/meta/PalaceScreen'
 import { ProfileScreen, AchievementNotices } from './screens/meta/ProfileScreen'
+import { ShopScreen } from './screens/shop/ShopScreen'
 import { HomeScreen } from './screens/home/HomeScreen'
 import { BattleScreen } from './screens/battle/BattleScreen'
 import { PreviewScreen } from './screens/battle/PreviewScreen'
@@ -17,7 +18,10 @@ import { BestiaryScreen } from './screens/meta/BestiaryScreen'
 import { CompendiumScreen } from './screens/meta/CompendiumScreen'
 import { HotseatScreen } from './screens/hotseat/HotseatScreen'
 import { KeyboardProvider } from './lib/useKeyboard'
+import { SceneManager, type Scene } from './ui/SceneManager'
 import { SessionProvider, useSession } from './ui/SessionProvider'
+import { CloudSyncProvider } from './ui/CloudSyncProvider'
+import type { CloudSyncTransport } from './lib/cloudSyncClient'
 import type { SpectatorBrowserAdapter } from './multiplayer/spectatorClient'
 
 const PlayerLobbyPanel = lazy(() => import('./screens/multiplayer/PlayerLobbyPanel').then(m => ({ default: m.PlayerLobbyPanel })))
@@ -31,13 +35,15 @@ export interface SpectatorIntegration {
   createSocket?: () => MatchSocket
   onRematch?: () => void | Promise<void>
   raidController?: RaidController
+  cloudSyncTransport?: CloudSyncTransport
 }
-function AppShell({ spectator, liveMatchId, rankedClient, lobbyTransport, createSocket, onRematch, raidController }: SpectatorIntegration) {
+function AppContent({ spectator, liveMatchId, rankedClient, lobbyTransport, createSocket, onRematch, raidController }: SpectatorIntegration) {
   const { screen, setScreen } = useSession()
   const enabled = isFlagOn('multiplayer')
   const exit = () => setScreen('home')
   if (screen === 'home') return <HomeScreen spectator={spectator} liveMatchId={liveMatchId} hasLobby={enabled && !!lobbyTransport} hasOnline={enabled && !!createSocket} hasRaid={enabled && !!raidController} />
   if (screen === 'preview') return <PreviewScreen />
+  if (screen === 'shop') return <ShopScreen />
   if (screen === 'settings') return <SettingsScreen />
   if (screen === 'codex') return <CodexScreen />
   if (screen === 'challenge')return <ChallengeScreen />
@@ -54,13 +60,21 @@ function AppShell({ spectator, liveMatchId, rankedClient, lobbyTransport, create
   return <BattleScreen />
 }
 
+function AppShell(integration: SpectatorIntegration) {
+  const { screen, battle } = useSession()
+  const scene: Scene = screen === 'battle' && battle && ['won', 'lost', 'escaped'].includes(battle.phase) ? 'results' : screen
+  return <SceneManager scene={scene}><AppContent {...integration} /></SceneManager>
+}
+
 export default function App(integration: SpectatorIntegration = {}) {
   return (
     <SessionProvider>
+      <CloudSyncProvider transport={integration.cloudSyncTransport}>
       <KeyboardProvider>
         <AppShell {...integration} />
         <AchievementNotices />
       </KeyboardProvider>
+      </CloudSyncProvider>
     </SessionProvider>
   )
 }

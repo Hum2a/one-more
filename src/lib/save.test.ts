@@ -181,6 +181,18 @@ describe('save format', () => {
     expect(normalizePrefs({ confirmActions: 'nope', textSize: 'gigantic' })).toEqual(defaultPrefs())
   })
 
+  it('preserves a previously sealed save when optional settings are added', () => {
+    const parsed = JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: null, muted: null })))
+    const { checksum: _checksum, ...body } = parsed
+    for (const preference of ['keybindings', 'gamepadBindings', 'motion', 'highContrast', 'readingFont', 'colourPalette']) delete body.settings[preference]
+    const saved = { ...body, checksum: fnv1a(canonicalize(body)) }
+    const migrated = importSave(JSON.stringify(saved))
+    expect(migrated.progress.wallet.yen).toBe(8800)
+    expect(migrated.settings.keybindings).toEqual(defaultPrefs().keybindings)
+    expect(importSave(exportSave(migrated))).toEqual(migrated)
+    expect(() => importSave(JSON.stringify({ ...saved, progress: { ...saved.progress, wallet: { ...saved.progress.wallet, yen: 99 } } }))).toThrow(/checksum/)
+  })
+
   it('checksums the canonical body', () => {
     expect(fnv1a('one-more')).toMatch(/^[0-9a-f]{8}$/)
     expect(() => importSave('{"schemaVersion":1,"checksum":"00000000"}')).toThrow(/checksum/)

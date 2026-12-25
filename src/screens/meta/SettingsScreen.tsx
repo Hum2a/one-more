@@ -3,13 +3,17 @@ import {
   applyAudioSettings, AUDIO_BUSES, defaultAudioSettings, getAudioSettings, setBusMuted, setBusVolume, subscribeAudioSettings,
   type AudioBus,
 } from '../../lib/audio'
-import { LANGUAGES, QUALITY_TIERS, TEXT_SIZES } from '../../lib/prefs'
+import { COLOUR_PALETTES, LANGUAGES, MOTION_SETTINGS, QUALITY_TIERS, TEXT_SIZES } from '../../lib/prefs'
 import { THEMES } from '../../lib/theme'
 import { BATTLE_SPEEDS, SPEED_LABEL } from '../../lib/battleSpeed'
 import { HomeBackdrop } from '../../components/combat'
 import { KeyHint } from '../../lib/useKeyboard'
 import { useSession } from '../../ui/SessionProvider'
 import { SaveSlots } from '../home/SaveSlots'
+import { BINDING_ACTIONS, DEFAULT_BINDINGS, bindingError, type BindingAction } from '../../lib/keybindings'
+import { DEFAULT_GAMEPAD_BINDINGS, GAMEPAD_PROMPTS, gamepadBindingError } from '../../lib/gamepad'
+import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
+import { CloudSyncSettings } from './CloudSyncSettings'
 
 const BUS_LABEL: Record<AudioBus, string> = {
   master: 'Master',
@@ -26,6 +30,10 @@ export function SettingsScreen() {
   } = useSession()
   const [audio, setAudio] = useState(getAudioSettings)
   const [resetArmed, setResetArmed] = useState(false)
+  const [capturing, setCapturing] = useState<BindingAction | null>(null)
+  const [bindingNotice, setBindingNotice] = useState('')
+  const [gamepadNotice, setGamepadNotice] = useState('')
+  const [haptics, setHaptics] = useState(() => readJuiceSettings().haptics)
   useEffect(() => subscribeAudioSettings((next) => setAudio(next)), [])
 
   return (
@@ -88,6 +96,58 @@ export function SettingsScreen() {
         </label>
       </section>
 
+      <section aria-labelledby="bindings-heading">
+        <h2 id="bindings-heading">Keyboard controls</h2>
+        <p className="save-note">Select an action, then press its new key. Space, Backspace, arrows, and WASD navigation remain available.</p>
+        {BINDING_ACTIONS.map((action) => (
+          <div className="setting-row" key={action}>
+            <span>{action.replaceAll('-', ' ')}</span>
+            <button type="button" className="ghost-btn" aria-label={`Rebind ${action.replaceAll('-', ' ')}: ${capturing === action ? 'Press a key…' : prefs.keybindings[action]}`} onClick={() => { setCapturing(action); setBindingNotice('') }}
+              onKeyDown={(event) => {
+                if (capturing !== action) return
+                event.preventDefault()
+                event.stopPropagation()
+                const error = bindingError(prefs.keybindings, action, event.key)
+                if (error) { setBindingNotice(error); return }
+                setPrefs({ keybindings: { ...prefs.keybindings, [action]: event.key.length === 1 ? event.key.toLowerCase() : event.key } })
+                setBindingNotice(`${action.replaceAll('-', ' ')} set to ${event.key}.`)
+                setCapturing(null)
+              }}>
+              {capturing === action ? 'Press a key…' : prefs.keybindings[action]}
+            </button>
+          </div>
+        ))}
+        {capturing && <button type="button" className="ghost-btn" onClick={() => setCapturing(null)}>Cancel key capture</button>}
+        <p role="status" aria-live="polite" className="save-note">{bindingNotice}</p>
+        <button type="button" className="ghost-btn" onClick={() => { setPrefs({ keybindings: { ...DEFAULT_BINDINGS } }); setCapturing(null); setBindingNotice('Keyboard controls reset.') }}>Reset keyboard controls</button>
+      </section>
+
+      <section aria-labelledby="controller-heading">
+        <h2 id="controller-heading">Controller</h2>
+        <p className="save-note">Any standard gamepad can navigate menus and battle. Directional pad and left stick navigate; buttons use the assignments below. Connect or disconnect at any time.</p>
+        {BINDING_ACTIONS.map((action) => (
+          <label className="setting-row" key={action}>
+            {action.replaceAll('-', ' ')}
+            <select value={prefs.gamepadBindings[action]} onChange={(event) => {
+              const button = Number(event.target.value)
+              const error = gamepadBindingError(prefs.gamepadBindings, action, button)
+              if (error) { setGamepadNotice(error); return }
+              setPrefs({ gamepadBindings: { ...prefs.gamepadBindings, [action]: button } })
+              setGamepadNotice(`${action.replaceAll('-', ' ')} controller button updated.`)
+            }}>
+              <option value={-1}>Unassigned</option>
+              {Object.entries(GAMEPAD_PROMPTS).map(([button, label]) => <option key={button} value={button}>{label}</option>)}
+            </select>
+          </label>
+        ))}
+        <p className="save-note" role="status" aria-live="polite">{gamepadNotice}</p>
+        <label className="setting-check"><input type="checkbox" checked={haptics} onChange={(event) => {
+          setHaptics(event.target.checked)
+          writeJuiceSettings({ ...readJuiceSettings(), haptics: event.target.checked })
+        }} />Vibration on hits and critical attacks</label>
+        <button type="button" className="ghost-btn" onClick={() => { setPrefs({ gamepadBindings: { ...DEFAULT_GAMEPAD_BINDINGS } }); setGamepadNotice('Controller buttons reset.') }}>Reset controller buttons</button>
+      </section>
+
       <section aria-labelledby="display-heading">
         <h2 id="display-heading">Display</h2>
         <div className="theme-grid">
@@ -100,7 +160,7 @@ export function SettingsScreen() {
         <label className="setting-row">
           Text size
           <select value={prefs.textSize} onChange={(event) => setPrefs({ textSize: event.target.value as typeof prefs.textSize })}>
-            {TEXT_SIZES.map((size) => <option key={size} value={size}>{size === 'large' ? 'Large' : 'Normal'}</option>)}
+            {TEXT_SIZES.map((size) => <option key={size} value={size}>{size === 'double' ? '200%' : size === 'large' ? 'Large' : 'Normal'}</option>)}
           </select>
         </label>
         <label className="setting-check">
@@ -113,7 +173,7 @@ export function SettingsScreen() {
             {QUALITY_TIERS.map((tier) => <option key={tier} value={tier}>{tier[0].toUpperCase() + tier.slice(1)}</option>)}
           </select>
         </label>
-        <p className="save-note">Quality is a placeholder for later art and effect budgets. It is stored now.</p>
+        <p className="save-note">Auto picks a tier from device capabilities. Your selection takes effect immediately.</p>
         <label className="setting-row">
           Language
           <select value={prefs.language} disabled aria-disabled="true">
@@ -125,7 +185,19 @@ export function SettingsScreen() {
 
       <section aria-labelledby="access-heading">
         <h2 id="access-heading">Accessibility</h2>
-        <p className="save-note">Colour-blind affinity badges use letters (W / R / N / P / D), not colour alone. Keyboard shortcuts are listed from Help (?). Reduced motion is honoured by the browser.</p>
+        <label className="setting-row">Motion
+          <select value={prefs.motion} onChange={(event) => setPrefs({ motion: event.target.value as typeof prefs.motion })}>
+            {MOTION_SETTINGS.map((option) => <option key={option} value={option}>{option === 'reduce' ? 'Reduce motion and flashes' : 'Follow device setting'}</option>)}
+          </select>
+        </label>
+        <label className="setting-check"><input type="checkbox" checked={prefs.highContrast} onChange={(event) => setPrefs({ highContrast: event.target.checked })} />High contrast</label>
+        <label className="setting-check"><input type="checkbox" checked={prefs.readingFont} onChange={(event) => setPrefs({ readingFont: event.target.checked })} />Reading font with wider spacing</label>
+        <label className="setting-row">Affinity palette
+          <select value={prefs.colourPalette} onChange={(event) => setPrefs({ colourPalette: event.target.value as typeof prefs.colourPalette })}>
+            {COLOUR_PALETTES.map((palette) => <option key={palette} value={palette}>{palette === 'standard' ? 'Standard' : palette === 'blue-amber' ? 'Blue and amber' : 'Rose and green'}</option>)}
+          </select>
+        </label>
+        <p className="save-note">Affinity badges also show letters and names, so colour is never the only signal. Keyboard shortcuts are listed from Help (?).</p>
       </section>
 
       <section aria-labelledby="learn-heading">
@@ -137,6 +209,8 @@ export function SettingsScreen() {
           <button type="button" className="command" onClick={() => forgetBestiary()}>Forget affinities</button>
         </div>
       </section>
+
+      <CloudSyncSettings />
 
       <section aria-labelledby="data-heading">
         <h2 id="data-heading">Data</h2>

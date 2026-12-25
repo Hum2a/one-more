@@ -7,7 +7,7 @@ import { isFlagOn } from '../../lib/flags'
 import { SoloReplaysButton } from '../replays/SoloReplays'
 
 export function ResultsPanel() {
-  const { palaceComplete, mementosComplete,openChallenge,battle, mode, wave, bossId, theme, wallet, buy, sell, equip, unequip, team, startBattle, setScreen, shareNote, setShareNote, markAutosave, doAction } = useSession()
+  const { palaceComplete, mementosComplete,openChallenge,battle, mode, wave, bossId, theme, wallet, buy, sell, equip, unequip, team, startBattle, setScreen, shareNote, setShareNote, markAutosave, doAction, nextWaveArtReady } = useSession()
   if (!battle) return null
   const nextWave = () => {
     markAutosave()
@@ -40,8 +40,9 @@ export function ResultsPanel() {
         </div>
       )}
       <div className="command-row">
-        {battle.phase === 'won' && mode === 'waves' && <button type="button" className="command primary" data-kbd-primary onClick={nextWave}>Wave {wave + 1} →<KeyHint>Enter</KeyHint></button>}
+        {battle.phase === 'won' && mode === 'waves' && <button type="button" className="command primary" data-kbd-primary disabled={!nextWaveArtReady} onClick={nextWave}>{nextWaveArtReady ? `Wave ${wave + 1} →` : 'Preparing next wave…'}<KeyHint>Enter</KeyHint></button>}
         {mode==='challenge'? <button type="button" className="command primary" data-kbd-primary onClick={openChallenge}>Challenge results<KeyHint>Enter</KeyHint></button>:mode==='mementos' ? <button type="button" className="command primary" disabled={!!battle.pendingLearn} data-kbd-primary onClick={mementosComplete}>Return to depth map<KeyHint>Enter</KeyHint></button> : mode==='palace' ? <button type="button" className="command primary" disabled={!!battle.pendingLearn} data-kbd-primary onClick={palaceComplete}>Return to Palace map<KeyHint>Enter</KeyHint></button> : <button type="button" className="command primary" data-kbd-primary={battle.phase === 'won' && mode === 'waves' ? undefined : ''} onClick={() => startBattle(mode, mode === 'waves' ? 1 : wave)}>Rematch{battle.phase === 'won' && mode === 'waves' ? null : <KeyHint>Enter</KeyHint>}</button>}
+        {mode !== 'palace' && mode !== 'mementos' && mode !== 'challenge' && <button type="button" className="command" onClick={() => setScreen('shop')}>Shop</button>}
         <button type="button" className="command" onClick={() => setScreen('home')}>Menu<KeyHint>Esc</KeyHint></button>
         <button type="button" className="command" onClick={async () => {
           try {

@@ -51,6 +51,7 @@ export interface SessionState {
   achievementNotices: AchievementId[]
   bonds?: BondState
   bondEvents?: BondRankEvent[]
+  shopReturn: 'home' | 'battle'
   mode: Mode
   difficulty: Difficulty
   difficultyRules?: DifficultyRules
@@ -183,6 +184,7 @@ export function initialSession(): SessionState {
   return {
     screen: 'home',
     profile: freshProfile(), achievementNotices: [],
+    shopReturn: 'home',
     mode: 'quick',
     difficulty: 'normal',
     team: ['joker', 'skull', 'panther', 'mona'],
@@ -268,7 +270,7 @@ function commitAction(state: SessionState, action: Action): ReduceResult {
   return { state: afterEvents(cleared, events), events }
 }
 
-function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number): string[] {
+export function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number): string[] {
   if (mode === 'boss') return [state.bossId]
   if (mode === 'waves') {
     const tier = WAVE_TIERS[Math.min(WAVE_TIERS.length - 1, wave - 1)]
@@ -367,6 +369,11 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'dismiss-achievements':
       return { state: { ...state, achievementNotices: [] }, events: [] }
     case 'set-screen':
+      if (action.screen === 'shop') {
+        const fromResults = state.screen === 'battle' && state.battle && ['won', 'lost', 'escaped'].includes(state.battle.phase)
+        if (state.screen !== 'home' && !fromResults) return { state, events: [] }
+        return { state: { ...state, screen: 'shop', shopReturn: fromResults ? 'battle' : 'home', inspectUid: null, confirm: null, auto: { ...state.auto, enabled: false } }, events: [] }
+      }
       return { state: { ...state, screen: action.screen, mode: action.screen==='home'&&(state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?'quick':state.mode, auto: action.screen === 'battle' ? state.auto : { ...state.auto, enabled: false } }, events: [] }
     case 'set-prefs':
       return { state: { ...state, prefs: normalizePrefs({ ...state.prefs, ...action.prefs }) }, events: [] }
@@ -453,6 +460,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'set-pending':
       return { state: { ...state, pending: action.pending, confirm: null }, events: [] }
     case 'go-back': {
+      if (state.screen === 'shop') return { state: { ...state, screen: state.shopReturn }, events: [] }
       if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary' || state.screen === 'palace' || state.screen === 'mementos' || state.screen === 'challenge' || state.screen === 'profile' || state.screen === 'compendium' || state.screen === 'hotseat' || state.screen === 'lobby' || state.screen === 'online' || state.screen === 'raid')) {
         return { state: { ...state, screen: 'home' }, events: [] }
       }

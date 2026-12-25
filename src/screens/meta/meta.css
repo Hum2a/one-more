@@ -62,3 +62,79 @@ html[data-fx='off'] .popup, html[data-fx='off'] .fx, html[data-fx='off'] .shake 
 .velvet-panel .setting-row select { width: 100%; }
 .velvet-panel fieldset { min-width: 0; }
 .velvet-panel button { min-height: 44px; }
+
+/* Accessibility preferences apply to every screen, regardless of theme. */
+html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-motion='reduce'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion='reduce'] .arena.flash::after,
+html[data-motion='reduce'] .arena.all-out-rush::after { content: none !important; }
+html[data-motion='reduce'] .arena.shake,
+html[data-motion='reduce'] .arena-unit.hit .sprite-bob { animation: none !important; }
+html[data-contrast='high'] .app {
+  --bg: #000; --panel: #000; --panel-2: #101010; --ink: #fff; --muted: #e5e5e5;
+  --highlight: #ffe252; --cyan: #96dfff; --focus-edge: #fff; --focus-ring: #000;
+  background: #000;
+}
+html[data-contrast='high'] .command, html[data-contrast='high'] .ghost-btn,
+html[data-contrast='high'] .affinity-cell, html[data-contrast='high'] .codex-card {
+  border-color: #fff;
+}
+html[data-reading-font='on'] body { font-family: Verdana, 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.015em; word-spacing: 0.08em; }
+html[data-colour-palette='blue-amber'] { --aff-weak: #ffcc80; --aff-resist: #a1d5ff; --aff-guard: #ded6ff; }
+html[data-colour-palette='rose-green'] { --aff-weak: #ff9eb3; --aff-resist: #b6e6a5; --aff-guard: #ffe59a; }
+html[data-text-size='double'] { font-size: 32px; }
+html[data-text-size='double'] .app { overflow-wrap: anywhere; }
+html[data-text-size='double'] .setting-row { grid-template-columns: minmax(0, 1fr); }
+html[data-text-size='double'] .setting-row > * { min-width: 0; }
+html[data-text-size='double'] .affinity-grid,
+html[data-text-size='double'] .theme-grid,
+html[data-text-size='double'] .team-grid,
+html[data-text-size='double'] .mode-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+html[data-text-size='double'] .battle-tools, html[data-text-size='double'] .command-row { flex-wrap: wrap; }
+html[data-text-size='double'] button { white-space: normal; }
+
+/* At 200% the battle needs document scrolling, since a fixed viewport would
+   hide targets and controls below the command panel on a phone. */
+html[data-text-size='double'] .app.battle:not(.preview-screen) {
+  display: block;
+  height: auto;
+  max-height: none;
+  min-height: 100dvh;
+  overflow: visible;
+}
+html[data-text-size='double'] .app.battle:not(.preview-screen) .battle-stage,
+html[data-text-size='double'] .app.battle:not(.preview-screen) .battle-rail,
+html[data-text-size='double'] .app.battle:not(.preview-screen) .battle-actions { display: contents; }
+html[data-text-size='double'] .app.battle:not(.preview-screen) .arena {
+  display: block;
+  min-height: 0;
+  height: auto;
+  overflow: visible;
+  margin-block: 12px;
+}
+html[data-text-size='double'] .app.battle:not(.preview-screen) .arena-row { min-height: max-content; }
+html[data-text-size='double'] .app.battle:not(.preview-screen) .commands { margin-block: 12px; }
+html[data-text-size='double'] .app.battle:not(.preview-screen) .log { max-height: none; }
+
+html[data-text-size='double'] .affinity-tip { max-height: none; overflow: visible; }
+
+/* Zoomed battle cards must reflow after an attack as well as before it. Keep
+   numbers and discovered affinity labels readable when effect glyphs appear. */
+html[data-text-size='double'] .arena-unit { min-width: 0; max-width: 100%; }
+html[data-text-size='double'] .arena-unit > * { min-width: 0; max-width: 100%; }
+html[data-text-size='double'] .arena-unit .plate { transform: none; min-width: 0; max-width: 100%; }
+html[data-text-size='double'] .arena-unit .bar { height: 1.15rem; }
+html[data-text-size='double'] .arena-unit .affinity-tip { position: static; width: 100%; }
+html[data-text-size='double'] .arena-unit .popup { position: static; transform: none; white-space: normal; animation: none; }
+/* The decorative elemental glyph may scale beyond its card; the battle
+   announcement and damage number retain the actual information. */
+html[data-text-size='double'] .arena-unit .fx { display: none; }
+@media (max-width: 600px) {
+  html[data-text-size='double'] .app.battle .arena-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
