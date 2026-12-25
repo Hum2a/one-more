@@ -101,7 +101,7 @@ export function SettingsScreen() {
         {BINDING_ACTIONS.map((action) => (
           <div className="setting-row" key={action}>
             <span>{action.replaceAll('-', ' ')}</span>
-            <button type="button" className="ghost-btn" aria-label={`Rebind ${action.replaceAll('-', ' ')}`} onClick={() => { setCapturing(action); setBindingNotice('') }}
+            <button type="button" className="ghost-btn" aria-label={`Rebind ${action.replaceAll('-', ' ')}: ${capturing === action ? 'Press a key…' : prefs.keybindings[action]}`} onClick={() => { setCapturing(action); setBindingNotice('') }}
               onKeyDown={(event) => {
                 if (capturing !== action) return
                 event.preventDefault()
