@@ -32,3 +32,11 @@ The p95 frame time sits 0.1 ms over the 60 fps line because a few frames landed 
 ## Dev overlay
 
 `npm run dev` mounts a HUD (`#one-more-perf-overlay`) with FPS, the latest frame time, long-task count, JS heap, and input-to-paint. `src/main.tsx` loads it only when `import.meta.env.DEV` is true. The production bundle must not contain the marker `one-more-perf-overlay`. CI greps `dist` for that string and fails the `ci` job if it appears.
+
+## Input latency and arena render audit (#55)
+
+- Battle buttons keep native click activation, including keyboard and assistive technology. `touch-action: manipulation` removes the double-tap zoom delay while retaining panning and pinch zoom. Activating battle actions on pointer-down would commit accidental taps before a scroll/cancel, so activation remains on native click.
+- Arena cards, the backdrop, and HP/SP bars are memoized. Stable action callbacks and per-unit animation inputs allow untouched cards to bail out when cosmetic effects appear or expire. Changed state, targets, keyboard position and handlers still invalidate the memo. The regression test models a six-unit arena and asserts a two-card invalidation (actor and target) rather than six for effect appearance and expiry. This is a prop-level regression, not a device-level React Profiler trace. Engine updates still render as urgent; wrapping commands or targeting updates in a transition would delay feedback or present stale legal actions.
+- Bar fill transitions use a left-anchored horizontal transform instead of animated width. Popup motion already uses translation/scale and opacity; no forced layout reads are introduced. The log's scroll-height read remains tied to new log entries, not cosmetic timer ticks.
+
+Verify with `npm run test -- src/components/combat.test.ts`, then run the existing seeded `npm run perf` harness for input-to-paint and long tasks. The original keyless desktop-proxy baseline above is not evidence for a real low-end phone. The <100 ms p95 and >50 ms long-task acceptance requires a fresh report; actual budget-device validation remains outstanding.

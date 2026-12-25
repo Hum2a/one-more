@@ -294,6 +294,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     clearFx()
   }, [dispatch, clearFx])
 
+  const doAction = useCallback((action: Action) => {
+    if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
+    dispatch({ type: 'apply', action })
+  }, [dispatch])
+  const requestAction = useCallback((action: Action) => {
+    if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
+    dispatch({ type: 'request-action', action })
+  }, [dispatch])
+  const toggleInspect = useCallback((uid: string) => dispatch({ type: 'toggle-inspect', uid }), [dispatch])
+
   const api = useMemo<SessionApi>(() => ({
     ...state,
     popups,
@@ -305,14 +315,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     cycleSpeed: () => dispatch({ type: 'set-speed', speed: nextSpeed(stateRef.current.speeds[stateRef.current.mode]) }),
     skipFx,
     startBattle,
-    doAction: (action) => {
-      if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
-      dispatch({ type: 'apply', action })
-    },
-    requestAction: (action) => {
-      if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
-      dispatch({ type: 'request-action', action })
-    },
+    doAction,
+    requestAction,
     goBack: () => dispatch({ type: 'go-back' }),
     confirmYes: () => dispatch({ type: 'confirm-yes' }),
     confirmNo: () => dispatch({ type: 'confirm-no' }),
@@ -356,7 +360,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     setMenu: (menu, clearPending) => dispatch({ type: 'set-menu', menu, clearPending }),
     setPending: (pending) => dispatch({ type: 'set-pending', pending }),
-    toggleInspect: (uid) => dispatch({ type: 'toggle-inspect', uid }),
+    toggleInspect,
     closeInspect: () => dispatch({ type: 'close-inspect' }),
     setNegotiateTargetUid: (uid) => dispatch({ type: 'set-negotiate-target', uid }),
     setShareNote: (note) => dispatch({ type: 'set-share-note', note }),
@@ -413,7 +417,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return message
       }
     },
-  }), [state, popups, banner, anim, juice, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice])
+  }), [state, popups, banner, anim, juice, skipFx, startBattle, dispatch, doAction, requestAction, toggleInspect, saveDoc, saveReady, saveNotice])
 
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }
