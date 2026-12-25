@@ -45,6 +45,12 @@ describe('authenticated offline sync client', () => {
     expect(restored.status.enabled).toBe(false); expect(restored.status.status).toBe('signed-out'); expect(persisted).toBeNull()
     const writes = d.writes; await restored.enable(); expect(d.writes).toBe(writes)
   })
+  it('lets a previously opted-in user turn consent off while offline after reload', async () => {
+    const d = device(); await d.client.start(); await d.client.enable(); let checkpoint = d.checkpoint
+    const client = new CloudSyncClient({ transport: d.transport, store: { async load() { return checkpoint }, async write(next) { checkpoint = next } }, local: () => ({ document: freshDocument(), online: false, safeToSync: true }), apply: () => { throw Error('must not apply') }, notify: () => {} })
+    const writes = d.writes; await client.start(); expect(client.status.status).toBe('offline'); expect(client.status.enabled).toBe(true)
+    await client.disable(); expect(checkpoint).toBeNull(); expect(client.status.enabled).toBe(false); expect(d.writes).toBe(writes)
+  })
   it('converges separate devices after offline edits, keeping diagnostics local and never syncing mid-battle', async () => {
     const first = device(); const second = device(first.server)
     await first.client.start(); await first.client.enable()

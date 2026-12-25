@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createCookieCloudSyncTransport } from './cloudSyncTransport'
 import { projectSyncSave } from './cloudSync'
 import { freshDocument } from './save'
@@ -16,6 +16,11 @@ describe('explicit cookie-only sync transport', () => {
     expect(requests[1].init?.credentials).toBe('same-origin'); expect(requests[1].init?.redirect).toBe('error')
     expect(JSON.stringify(requests[1])).not.toMatch(/bearer|authorization|token/i)
     expect(JSON.parse(String(requests[1].init?.body)).expectedAccountId).toBe('a')
+  })
+  it('rejects configuration that differs from actual browser origin', () => {
+    vi.stubGlobal('location', { origin: 'https://other.invalid' })
+    try { expect(() => createCookieCloudSyncTransport({ origin: 'https://example.invalid', sessionPath: '/session', syncPath: '/sync' })).toThrow(/current browser origin/) }
+    finally { vi.unstubAllGlobals() }
   })
   it('fails closed on malformed cloud data', async () => {
     const transport = createCookieCloudSyncTransport({ origin: 'https://example.invalid', sessionPath: '/session', syncPath: '/sync', fetcher: (async () => new Response(JSON.stringify({ status: 'saved', row: { revision: 1, document: { asset: 'unexpected' } } }))) as typeof fetch })

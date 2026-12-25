@@ -7,6 +7,7 @@ import type { CloudSyncResult } from '../worker/cloudSyncStore'
 export function createCookieCloudSyncTransport(config: { origin: string; sessionPath: string; syncPath: string; fetcher?: typeof fetch }): CloudSyncTransport {
   const origin = new URL(config.origin)
   if (origin.protocol !== 'https:' || origin.username || origin.password || origin.origin !== config.origin) throw new Error('HTTPS origin required')
+  if (typeof location !== 'undefined' && origin.origin !== location.origin) throw new Error('Configured origin must match the current browser origin')
   const endpoint = (path: string) => {
     if (!path.startsWith('/') || path.startsWith('//')) throw new Error('Same-origin endpoint required')
     const url = new URL(path, origin)

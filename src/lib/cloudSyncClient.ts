@@ -58,6 +58,7 @@ export class CloudSyncClient {
       if (!this.active || epoch !== this.epoch) return
       this.checkpoint = value && typeof value.accountId === 'string' && value.accountId && (value.lastSyncedAt === null || (Number.isFinite(value.lastSyncedAt) && value.lastSyncedAt >= 0 && value.lastSyncedAt <= 8.64e15)) && (value.baseline === null || validCloudRow(value.baseline)) ? value : null
     } catch { /* checkpoint unavailable; opt in afresh */ }
+    if (this.active && this.checkpoint) this.update({ enabled: true, status: 'waiting', lastSyncedAt: this.checkpoint.lastSyncedAt, message: 'Checking saved cloud sync consent against the current session.' })
     if (this.active) await this.tick()
   }
   async disable() {
