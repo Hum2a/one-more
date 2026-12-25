@@ -345,6 +345,11 @@ export function parseDocument(value: unknown): SaveDocument {
 function verifyChecksum(raw: Loose, version: number) {
   const checksum = raw.checksum
   if (typeof checksum !== 'string' || !/^[0-9a-f]{8}$/.test(checksum)) throw new SaveError('Save checksum is missing.')
+  // Older releases sealed the exact persisted body before new optional settings
+  // existed. Verify that representation before filling new defaults; otherwise
+  // adding keybindings (or any optional preference) invalidates existing saves.
+  const { checksum: _checksum, ...storedBody } = raw
+  if (fnv1a(canonicalize(storedBody)) === checksum) return
   const body = version === SAVE_SCHEMA_VERSION ? documentBody(raw) : legacyChecksumBody(raw, version)
   if (fnv1a(canonicalize(body)) !== checksum) throw new SaveError('Save checksum does not match.')
 }
