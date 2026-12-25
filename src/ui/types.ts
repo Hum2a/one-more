@@ -2,7 +2,7 @@ import type { Element } from '../game/data'
 
 export type Mode = 'quick' | 'waves' | 'boss' | 'palace' | 'mementos' | 'challenge'
 export type Menu = 'main' | 'skills' | 'items' | 'baton'
-export type Screen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary' | 'palace' | 'mementos' | 'challenge' | 'profile' | 'compendium'
+export type Screen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary' | 'palace' | 'mementos' | 'challenge' | 'profile' | 'compendium' | 'hotseat' | 'lobby' | 'online' | 'raid'
 
 export interface Pending {
   action: 'attack' | 'gun' | 'down-shot' | 'skill' | 'item'

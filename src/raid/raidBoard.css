@@ -1,0 +1,36 @@
+.raid-board {
+  color: #f7f2ee;
+  background: #1c1a22;
+  border: 2px solid #544c5d;
+  border-radius: .85rem;
+  padding: clamp(.8rem, 2vw, 1.5rem);
+  max-width: 66rem;
+  margin: 0 auto;
+  box-sizing: border-box;
+  font-family: system-ui, sans-serif;
+}
+.raid-board *, .raid-board *::before, .raid-board *::after { box-sizing: border-box; }
+.raid-board-head, .raid-unit-title, .raid-round { display:flex; align-items:center; justify-content:space-between; gap:.65rem; flex-wrap:wrap; }
+.raid-board h1 { margin: .1rem 0 .5rem; font-size:clamp(1.4rem, 4vw, 2.1rem); }
+.raid-board h2 { font-size:1.08rem; margin:1.15rem 0 .6rem; }
+.raid-kicker { margin:0; color:#e0c8de; font-size:.85rem; }
+.raid-round { font-weight:700; }
+.raid-round [role=timer] { min-width:3.2rem; text-align:center; background:#3a283e; color:#fff2a7; padding:.4rem; border-radius:.4rem; }
+.raid-status { background:#3a283e; border-left:4px solid #ffc859; padding:.65rem; overflow-wrap:anywhere; }
+.raid-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); gap:.55rem; margin:0; padding:0; list-style:none; }
+.raid-enemies .raid-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+.raid-card { min-width:0; background:#302b39; border:2px solid #51485c; padding:.75rem; border-radius:.55rem; display:grid; gap:.5rem; overflow-wrap:anywhere; }
+.raid-card[data-active=true] { border-color:#ffc859; }
+.raid-badge { color:#1c1a22; background:#e3cce6; border-radius:.4rem; font-size:.75rem; font-weight:700; padding:.2rem .45rem; }
+.raid-health label { font-size:.82rem; display:grid; gap:.2rem; }
+.raid-health meter { display:block; width:100%; height:.8rem; accent-color:#61c697; }
+.raid-health span, .raid-card small { font-size:.82rem; color:#e2d8e5; }
+.raid-command-list, .raid-targets { display:flex; gap:.5rem; flex-wrap:wrap; }
+.raid-board button { min-height:44px; padding:.5rem .8rem; border:1px solid #b6aebd; border-radius:.45rem; color:#f9f4ff; background:#463a50; cursor:pointer; font:inherit; text-align:left; white-space:normal; }
+.raid-board button small { display:block; font-size:.75rem; color:#f2dfae; }
+.raid-board button:disabled { opacity:.55; cursor:default; }
+.raid-board button[aria-pressed=true] { border:2px solid #ffc859; background:#684352; }
+.raid-board button:focus-visible { outline:3px solid #ffc859; outline-offset:3px; }
+.raid-targets { margin: .65rem 0; border:1px solid #b6aebd; padding:.7rem; border-radius:.5rem; min-width:0; }
+.raid-events ol { margin:0; padding-left:1.35rem; font-size:.9rem; line-height:1.45; overflow-wrap:anywhere; }
+.raid-events li + li { margin-top:.25rem; }

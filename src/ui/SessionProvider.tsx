@@ -17,6 +17,8 @@ import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battle
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
 import { useBattleFx } from './useBattleFx'
+import { captureSoloReplay } from '../lib/soloReplayLibrary'
+import { isFlagOn } from '../lib/flags'
 
 function packSettings(state: SessionState): SaveSettings {
   return {
@@ -149,7 +151,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const { popups, banner, anim, juice, showEvents, clearAnim, skip: clearFx } = useBattleFx(getSpeed, getBattle, getEffectsOn)
 
   const dispatch = useCallback((action: Parameters<typeof sessionReducer>[1]) => {
-    const next = sessionReducer(stateRef.current, action)
+    const previous = stateRef.current
+    const next = sessionReducer(previous, action)
+    // Capture completed runs, or an intentional exit/new battle, without
+    // changing results or saving over another account's cloud data.
+    const leaving = next.state.record !== previous.record && ['start-battle', 'start-seeded', 'start-tutorial'].includes(action.type)
+      || next.state.screen === 'home' && previous.screen !== 'home'
+    if (isFlagOn('multiplayer') && leaving && previous.record && previous.battle && previous.record.steps.length) {
+      try { captureSoloReplay(localStorage, previous.record, previous.battle) } catch { /* offline storage unavailable */ }
+    }
+    if (isFlagOn('multiplayer') && next.state.record !== previous.record && next.state.record && next.state.battle && ['won', 'lost', 'escaped'].includes(next.state.battle.phase)) {
+      try { captureSoloReplay(localStorage, next.state.record, next.state.battle) } catch { /* offline storage unavailable */ }
+    }
     stateRef.current = next.state
     setState(next.state)
     if (action.type === 'start-battle') clearAnim()

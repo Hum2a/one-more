@@ -263,7 +263,7 @@ function commitAction(state: SessionState, action: Action): ReduceResult {
     const next=afterEvents(withMachine({...state,challenge,battle,wave:challenge.index+1,challengeBests:saveChallengeBest(state.challengeBests??{},challenge)},resetMenu(machineOf(state))),events)
     return {state:{...next,battle:challenge.battle,profile:challenge.battle.battleId===battle.battleId?next.profile:beginProfileBattle(next.profile,challenge.battle)},events}
   }
-  const record = state.record ? recordStep(state.record, { kind: 'action', action }, events, state.battle.round) : null
+  const record = state.record ? recordStep(state.record, { kind: 'action', action }, events, state.battle.round, battle) : null
   const cleared = withMachine({ ...state, battle, record }, resetMenu(machineOf(state)))
   return { state: afterEvents(cleared, events), events }
 }
@@ -453,7 +453,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'set-pending':
       return { state: { ...state, pending: action.pending, confirm: null }, events: [] }
     case 'go-back': {
-      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary' || state.screen === 'palace' || state.screen === 'mementos' || state.screen === 'challenge' || state.screen === 'profile' || state.screen === 'compendium')) {
+      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary' || state.screen === 'palace' || state.screen === 'mementos' || state.screen === 'challenge' || state.screen === 'profile' || state.screen === 'compendium' || state.screen === 'hotseat' || state.screen === 'lobby' || state.screen === 'online' || state.screen === 'raid')) {
         return { state: { ...state, screen: 'home' }, events: [] }
       }
       return { state: withMachine(state, popMenu(machineOf(state))), events: [] }
@@ -517,6 +517,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
         loadouts: structuredClone(state.wallet.loadouts), personaXp: structuredClone(state.personaXp), thiefXp: structuredClone(state.thiefXp), compendium: [...state.compendium],
         items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? state.recruited, bondRanks: bondRanks(state.bonds ?? {}),
+        bestiary: structuredClone(state.bestiary),
       }
       const battle = createBattle({
         partyIds: state.team,
@@ -556,7 +557,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       const partyIds = [...TUTORIAL_PARTY]
       const enemyIds = [...TUTORIAL_ENEMIES]
       const setup: BattleSetup = {
-        seed: TUTORIAL_SEED, partyIds, enemyIds, difficulty: 'easy', items: { ...state.wallet.items },
+        seed: TUTORIAL_SEED, partyIds, enemyIds, difficulty: 'easy', items: { ...state.wallet.items }, bestiary: structuredClone(state.bestiary),
       }
       const battle = seedBattle(createBattle({
         partyIds, enemyIds, difficulty: 'easy', seed: TUTORIAL_SEED, items: state.wallet.items,
@@ -581,7 +582,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     }
     case 'start-seeded': {
       const enemyIds = randomEnemyTeam(action.seed, 3, QUICK_SHADOW_POOL)
-      const setup: BattleSetup = { seed: action.seed, partyIds: [...action.partyIds], enemyIds, difficulty: 'normal' }
+      const setup: BattleSetup = { seed: action.seed, partyIds: [...action.partyIds], enemyIds, difficulty: 'normal', bestiary: structuredClone(state.bestiary) }
       const battle = seedBattle(createBattle({
         partyIds: action.partyIds,
         enemyIds,
@@ -633,7 +634,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         const next=afterEvents({...state,challenge,battle,wave:challenge.index+1,challengeBests:saveChallengeBest(state.challengeBests??{},challenge)},events)
         return {state:{...next,battle:challenge.battle,profile:challenge.battle.battleId===battle.battleId?next.profile:beginProfileBattle(next.profile,challenge.battle)},events}
       }
-      const record = state.record ? recordStep(state.record, { kind: 'enemy-turn' }, events, state.battle.round) : null
+      const record = state.record ? recordStep(state.record, { kind: 'enemy-turn' }, events, state.battle.round, battle) : null
       return { state: afterEvents({ ...state, battle, record, personaXp: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.personaXp:battle.personaXp, thiefXp: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.thiefXp:battle.thiefXp, compendium: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.compendium:battle.compendium, seenPersonas: [...new Set([...state.seenPersonas, ...battle.enemies.map((enemy) => enemy.defId)])], recruited: (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')?state.recruited:battle.recruited }, events), events }
     }
     case 'hydrate': {

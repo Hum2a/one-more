@@ -3,6 +3,8 @@ import { KeyHint } from '../../lib/useKeyboard'
 import { VictoryArt } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 import { Shop } from '../shop/Shop'
+import { isFlagOn } from '../../lib/flags'
+import { SoloReplaysButton } from '../replays/SoloReplays'
 
 export function ResultsPanel() {
   const { palaceComplete, mementosComplete,openChallenge,battle, mode, wave, bossId, theme, wallet, buy, sell, equip, unequip, team, startBattle, setScreen, shareNote, setShareNote, markAutosave, doAction } = useSession()
@@ -54,6 +56,7 @@ export function ResultsPanel() {
           } catch { setShareNote('Could not create the result card on this device.') }
         }}>Share result card</button>
       </div>
+      {isFlagOn('multiplayer') && <SoloReplaysButton className="command" />}
       {shareNote && <p className="hint-line" role="status">{shareNote}</p>}
       {mode!=='palace' && mode!=='mementos' && mode!=='challenge' && <Shop wallet={wallet} wave={wave} team={team} onBuy={buy} onSell={sell} onEquip={equip} onUnequip={unequip} />}
     </section>

@@ -26,6 +26,7 @@ interface Offer {
 }
 export interface MatchmakerState { queue: Entry[]; offers: Offer[] }
 export interface MatchOfferView { id: string; expiresAtMs: number; botOpponent: boolean; opponentLabel: 'Human opponent' | 'AI opponent'; ready: boolean }
+export type QueueView = { kind: 'idle' } | { kind: 'queued'; joinedAtMs: number; mode: 'casual' | 'ranked' } | { kind: 'offer'; offer: MatchOfferView }
 const copy = <T>(value: T) => structuredClone(value)
 const compatible = (a: Entry, b: Entry, nowMs: number): boolean => {
   const waitA = nowMs - a.joinedAtMs, waitB = nowMs - b.joinedAtMs
@@ -76,6 +77,13 @@ export class MatchmakingLobby {
     const offer = this.currentOffer(accountId)
     if (!offer || offer.expiresAtMs <= nowMs) return null
     return { id: offer.id, expiresAtMs: offer.expiresAtMs, botOpponent: offer.botOpponent, opponentLabel: offer.botOpponent ? 'AI opponent' : 'Human opponent', ready: offer.ready.includes(accountId) }
+  }
+  /** Scoped status, not the raw queue or other players' ratings/identity. */
+  statusFor(accountId: string, nowMs: number): QueueView {
+    const offer = this.view(accountId, nowMs)
+    if (offer) return { kind: 'offer', offer }
+    const entry = this.state.queue.find(q => q.accountId === accountId && nowMs - q.heartbeatAtMs < QUEUE_HEARTBEAT_TTL_MS)
+    return entry ? { kind: 'queued', joinedAtMs: entry.joinedAtMs, mode: entry.mode } : { kind: 'idle' }
   }
   /** Consume a ready match once, from the authenticated caller; server adapter
    * must atomically create the match and persist consumption. */

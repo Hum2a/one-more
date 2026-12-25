@@ -1,0 +1,13 @@
+.online-match { max-width: 960px; margin: auto; padding: clamp(12px,3vw,24px); display:grid; gap: 12px; min-width:0; color:#f8fafc; background:#161621; }
+.online-match header,.online-command { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+.online-match button { min-height:44px; padding:8px 12px; border:1px solid #9494a5; border-radius:6px; color:inherit; background:#252538; font:inherit; cursor:pointer; }
+.online-match button:focus-visible { outline:3px solid #9fe5fb; outline-offset:2px; }
+.online-match button:disabled { opacity:0.65; cursor:not-allowed; }
+.online-status,.online-team,.online-result,.online-log { padding:12px; border:1px solid #8e8ea0; border-radius:8px; background:#202031; min-width:0; overflow-wrap:anywhere; }
+.online-board { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.online-board .online-command { grid-column:1/-1; justify-content:flex-start; }
+.online-team ul { list-style:none; padding:0; display:grid; gap:8px; }
+.online-unit { display:grid; width:100%; gap:4px; text-align:left; padding:8px; }
+.online-unit[aria-pressed=true] { border:2px solid #9fe5fb; }
+.online-team progress { width:100%; accent-color:#a6e7d2; }
+@media(max-width:540px) { .online-board { grid-template-columns:minmax(0,1fr); } }

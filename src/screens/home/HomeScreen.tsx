@@ -1,5 +1,5 @@
 import { CHALLENGE_MODIFIERS, rewardMultiplier } from '../../engine/difficulty'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { ELEMENT_LABEL, PARTY, JOKER_PERSONAS, SKILLS } from '../../game/data'
 import type { Difficulty } from '../../engine'
 import { playSfx } from '../../lib/audio'
@@ -16,8 +16,13 @@ import { SaveSlots } from './SaveSlots'
 import { InstallButton } from './InstallButton'
 import { encodeTeamCode, parseTeamCode } from '../../lib/teamCode'
 import { MAX_TEAM_PRESETS } from '../../lib/teamPresets'
+import { isFlagOn } from '../../lib/flags'
+import { SoloReplaysButton } from '../replays/SoloReplays'
+import type { SpectatorBrowserAdapter } from '../../multiplayer/spectatorClient'
 
-export function HomeScreen() {
+const SpectatorBrowser = lazy(() => import('../replays/SpectatorBrowser').then((module) => ({ default: module.SpectatorBrowser })))
+
+export function HomeScreen({ spectator, liveMatchId, hasLobby, hasOnline, hasRaid }: { spectator?: SpectatorBrowserAdapter; liveMatchId?: string; hasLobby?: boolean; hasOnline?: boolean; hasRaid?: boolean } = {}) {
   const {
     theme, setTheme, mode, setMode, difficulty, setDifficulty, difficultyRules, setDifficultyRules, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, applyTeamCode, teamPresets, jokerPersonaId, jokerStockIds, jokerSkillIds, personaXp, recruited, setJokerLoadout, saveTeamPreset, deleteTeamPreset, startBattle, wave,
     setScreen, startTutorial, prefs, openPalace, openMementos, openChallenge,
@@ -59,6 +64,12 @@ export function HomeScreen() {
           <button type="button" className="ghost-btn" onClick={() => setScreen('profile')}>Profile</button>
           <button type="button" className="ghost-btn" onClick={() => setScreen('compendium')}>Compendium</button>
           <button type="button" className="ghost-btn" onClick={() => startTutorial()}>{prefs.tutorialDone ? 'Guided battle' : 'First battle'}</button>
+          {hasLobby && <button type="button" className="ghost-btn" onClick={() => setScreen('lobby')}>Multiplayer lobby</button>}
+          {hasOnline && <button type="button" className="ghost-btn" onClick={() => setScreen('online')}>Online match</button>}
+          {hasRaid && <button type="button" className="ghost-btn" onClick={() => setScreen('raid')}>Co-op raid</button>}
+          {isFlagOn('multiplayer') && <SoloReplaysButton />}
+          {isFlagOn('multiplayer') && spectator && <Suspense fallback={<span role="status">Loading spectator library…</span>}><SpectatorBrowser adapter={spectator} liveMatchId={liveMatchId} /></Suspense>}
+          {isFlagOn('multiplayer') && <button type="button" className="ghost-btn" onClick={() => setScreen('hotseat')}>Local PvP</button>}
         </nav>
         <InstallButton />
       </header>
