@@ -1,3 +1,4 @@
+import { normalizeDifficultyRules } from '../engine/difficulty'
 import { normalizeWallet, type Wallet } from '../engine'
 import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { PARTY } from '../game/data'
@@ -41,6 +42,7 @@ export interface SaveProgress {
   team: string[]
   mode: GameMode
   difficulty: GameDifficulty
+  difficultyRules?: import('../engine/difficulty').DifficultyRules
   bossId: BossId
   wave: number
   personaXp: Record<string, PersonaProgress>
@@ -191,6 +193,7 @@ export function normalizeProgress(value: unknown): SaveProgress {
     wallet: normalizeWallet(raw.wallet),
     team: team.length === 4 ? team : fallback.team,
     mode: MODES.includes(raw.mode as GameMode) ? raw.mode as GameMode : fallback.mode,
+    ...(raw.difficultyRules ? { difficultyRules: normalizeDifficultyRules(raw.difficultyRules) } : {}),
     difficulty: DIFFICULTIES.includes(raw.difficulty as GameDifficulty) ? raw.difficulty as GameDifficulty : fallback.difficulty,
     bossId: BOSSES.includes(raw.bossId as BossId) ? raw.bossId as BossId : fallback.bossId,
     wave: typeof raw.wave === 'number' && Number.isFinite(raw.wave) ? Math.max(1, Math.floor(raw.wave)) : 1,

@@ -16,4 +16,8 @@ These are *targets for the Satan encounter with the simulator's greedy party pol
 
 Command: `npm run sim -- --n 200 --workers 0 --enemies satan --sweep difficulty=story,easy,normal,hard,merciless --format table` (seed 1, greedy policy). The two-shadow quick encounter `slime,jack-frost` remained at 99–100% wins across presets in the same 200-seed sweep; it needs separate encounter tuning.
 
-Custom sliders and composable challenge modifiers are still pending for #93.
+## Custom rules
+
+The home-screen controls layer optional maximum recovery-item uses (including ailment and revive items, but not ammo), enemy HP/Strength/Magic scale, weakness-hunt aggression, and escape restrictions over a preset. Choices are saved and recorded with each replay setup. Custom rules are immutable once a battle starts; resetting returns to the preset alone.
+
+Modifier definitions are data. No items disables all consumables and ammo, No guard disables Guard, and Desperation gives each still-living enemy at or below half HP one extra action per round after normal One More actions. The modifiers can be combined freely. Victory yen and XP multipliers are respectively 1.25×, 1.15× and 1.25× and stack multiplicatively. Preset-only battles have unchanged rules and seed identifiers.

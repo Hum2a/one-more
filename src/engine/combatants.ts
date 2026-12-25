@@ -9,9 +9,9 @@ export function makeCombatant(
   side: Side,
   index: number,
   difficulty: Difficulty,
-  opts: { loadout?: EquipmentLoadout; thiefXp?: ThiefProgress; personaXp?: Record<string, PersonaProgress> } = {},
+  opts: { loadout?: EquipmentLoadout; thiefXp?: ThiefProgress; personaXp?: Record<string, PersonaProgress>; enemyScale?: number } = {},
 ): Combatant {
-  const scale = side === 'enemy' ? DIFF_SCALE[difficulty] : 1
+  const scale = side === 'enemy' ? (opts.enemyScale ?? DIFF_SCALE[difficulty]) : 1
   const thiefLevel = opts.thiefXp?.level ?? 1
   const maxHp = Math.round(def.hp * scale)
   const unit: Combatant = {

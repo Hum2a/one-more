@@ -1,3 +1,4 @@
+import { normalizeDifficultyRules, type DifficultyRules } from '../engine/difficulty'
 import { QUICK_SHADOW_POOL, WAVE_TIERS } from '../game/data'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
@@ -32,6 +33,7 @@ export interface SessionState {
   screen: Screen
   mode: Mode
   difficulty: Difficulty
+  difficultyRules?: DifficultyRules
   team: string[]
   battle: BattleState | null
   wave: number
@@ -65,6 +67,7 @@ export interface SessionState {
 export type SessionAction =
   | { type: 'set-screen'; screen: Screen }
   | { type: 'set-mode'; mode: Mode }
+  | { type: 'set-difficulty-rules'; rules?: DifficultyRules }
   | { type: 'set-difficulty'; difficulty: Difficulty }
   | { type: 'toggle-team'; id: string }
   | { type: 'set-boss'; bossId: 'satan' | 'satanael' }
@@ -256,6 +259,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     }
     case 'set-mode':
       return { state: { ...state, mode: action.mode }, events: [] }
+    case 'set-difficulty-rules':
+      return { state: { ...state, difficultyRules: normalizeDifficultyRules(action.rules) }, events: [] }
     case 'set-difficulty':
       return { state: { ...state, difficulty: action.difficulty }, events: [] }
     case 'toggle-team': {
@@ -333,13 +338,13 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'start-battle': {
       const enemyIds = enemyIdsFor(state, action.mode, action.wave, action.seed)
       const setup: BattleSetup = {
-        seed: action.seed, partyIds: [...state.team], enemyIds, difficulty: state.difficulty,
+        seed: action.seed, partyIds: [...state.team], enemyIds, difficulty: state.difficulty, difficultyRules: state.difficultyRules,
         items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? [],
       }
       const battle = createBattle({
         partyIds: state.team,
         enemyIds,
-        difficulty: state.difficulty,
+        difficulty: state.difficulty, difficultyRules: state.difficultyRules,
         seed: action.seed,
         carry: action.carry,
         items: state.wallet.items,
@@ -381,7 +386,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           ...withMachine(state, emptyMenu()),
           team: partyIds,
           mode: 'quick',
-          difficulty: 'easy',
+          difficulty: 'easy', difficultyRules: undefined,
           battle,
           record: startRecord(setup, battle),
           auto: { ...state.auto, enabled: false, stopped: null },
@@ -449,7 +454,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           wallet: action.progress.wallet,
           team: action.progress.team,
           mode: action.progress.mode,
-          difficulty: action.progress.difficulty,
+          difficulty: action.progress.difficulty, difficultyRules: action.progress.difficultyRules,
           bossId: action.progress.bossId,
           wave: action.progress.wave,
           personaXp: action.progress.personaXp ?? {},

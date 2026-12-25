@@ -1,3 +1,4 @@
+import { CHALLENGE_MODIFIERS, rewardMultiplier } from '../../engine/difficulty'
 import { ELEMENT_LABEL, PARTY } from '../../game/data'
 import type { Difficulty } from '../../engine'
 import { playSfx } from '../../lib/audio'
@@ -15,7 +16,7 @@ import { InstallButton } from './InstallButton'
 
 export function HomeScreen() {
   const {
-    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, startBattle, wave,
+    theme, setTheme, mode, setMode, difficulty, setDifficulty, difficultyRules, setDifficultyRules, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, startBattle, wave,
     setScreen, startTutorial, prefs,
   } = useSession()
   const finePointer = useFinePointer()
@@ -57,6 +58,19 @@ export function HomeScreen() {
             </button>
           ))}
         </div>
+        <details>
+          <summary>Custom difficulty and challenge modifiers</summary>
+          <label><input type="checkbox" checked={difficultyRules?.enemyScale !== undefined} onChange={e => setDifficultyRules({ ...difficultyRules, modifiers: difficultyRules?.modifiers ?? [], enemyScale: e.target.checked ? 1 : undefined })} /> Override preset enemy strength</label>
+          {difficultyRules?.enemyScale !== undefined && <label>Enemy strength: {difficultyRules.enemyScale.toFixed(2)}× <input type="range" min="0.5" max="2" step="0.05" value={difficultyRules.enemyScale} onChange={e => setDifficultyRules({ ...difficultyRules, enemyScale: Number(e.target.value) })} /></label>}
+          <label><input type="checkbox" checked={difficultyRules?.aggression !== undefined} onChange={e => setDifficultyRules({ ...difficultyRules, modifiers: difficultyRules?.modifiers ?? [], aggression: e.target.checked ? 0.5 : undefined })} /> Override enemy weakness seeking</label>
+          {difficultyRules?.aggression !== undefined && <label>Weakness seeking: {Math.round(difficultyRules.aggression * 100)}% <input type="range" min="0" max="1" step="0.05" value={difficultyRules.aggression} onChange={e => setDifficultyRules({ ...difficultyRules, aggression: Number(e.target.value) })} /></label>}
+          <label><input type="checkbox" checked={difficultyRules?.healingLimit !== undefined} onChange={e => setDifficultyRules({ ...difficultyRules, modifiers: difficultyRules?.modifiers ?? [], healingLimit: e.target.checked ? 3 : undefined })} /> Limit recovery items per encounter</label>
+          {difficultyRules?.healingLimit !== undefined && <label>Recovery items: {difficultyRules.healingLimit} <input type="range" min="0" max="10" value={difficultyRules.healingLimit} onChange={e => setDifficultyRules({ ...difficultyRules, healingLimit: Number(e.target.value) })} /></label>}
+          <label><input type="checkbox" checked={difficultyRules?.escape === 'disabled'} onChange={e => setDifficultyRules({ ...difficultyRules, modifiers: difficultyRules?.modifiers ?? [], escape: e.target.checked ? 'disabled' : undefined })} /> Disable escape</label>
+          {CHALLENGE_MODIFIERS.map(m => <label key={m.id}><input type="checkbox" checked={difficultyRules?.modifiers.includes(m.id) ?? false} onChange={e => setDifficultyRules({ ...difficultyRules, modifiers: e.target.checked ? [...difficultyRules?.modifiers ?? [], m.id] : (difficultyRules?.modifiers ?? []).filter(id => id !== m.id) })} /> {m.label} — {m.detail} (+{Math.round((m.reward - 1) * 100)}% rewards)</label>)}
+          <p>Victory rewards ×{rewardMultiplier(difficultyRules).toFixed(2)}</p>
+          <button type="button" onClick={() => setDifficultyRules(undefined)}>Reset custom rules</button>
+        </details>
         <h3 className="speed-heading">Battle speed</h3>
         <SpeedControl label="Settings: battle speed" />
       </section>

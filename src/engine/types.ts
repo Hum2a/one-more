@@ -4,6 +4,8 @@ import type {
 import type { ShadowMood } from '../game/talk'
 
 export type Side = 'party' | 'enemy'
+import type { DifficultyRules } from './difficulty'
+
 export type Difficulty = 'story' | 'easy' | 'normal' | 'hard' | 'merciless'
 export type DemandKind = 'money' | 'item' | 'recruit' | 'group' | 'talk'
 export type Phase = 'player' | 'enemy' | 'holdup' | 'won' | 'lost' | 'escaped'
@@ -118,6 +120,9 @@ export interface BattleState {
   actedUids: string[]
   items: Record<string, number>
   difficulty: Difficulty
+  difficultyRules?: DifficultyRules
+  healingItemsUsed?: number
+  desperationUids?: string[]
   rngState: number
   log: string[]
   stats: { damageDealt: number; allOuts: number; turnsTaken: number; oneMores: number; yenEarned: number; negotiationsWon: number }
@@ -162,6 +167,7 @@ export interface CreateOptions {
   partyIds: string[]
   enemyIds: string[]
   difficulty?: Difficulty
+  difficultyRules?: DifficultyRules
   seed?: number
   carry?: Record<string, { hp: number; sp: number }>
   items?: Record<string, number>

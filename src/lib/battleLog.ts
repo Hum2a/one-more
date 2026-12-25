@@ -51,6 +51,7 @@ export interface BattleSetup {
   partyIds: string[]
   enemyIds: string[]
   difficulty: Difficulty
+  difficultyRules?: CreateOptions['difficultyRules']
   items?: Record<string, number>
   carry?: CreateOptions['carry']
   recruited?: CreateOptions['recruited']
@@ -209,6 +210,7 @@ export function replayLog(doc: LogExport): ReplayResult {
     partyIds: setup.partyIds,
     enemyIds: setup.enemyIds,
     difficulty: setup.difficulty,
+    difficultyRules: setup.difficultyRules,
     seed: setup.seed,
     items: setup.items,
     carry: setup.carry,

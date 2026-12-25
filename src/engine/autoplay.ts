@@ -1,3 +1,4 @@
+import { canUseItem } from './difficulty'
 import { SKILLS, type Element, type Skill } from '../game/data'
 import { skillCosts } from './skills'
 import { activeCombatant, living } from './selectors'
@@ -99,14 +100,14 @@ export function choosePartyAction(state: BattleState): Action | null {
   if (fallen.length > 0) {
     const revive = skills.find((skill) => skill.kind === 'revive' && affordable(actor, skill, state.batonRank))
     if (revive) return { type: 'skill', skillId: revive.id, targetUid: fallen[0].uid }
-    if ((state.items['revival-bead'] ?? 0) > 0) return { type: 'item', itemId: 'revival-bead', targetUid: fallen[0].uid }
+    if (canUseItem(state, true) && (state.items['revival-bead'] ?? 0) > 0) return { type: 'item', itemId: 'revival-bead', targetUid: fallen[0].uid }
   }
 
   const hurt = living(state.party).filter((member) => ratio(member) < HEAL_BELOW).sort((a, b) => ratio(a) - ratio(b))
   if (hurt.length > 0) {
     const heal = skills.find((skill) => skill.kind === 'heal' && affordable(actor, skill, state.batonRank))
     if (heal) return heal.target === 'allAllies' ? { type: 'skill', skillId: heal.id } : { type: 'skill', skillId: heal.id, targetUid: hurt[0].uid }
-    if (ratio(hurt[0]) < MEDICINE_BELOW && (state.items.medicine ?? 0) > 0) return { type: 'item', itemId: 'medicine', targetUid: hurt[0].uid }
+    if (canUseItem(state, true) && ratio(hurt[0]) < MEDICINE_BELOW && (state.items.medicine ?? 0) > 0) return { type: 'item', itemId: 'medicine', targetUid: hurt[0].uid }
   }
 
   const standing = foes.filter((foe) => !foe.down)

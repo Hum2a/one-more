@@ -56,6 +56,7 @@ interface SessionApi extends SessionState {
   unequip: (ownerId: string, slot: EquipSlot) => void
   toggleTeam: (id: string) => void
   setMode: (mode: Mode) => void
+  setDifficultyRules: (rules: SessionState['difficultyRules']) => void
   setDifficulty: (difficulty: SessionState['difficulty']) => void
   setBossId: (bossId: SessionState['bossId']) => void
   setTheme: (theme: SessionState['theme']) => void
@@ -175,7 +176,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const adapter = adapterRef.current
     if (!adapter) return
     const progress: SaveProgress = {
-      wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
+      wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, difficultyRules: state.difficultyRules, bossId: state.bossId, wave: state.wave,
       personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
     }
     const settings = packSettings(state)
@@ -186,7 +187,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.difficultyRules, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -345,6 +346,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     unequip: (ownerId, slot) => { setAutosaveAt(Date.now()); dispatch({ type: 'unequip', ownerId, slot }); playSfx('select') },
     toggleTeam: (id) => { playSfx('select'); dispatch({ type: 'toggle-team', id }) },
     setMode: (mode) => dispatch({ type: 'set-mode', mode }),
+    setDifficultyRules: (rules) => dispatch({ type: 'set-difficulty-rules', rules }),
     setDifficulty: (difficulty) => dispatch({ type: 'set-difficulty', difficulty }),
     setBossId: (bossId) => dispatch({ type: 'set-boss', bossId }),
     setTheme: (theme) => dispatch({ type: 'set-theme', theme }),
@@ -369,7 +371,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     saveSlot: (index) => {
       const progress: SaveProgress = {
         wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
-        difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
+        difficulty: stateRef.current.difficulty, difficultyRules: stateRef.current.difficultyRules, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
         personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
       }
       const settings = packSettings(stateRef.current)
