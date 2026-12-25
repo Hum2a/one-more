@@ -23,6 +23,7 @@ export interface SceneArena {
 
 export interface ScenePresentation {
   arena: SceneArena
+  effectsOn: boolean
   units: SceneUnit[]
   actorUid?: string
   targetUids: string[]

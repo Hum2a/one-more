@@ -1,4 +1,4 @@
-import { AmbientLight, BoxGeometry, Color, DoubleSide, Fog, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
+import { AmbientLight, BoxGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Fog, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, MeshToonMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
 import { unitPosition, type SceneArena, type ScenePresentation } from './presentation'
 import { cameraPose } from './cameraRig'
 
@@ -17,6 +17,9 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   scene.background = new Color('#150e18')
   const ambient = new AmbientLight('#fff0e8', 2)
   scene.add(ambient)
+  const keyLight = new DirectionalLight('#fff7e4', 1.4)
+  keyLight.position.set(-3, 6, 4)
+  scene.add(keyLight)
   const camera = new PerspectiveCamera(46, 1, 0.1, 100)
   camera.position.set(0, 3, 7)
   camera.lookAt(0, 0, 0)
@@ -24,9 +27,17 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   const material = new MeshStandardMaterial({ color: '#38212d', roughness: 1 })
   const ground = new Mesh(geometry, material)
   let arenaId = ''
-  let arenaProps: Mesh<BoxGeometry, MeshStandardMaterial>[] = []
+  let arenaProps: Mesh<BoxGeometry, MeshToonMaterial>[] = []
   const clearArenaProps = () => {
-    for (const prop of arenaProps) { scene.remove(prop); prop.geometry.dispose(); prop.material.dispose() }
+    for (const prop of arenaProps) {
+      scene.remove(prop)
+      for (const child of prop.children) if (child instanceof LineSegments) {
+        child.geometry.dispose()
+        if (child.material instanceof LineBasicMaterial) child.material.dispose()
+      }
+      prop.geometry.dispose()
+      prop.material.dispose()
+    }
     arenaProps = []
   }
   const setArena = (arena: SceneArena) => {
@@ -41,8 +52,10 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     for (const spec of arena.props) {
       const prop = new Mesh(
         new BoxGeometry(spec.kind === 'pillar' ? 0.45 : 1.4, spec.kind === 'pillar' ? 3 : 1.5, 0.3),
-        new MeshStandardMaterial({ color: spec.color, roughness: 0.9 }),
+        new MeshToonMaterial({ color: spec.color }),
       )
+      const outline = new LineSegments(new EdgesGeometry(prop.geometry), new LineBasicMaterial({ color: '#130f18', transparent: true, opacity: 0.85 }))
+      prop.add(outline)
       prop.position.set(spec.x, spec.kind === 'pillar' ? 0.25 : -0.5, spec.z)
       scene.add(prop)
       arenaProps.push(prop)
@@ -128,8 +141,10 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     const hit = raycaster.intersectObjects([...unitMeshes.values()])[0]
     if (hit?.object.userData.targetable) onPick(hit.object.userData.uid as string)
   }
-  const update = ({ arena, units, actorUid, targetUids }: ScenePresentation) => {
+  const update = ({ arena, effectsOn, units, actorUid, targetUids }: ScenePresentation) => {
     setArena(arena)
+    keyLight.intensity = effectsOn ? 1.4 : 0.7
+    scene.fog = effectsOn ? new Fog(arena.fog.color, arena.fog.near, arena.fog.far) : null
     const seen = new Set<string>()
     for (const unit of units) {
       seen.add(unit.uid)

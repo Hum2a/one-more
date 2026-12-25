@@ -71,6 +71,7 @@ export function BattleScreen() {
   const arenaDef = ARENAS.find((item) => item.theme === theme) ?? ARENAS[0]
   const presentation: ScenePresentation = {
     arena: { id: arenaDef.id, ...arenaDef.scene3d },
+    effectsOn: prefs.effectsOn,
     units: [...battle.enemies, ...battle.party].map((unit, index) => ({
       uid: unit.uid,
       side: unit.side,
