@@ -136,8 +136,8 @@ const PROBE = () => {
   }, true)
 }
 
-async function playBattle(page) {
-  await page.goto(`http://127.0.0.1:${PORT}/?perf=${SEED}`, { waitUntil: 'load' })
+async function playBattle(page, query = '') {
+  await page.goto(`http://127.0.0.1:${PORT}/?perf=${SEED}${query}`, { waitUntil: 'load' })
   await page.waitForSelector('main.battle[data-phase]', { timeout: 15000 })
   const steps = []
   const deadline = Date.now() + 75000
@@ -207,6 +207,30 @@ async function main() {
         heap: memory ? { usedBytes: memory.usedJSHeapSize, totalBytes: memory.totalJSHeapSize } : null,
       }
     })
+    await page.close()
+    const lowPage = await browser.newPage({ viewport: { width: 430, height: 932 } })
+    await lowPage.addInitScript(PROBE)
+    let lowTier
+    try {
+      const lowBattle = await playBattle(lowPage, '&quality=low')
+      const resolved = await lowPage.locator('html').getAttribute('data-quality')
+      const sample = await lowPage.evaluate(() => ({
+        frames: window.__oneMorePerfProbe.frames,
+        longTasks: window.__oneMorePerfProbe.longTasks,
+        input: window.__oneMorePerfProbe.inputSamples,
+      }))
+      const frames = summarize(sample.frames)
+      lowTier = {
+        explicitQuality: resolved,
+        steps: lowBattle.steps,
+        frameTimeMs: frames,
+        fpsMean: fpsFromFrameTimes(frames),
+        frameBudgetMet: resolved === 'low' && frames.p95 !== null && frames.p95 <= BUDGETS.frameTimeP95Ms,
+        inputToPaintMs: summarize(sample.input),
+        longTasks: sample.longTasks.length,
+      }
+    } catch (error) { lowTier = { error: String(error.message).slice(0, 400) } }
+    await lowPage.close()
     await browser.close()
 
     const frameTime = summarize(probe.frames)
@@ -232,6 +256,7 @@ async function main() {
         script: 'Attack the first living enemy, or All-Out Attack on a Hold Up.',
         steps: battle.steps,
       },
+      targeted: { lowTier },
       budgets: BUDGETS,
       withinBudget: compareToBudgets(measured),
       webVitals: {
