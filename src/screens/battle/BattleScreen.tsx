@@ -17,7 +17,7 @@ import { AutoControls, AutoHud } from './AutoControls'
 import { CommandMenu } from './CommandMenu'
 import { isTargetable } from './targeting'
 import type { ScenePresentation } from '../../scene3d/presentation'
-import { ARENA_VARIANTS, selectArena } from '../../scene3d/arenaCatalog'
+import { ARENA_VARIANTS, encounterArenaContext, selectArena } from '../../scene3d/arenaCatalog'
 import { canUseScene3D } from '../../scene3d/capabilities'
 import { ResultsPanel } from '../results/ResultsPanel'
 import { TipToast, TutorialCoach } from '../meta/TutorialCoach'
@@ -27,7 +27,7 @@ const BattleScene3D = lazy(() => import('../../scene3d/BattleScene3D'))
 export function BattleScreen() {
   const session = useSession()
   const kbd = useKeyboardUi()
-  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, juice, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
+  const { battle, theme, mode, wave, difficulty, palace, mementos, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, juice, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
   const [pageHidden, setPageHidden] = useState(false)
   const [juiceOn, setJuiceOn] = useState(() => readJuiceSettings().enabled)
   const [logOpen, setLogOpen] = useState(false)
@@ -74,10 +74,10 @@ export function BattleScreen() {
   }
   const arenaDef = ARENAS.find((item) => item.theme === theme) ?? ARENAS[0]
   const presentation: ScenePresentation = {
-    arena: selectArena({ id: arenaDef.id, ...arenaDef.scene3d }, {
-      mode, floor: wave, bossId, enraged: battle.enemies.some((u) => u.boss && u.enraged),
+    arena: selectArena({ id: arenaDef.id, ...arenaDef.scene3d }, encounterArenaContext({
+      mode, wave, palaceFloorIndex: palace?.run.floorIndex, mementosDepth: mementos?.run.depth, enemies: battle.enemies,
       override: showArenaGallery ? arenaPreview : undefined, low: prefs.quality === 'low',
-    }),
+    })),
     effectsOn: prefs.effectsOn,
     units: [...battle.enemies, ...battle.party].map((unit, index) => ({
       uid: unit.uid,
@@ -92,6 +92,7 @@ export function BattleScreen() {
       artUrl: unit.side === 'party' ? resolvePartySprite(unit.defId) : resolveShadowArt(unit.defId),
     })),
     actorUid: anim?.actorUid,
+    participantUids: anim?.participantUids,
     targetUids: anim?.targetUids ?? [],
     animationKey: anim?.key,
     animationKind: anim?.impact ?? anim?.kind,
@@ -149,7 +150,7 @@ export function BattleScreen() {
       <header className="battle-head">
         <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
         <div className="battle-title">
-          <strong>{mode === 'boss' ? (bossId === 'satanael' ? 'BOSS: SATANAEL' : 'BOSS: SATAN') : mode === 'waves' ? `WAVE ${wave}` : 'QUICK BATTLE'}</strong>
+          <strong>{mode === 'boss' ? (bossId === 'satanael' ? 'BOSS: SATANAEL' : 'BOSS: SATAN') : mode === 'waves' ? `WAVE ${wave}` : mode==='palace' ? `PALACE FLOOR ${wave}`  : mode==='mementos'? `MEMENTOS DEPTH ${wave}` : 'QUICK BATTLE'}</strong>
           <span>Round {battle.round} · {difficulty} · ¥{wallet.yen.toLocaleString()}</span>
         </div>
         {sideLog && toolsEl}

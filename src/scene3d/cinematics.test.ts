@@ -7,6 +7,7 @@ describe('cinematic camera', () => {
   it('defines major event priorities and gives non-action events no shot', () => {
     expect(EVENT_SHOTS['all-out']).toBe('freeze')
     expect(EVENT_SHOTS.baton).toBe('whip-pan')
+    expect(EVENT_SHOTS.showtime).toBe('duo')
     expect(EVENT_SHOTS.crit).toBe('hero')
     expect(EVENT_SHOTS.heal).toBeNull()
   })
@@ -21,6 +22,20 @@ describe('cinematic camera', () => {
     expect(advanceShot(start, { ...input, key: 2, kind: 'damage' }, 100)).toEqual({ ...start, elapsed: 100 })
     expect(advanceShot(start, { ...input, key: 2, kind: 'all-out' }, 1).kind).toBe('freeze')
     expect(advanceShot(elapsed, input, 850).kind).toBeNull()
+  })
+  it('starts the Showtime shot on the pair and transitions smoothly toward actual victims', () => {
+    const units = [
+      { uid: 'p0', side: 'party', index: 0, count: 4 },
+      { uid: 'p1', side: 'party', index: 1, count: 4 },
+      { uid: 'e3', side: 'enemy', index: 3, count: 4 },
+    ] as SceneUnit[]
+    const early = { kind: 'duo' as const, elapsed: 270, key: 1 }
+    const late = { ...early, elapsed: 630 }
+    const start = cinematicPose(16 / 9, units, ['e3'], early, false, ['p0', 'p1'])
+    const finish = cinematicPose(16 / 9, units, ['e3'], late, false, ['p0', 'p1'])
+    expect(start.target[0]).toBeLessThan(0)
+    expect(finish.target[0]).toBeGreaterThan(0)
+    expect(cinematicPose(16 / 9, units, ['e3'], early, true, ['p0', 'p1'])).toEqual(cinematicPose(16 / 9, units, ['e3'], late, true, ['p0', 'p1']))
   })
   it('frames all unit bounds across shots and viewports', () => {
     const units = ['party', 'enemy'].flatMap((side) => Array.from({ length: side === 'party' ? 4 : 5 }, (_, index) => ({

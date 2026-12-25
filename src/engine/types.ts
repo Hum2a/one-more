@@ -80,7 +80,7 @@ export interface Combatant {
 }
 
 export interface BattleEvent {
-  kind: 'damage' | 'heal' | 'miss' | 'weak' | 'crit' | 'resist' | 'null' | 'drain' | 'repel' | 'down' | 'one-more' | 'baton' | 'holdup' | 'all-out' | 'buff' | 'status' | 'guard' | 'item' | 'info' | 'win' | 'lose' | 'technical' | 'negotiate' | 'charge' | 'summon' | 'switch' | 'escape' | 'instant' | 'barrier' | 'counter' | 'gun' | 'telegraph' | 'level-up' | 'learn'
+  kind: 'damage' | 'heal' | 'miss' | 'weak' | 'crit' | 'resist' | 'null' | 'drain' | 'repel' | 'down' | 'one-more' | 'baton' | 'holdup' | 'all-out' | 'showtime' | 'buff' | 'status' | 'guard' | 'item' | 'info' | 'win' | 'lose' | 'technical' | 'negotiate' | 'charge' | 'summon' | 'switch' | 'escape' | 'instant' | 'barrier' | 'counter' | 'gun' | 'telegraph' | 'level-up' | 'learn'
   text: string
   targetUid?: string
   amount?: number
@@ -136,6 +136,9 @@ export interface BattleState {
   thiefXp: Record<string, ThiefProgress>
   xpAwarded?: boolean
   pendingLearn?: PendingLearn
+  /** Optional additive fields preserve pre-Showtime replay shape with no use. */
+  showtimeUses?: Record<string, number>
+  bondRanks?: Record<string, number>
 }
 
 export type Action =
@@ -146,6 +149,7 @@ export type Action =
   | { type: 'guard' }
   | { type: 'baton'; targetUid: string }
   | { type: 'all-out' }
+  | { type: 'showtime'; pairId: string }
   | { type: 'spare' }
   | { type: 'negotiate'; demand: DemandKind; targetUid: string; answerId?: string }
   | { type: 'learn-skill'; forgetSkillId?: string }
@@ -164,6 +168,7 @@ export interface CreateOptions {
   difficulty?: Difficulty
   seed?: number
   carry?: Record<string, { hp: number; sp: number }>
+  allowFallenCarry?: boolean
   items?: Record<string, number>
   recruited?: BattleState['recruited']
   loadouts?: Record<string, EquipmentLoadout>

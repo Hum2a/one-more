@@ -26,20 +26,51 @@ export const ARENA_VARIANTS = [
   stage('satan-enraged', 'Crimson altar', '#412021', '#542324', '#ff754c', mirrored([pillar(4.3, -3.5, '#b85d48', 0.9, 4), panel(2.8, -4, '#e59b72', 1.5, 2.2)])),
   stage('satanael-sky', 'Lunar overlook', '#111c31', '#395365', '#91d9ed', mirrored([pillar(4.4, -3.7, '#5b869a', 0.45, 3.8), panel(3.3, -4.4, '#80b5ca', 1.5, 1.2)])),
   stage('satanael-enraged', 'Twilight overlook', '#32234d', '#453855', '#e5a0f5', mirrored([pillar(4.4, -3.7, '#9875af', 0.45, 3.8), panel(3.3, -4.4, '#ca9fc5', 1.5, 1.2)])),
+  stage('automaton-core', 'Clockwork vault', '#25241a', '#51503a', '#ebd38b', mirrored([pillar(4.1, -3.6, '#cda85b', 0.8, 3.7), panel(3.0, -4.2, '#81703f', 1.5, 1.9)])),
+  stage('automaton-overheat', 'Clockwork vault — overheat', '#3a211d', '#62402a', '#ff995a', mirrored([pillar(4.1, -3.6, '#d98342', 0.8, 3.7), panel(3.0, -4.2, '#b25c3e', 1.5, 1.9)])),
+  stage('oracle-chamber', 'Crystal chamber', '#222139', '#434460', '#c0cbff', mirrored([pillar(4.4, -3.2, '#a4a5d6', 0.6, 3.5), panel(3.1, -4.2, '#777aa9', 1.3, 2.1)])),
+  stage('oracle-enraged', 'Crystal chamber — fractured', '#352037', '#5b3c59', '#f3a8dc', mirrored([pillar(4.4, -3.2, '#d69fcd', 0.6, 3.5), panel(3.1, -4.2, '#ad639c', 1.3, 2.1)])),
   stage('winter-deck', 'Winter deck event', '#2c3e58', '#7896a6', '#daf6ff', mirrored([panel(4.3, -3.6, '#e2eef3', 0.4, 0.9), pillar(3.3, -4, '#acdeee', 0.3, 3.6)])),
 ] satisfies ArenaVariant[]
 
 const BY_ID = Object.fromEntries(ARENA_VARIANTS.map((arena) => [arena.id, arena]))
 const PALACE_STAGES = ['gilded-castle', 'museum', 'vault', 'pyramid', 'space-station', 'neon-casino', 'cruise']
-const BOSS_STAGES: Record<string, [string, string]> = { satan: ['satan-altar', 'satan-enraged'], satanael: ['satanael-sky', 'satanael-enraged'] }
+const BOSS_STAGES: Record<string, [string, string]> = {
+  satan: ['satan-altar', 'satan-enraged'], satanael: ['satanael-sky', 'satanael-enraged'],
+  'gilded-automaton': ['automaton-core', 'automaton-overheat'], 'pale-oracle': ['oracle-chamber', 'oracle-enraged'],
+}
+const CAMPAIGN_STAGES = ['gilded-castle', 'museum', 'gilded-castle', 'museum', 'vault']
 export interface ArenaContext { mode: string; floor: number; bossId?: string; enraged?: boolean; override?: string; low: boolean }
+export interface EncounterArenaInput {
+  mode: string
+  wave: number
+  palaceFloorIndex?: number
+  mementosDepth?: number
+  enemies: readonly { defId: string; boss?: boolean; enraged?: boolean }[]
+  override?: string
+  low: boolean
+}
+
+/** Use the active room and actual battle roster, never a stale menu boss selection.
+ * This structural adapter stays independent of the engine and mode stores. */
+export function encounterArenaContext(input: EncounterArenaInput): ArenaContext {
+  const boss = input.enemies.find((unit) => unit.boss && Object.hasOwn(BOSS_STAGES, unit.defId))
+  const finiteFloor = (floor: number | undefined, fallback: number) => Number.isFinite(floor) && floor! >= 1 ? Math.floor(floor!) : fallback
+  const floor = input.mode === 'palace'
+    ? finiteFloor(input.palaceFloorIndex === undefined ? undefined : input.palaceFloorIndex + 1, finiteFloor(input.wave, 1))
+    : input.mode === 'mementos'
+      ? finiteFloor(input.mementosDepth, finiteFloor(input.wave, 1))
+      : finiteFloor(input.wave, 1)
+  return { mode: input.mode, floor, bossId: boss?.defId, enraged: boss?.enraged, override: input.override, low: input.low }
+}
 
 export function selectArena(fallback: SceneArena, context: ArenaContext): SceneArena {
   let id = context.override
   if (!id) {
     const boss = context.bossId ? BOSS_STAGES[context.bossId] : undefined
     if (boss) id = boss[context.enraged ? 1 : 0]
-    else if (context.mode === 'palace' || context.mode === 'campaign' || context.mode === 'waves') id = PALACE_STAGES[Math.max(0, Math.floor(context.floor - 1)) % PALACE_STAGES.length]
+    else if (context.mode === 'palace' || context.mode === 'campaign') id = CAMPAIGN_STAGES[Math.max(0, Math.min(CAMPAIGN_STAGES.length - 1, Math.floor(context.floor - 1)))]
+    else if (context.mode === 'waves') id = PALACE_STAGES[Math.max(0, Math.floor(context.floor - 1)) % PALACE_STAGES.length]
     else if (context.mode === 'mementos') id = context.floor >= 4 ? 'mementos-depths' : 'metro-tunnel'
   }
   const result = (id ? BY_ID[id] : undefined) ?? fallback

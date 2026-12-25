@@ -26,6 +26,7 @@ export interface ScenePresentation {
   effectsOn: boolean
   units: SceneUnit[]
   actorUid?: string
+  participantUids?: string[]
   targetUids: string[]
   animationKey?: number
   animationKind?: string

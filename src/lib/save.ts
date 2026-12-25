@@ -1,3 +1,5 @@
+import {normalizeMementosSession,normalizeMementosMeta,type MementosSession,type MementosMeta} from '../modes/mementosSession'
+import { normalizePalaceSession, type PalaceSession } from '../modes/palaceSession'
 import { normalizeWallet, type Wallet } from '../engine'
 import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { PARTY } from '../game/data'
@@ -18,7 +20,7 @@ export const LEGACY_MUTED_KEY = 'one-more:muted'
 export const SLOT_COUNT = 3
 
 const PARTY_IDS = new Set(PARTY.map((unit) => unit.id))
-const MODES = ['quick', 'waves', 'boss'] as const
+const MODES = ['quick', 'waves', 'boss', 'palace', 'mementos'] as const
 const DIFFICULTIES = ['easy', 'normal', 'hard'] as const
 const BOSSES = ['satan', 'satanael'] as const
 
@@ -46,6 +48,9 @@ export interface SaveProgress {
   personaXp: Record<string, PersonaProgress>
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
+  palace?: PalaceSession
+  mementos?: MementosSession
+  mementosMeta?: MementosMeta
 }
 
 export interface SaveSlot {
@@ -177,6 +182,9 @@ function cloneProgress(progress: SaveProgress): SaveProgress {
     personaXp: structuredClone(progress.personaXp ?? {}),
     thiefXp: structuredClone(progress.thiefXp ?? {}),
     compendium: [...progress.compendium],
+    ...(progress.mementos ? {mementos:structuredClone(progress.mementos)}:{}),
+    ...(progress.mementosMeta ? {mementosMeta:structuredClone(progress.mementosMeta)}:{}),
+    ...(progress.palace ? { palace: structuredClone(progress.palace) } : {}),
   }
 }
 
@@ -196,6 +204,9 @@ export function normalizeProgress(value: unknown): SaveProgress {
     wave: typeof raw.wave === 'number' && Number.isFinite(raw.wave) ? Math.max(1, Math.floor(raw.wave)) : 1,
     personaXp: normalizePersonaXp(raw.personaXp),
     thiefXp: normalizeThiefXp(raw.thiefXp),
+    ...(raw.mementos ? {mementos:normalizeMementosSession(raw.mementos)}:{}),
+    ...(raw.mementosMeta ? {mementosMeta:normalizeMementosMeta(raw.mementosMeta)}:{}),
+    ...(raw.palace ? { palace: normalizePalaceSession(raw.palace) } : {}),
     compendium: Array.isArray(raw.compendium) ? raw.compendium.filter((id): id is string => typeof id === 'string') : [],
   }
 }

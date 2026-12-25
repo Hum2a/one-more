@@ -3,7 +3,7 @@ import type { Sfx } from '../lib/audio'
 import { primaryCueForEvents } from '../lib/sfxCues'
 import type { Anim, Popup } from './types'
 
-const MAIN_KINDS = ['damage', 'weak', 'crit', 'technical', 'resist', 'heal', 'buff', 'status', 'instant', 'barrier', 'counter', 'gun', 'switch', 'charge', 'all-out', 'baton', 'summon']
+const MAIN_KINDS = ['damage', 'weak', 'crit', 'technical', 'resist', 'heal', 'buff', 'status', 'instant', 'barrier', 'counter', 'gun', 'switch', 'charge', 'all-out', 'baton', 'summon', 'showtime']
 
 const CUE_TO_SFX: Record<string, Sfx> = {
   'sfx.win': 'win', 'sfx.lose': 'lose', 'sfx.all-out': 'all-out', 'sfx.instant': 'instant',
@@ -41,7 +41,7 @@ export function popupsFromEvents(events: BattleEvent[], nextKey: () => number): 
 }
 
 export function animFromEvents(events: BattleEvent[], nextKey: () => number): Anim | null {
-  const priorities = ['all-out', 'crit', 'weak', 'technical', 'baton']
+  const priorities = ['all-out', 'showtime', 'crit', 'weak', 'technical', 'baton']
   const mainEvent = priorities.map((kind) => events.find((e) => e.actorUid && e.kind === kind)).find(Boolean)
     ?? events.find((e) => e.actorUid && MAIN_KINDS.includes(e.kind))
   if (!mainEvent) return null
@@ -49,6 +49,7 @@ export function animFromEvents(events: BattleEvent[], nextKey: () => number): An
   return {
     actorUid: mainEvent.actorUid,
     targetUids: targets,
+    participantUids: mainEvent.participantUids ? [...new Set(mainEvent.participantUids)] : undefined,
     element: mainEvent.element,
     kind: mainEvent.skillId ? 'skill' : mainEvent.kind,
     impact: mainEvent.kind,
@@ -57,9 +58,10 @@ export function animFromEvents(events: BattleEvent[], nextKey: () => number): An
 }
 
 export function bannerFromEvents(events: BattleEvent[]): string | null {
-  const big = events.find((e) => ['one-more', 'baton', 'holdup', 'all-out', 'negotiate', 'charge', 'telegraph', 'summon', 'level-up', 'learn'].includes(e.kind))
+  const big = events.find((e) => ['one-more', 'baton', 'holdup', 'all-out', 'showtime', 'negotiate', 'charge', 'telegraph', 'summon', 'level-up', 'learn'].includes(e.kind))
   if (!big) return null
   if (big.kind === 'one-more') return 'ONE MORE!'
+  if (big.kind === 'showtime') return big.text.toUpperCase()
   if (big.kind === 'baton') return 'BATON PASS!'
   if (big.kind === 'holdup') return 'HOLD UP!'
   if (big.kind === 'negotiate') return 'NEGOTIATION!'

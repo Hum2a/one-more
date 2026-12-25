@@ -31,6 +31,7 @@ export interface TelemetryMeta {
 
 export type TelemetryEvent =
   | { name: 'session_boot' }
+  | { name: 'mementos_depth'; depth: number; outcome: 'active' | 'won' | 'lost' }
   | { name: 'battle_started'; mode: string; difficulty: string }
   | { name: 'battle_finished'; mode: string; difficulty: string; outcome: BattleOutcome; fpsBucket?: FpsBucket }
   | { name: 'error'; message: string; stack?: string }

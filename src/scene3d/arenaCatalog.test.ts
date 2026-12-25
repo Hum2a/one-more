@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ARENA_VARIANTS, selectArena } from './arenaCatalog'
+import { ARENA_VARIANTS, encounterArenaContext, selectArena } from './arenaCatalog'
 
 describe('original arena catalogue', () => {
   const fallback = ARENA_VARIANTS[0]
@@ -16,6 +16,16 @@ describe('original arena catalogue', () => {
         expect(prop.height).toBeGreaterThan(0)
       }
     }
+  })
+  it('uses actual active enemies and mode coordinates, not stale wave/menu selection', () => {
+    const input = { mode: 'palace', wave: 99, palaceFloorIndex: 4, enemies: [{ defId: 'slime' }], low: false }
+    const context = encounterArenaContext(input)
+    expect(context).toMatchObject({ floor: 5, bossId: undefined })
+    expect(selectArena(fallback, context).id).toBe('vault')
+    const boss = encounterArenaContext({ ...input, enemies: [{ defId: 'gilded-automaton', boss: true, enraged: true }, { defId: 'slime' }] })
+    expect(selectArena(fallback, boss).id).toBe('automaton-overheat')
+    expect(selectArena(fallback, encounterArenaContext({ ...input, mode: 'quick', enemies: [{ defId: 'satan', boss: false }] })).id).toBe(fallback.id)
+    expect(selectArena(fallback, encounterArenaContext({ ...input, mode: 'mementos', mementosDepth: 4 })).id).toBe('mementos-depths')
   })
   it('selects campaign floors, Mementos depths and boss phase variants; Low is flat', () => {
     expect(selectArena(fallback, { mode: 'palace', floor: 2, low: false }).id).toBe('museum')

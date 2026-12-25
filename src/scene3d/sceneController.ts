@@ -193,7 +193,8 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
         speed: current.animationSpeed ?? 1, reducedMotion: current.reducedMotion ?? false,
         hitStop: current.hitStop ?? false,
       }, lastTime === undefined ? 0 : Math.min(100, time - lastTime))
-      const pose = cinematicPose(camera.aspect, current.units, [current.actorUid ?? '', ...current.targetUids], clock, current.reducedMotion ?? false)
+      const focusUids = clock.kind === 'duo' ? current.targetUids : [current.actorUid ?? '', ...current.targetUids]
+      const pose = cinematicPose(camera.aspect, current.units, focusUids, clock, current.reducedMotion ?? false, current.participantUids)
       camera.position.set(...pose.position)
       camera.fov = pose.fov
       camera.lookAt(...pose.target)
@@ -204,7 +205,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
       }
     }
     for (const [uid, mesh] of unitMeshes) {
-      const isActionUnit = uid === current?.actorUid || current?.targetUids.includes(uid)
+      const isActionUnit = uid === current?.actorUid || current?.participantUids?.includes(uid) || current?.targetUids.includes(uid)
       mesh.material.emissive.set(uid === hoveredUid ? '#a37825' : isActionUnit ? '#444444' : '#000000')
     }
     effectGeometry.setDrawRange(0, 0)
@@ -323,7 +324,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     current = presentation
     if (hoveredUid && !pickTarget(presentation.units, hoveredUid)) setHovered(null)
     if (tierChanged) resize()
-    const { arena, effectsOn, units, actorUid, targetUids } = presentation
+    const { arena, effectsOn, units, actorUid, participantUids, targetUids } = presentation
     updateSummon(presentation.effectsOn && !presentation.reducedMotion && !presentation.lowQuality ? presentation.summonArt ?? null : null)
     setArena(arena)
     keyLight.intensity = effectsOn ? 1.4 : 0.7
@@ -364,7 +365,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
       const hasArt = Boolean(mesh.material.map)
       mesh.scale.set(hasArt ? Math.min(1.7, Math.max(0.5, ratio * 1.25)) : 1, hasArt ? 1.25 : 1, 1)
       mesh.material.color.set(hasArt ? '#ffffff' : unit.accent || '#aaa')
-      mesh.material.emissive.set(unit.uid === actorUid || targetUids.includes(unit.uid) ? '#444444' : '#000000')
+      mesh.material.emissive.set(unit.uid === actorUid || participantUids?.includes(unit.uid) || targetUids.includes(unit.uid) ? '#444444' : '#000000')
       mesh.material.opacity = unit.alive ? 0.8 : 0.2
       mesh.material.transparent = true
       mesh.material.alphaTest = hasArt ? 0.08 : 0

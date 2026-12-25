@@ -1,3 +1,4 @@
+import { executeShowtime } from './showtime'
 import { CONSUMABLES, ITEM_BY_ID, ITEMS, SKILLS, UNIT_BY_ID, type Skill } from '../game/data'
 import { TALK_PROMPTS } from '../game/talk'
 import { ailmentBlocksSkills, forcedAilmentAction } from './ailments'
@@ -163,6 +164,12 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
   }
   if (action.type === 'switch') {
     switchPersona(state, events, actor, action.personaId)
+    return { state, events }
+  }
+  if (action.type === 'showtime') {
+    if (!executeShowtime(state, events, action.pairId)) return { state, events }
+    state.stats.turnsTaken++
+    afterAction(state, events, actor, false)
     return { state, events }
   }
   state.stats.turnsTaken++

@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { cameraPose } from './cameraRig'
 import { unitPosition, type SceneUnit } from './presentation'
 
-export type ShotKind = 'orbit' | 'push-in' | 'whip-pan' | 'over-shoulder' | 'hero' | 'freeze'
+export type ShotKind = 'orbit' | 'push-in' | 'whip-pan' | 'over-shoulder' | 'hero' | 'freeze' | 'duo'
 type Shot = { duration: number; priority: number; x: number; height: number; zoom: number }
 export const SHOTS: Record<ShotKind, Shot> = {
   orbit: { duration: 780, priority: 1, x: 1.1, height: 0.25, zoom: 0.9 },
@@ -10,11 +10,12 @@ export const SHOTS: Record<ShotKind, Shot> = {
   'whip-pan': { duration: 620, priority: 2, x: -1.2, height: 0.1, zoom: 0.9 },
   'over-shoulder': { duration: 720, priority: 1, x: 1.45, height: 0.5, zoom: 0.95 },
   hero: { duration: 850, priority: 4, x: 0.55, height: -0.75, zoom: 0.85 },
+  duo: { duration: 900, priority: 5, x: 1.15, height: -0.3, zoom: 0.86 },
   freeze: { duration: 900, priority: 5, x: 0, height: -0.5, zoom: 0.85 },
 }
 export const EVENT_SHOTS: Record<string, ShotKind | null> = {
   damage: 'over-shoulder', gun: 'over-shoulder', weak: 'push-in', technical: 'push-in', crit: 'hero',
-  baton: 'whip-pan', 'all-out': 'freeze', switch: 'orbit', summon: 'orbit', charge: 'hero',
+  baton: 'whip-pan', showtime: 'duo', 'all-out': 'freeze', switch: 'orbit', summon: 'orbit', charge: 'hero',
   heal: null, miss: null, resist: null, null: null, drain: null, repel: null, down: 'push-in',
   'one-more': null, holdup: null, buff: null, status: null, guard: null, item: null, info: null,
   win: null, lose: null, negotiate: null, escape: null, instant: 'hero', barrier: null,
@@ -63,7 +64,7 @@ const camera = new PerspectiveCamera()
 
 /** Camera keyframes are deterministic. Pull back as far as needed for all actor
  * bounds, including wide billboard planes, at the actual rendered aspect. */
-export function cinematicPose(aspect: number, units: SceneUnit[], targets: string[], clock: ShotClock, reducedMotion: boolean): CinematicPose {
+export function cinematicPose(aspect: number, units: SceneUnit[], targets: string[], clock: ShotClock, reducedMotion: boolean, participantUids: string[] = []): CinematicPose {
   const base = cameraPose(aspect)
   const result: CinematicPose = { position: [0, base.height, base.distance], target: [0, base.targetY, 0], fov: base.fov }
   if (!clock.kind) return result
@@ -71,9 +72,13 @@ export function cinematicPose(aspect: number, units: SceneUnit[], targets: strin
   const t = clock.elapsed / shot.duration
   const strength = reducedMotion ? 0.2 : Math.sin(Math.PI * Math.min(1, t)) ** 2
   const focus = units.filter((u) => targets.includes(u.uid))
-  const center = focus.length ? focus.reduce((sum, u) => sum + unitPosition(u)[0], 0) / focus.length : 0
+  const centroidX = (members: SceneUnit[]) => members.length ? members.reduce((sum, u) => sum + unitPosition(u)[0], 0) / members.length : 0
+  const pair = clock.kind === 'duo' ? units.filter((u) => participantUids.includes(u.uid)) : []
+  const focusMix = reducedMotion ? 0.5 : Math.max(0, Math.min(1, (t - 0.3) / 0.4))
+  const easedMix = focusMix * focusMix * (3 - 2 * focusMix)
+  const center = pair.length ? centroidX(pair) * (1 - easedMix) + centroidX(focus) * easedMix : centroidX(focus)
   result.target[0] = center * strength * 0.3
-  result.position[0] = shot.x * strength + result.target[0]
+  result.position[0] = shot.x * strength * (clock.kind === 'duo' && !reducedMotion ? 1 - 2 * easedMix : 1) + result.target[0]
   result.position[1] += shot.height * strength
   result.position[2] *= 1 - (1 - shot.zoom) * strength
   camera.aspect = aspect
