@@ -1,6 +1,10 @@
 import { CONSUMABLES, CONTENT_VERSION, PARTY_BY_ID, UNIT_BY_ID } from '../game/data'
 import { BOSS_SCRIPTS } from '../game/ai-data'
+import { applyLoadout } from './equipment'
+import { switchPersona } from './persona'
 import { makeCombatant, personaFromShadow } from './combatants'
+import { normalizeDifficultyRules } from './difficulty'
+import { sha256Hex, stableStringify } from './serialize'
 import { startRound } from './turn'
 import { applySavedProgress, seedPersonaProgress, seedThiefProgress } from './xp'
 import { SCHEMA_VERSION, type BattleState, type CreateOptions } from './types'
@@ -9,19 +13,28 @@ export function deriveBattleId(opts: CreateOptions): string {
   if (opts.id) return opts.id
   const seed = (opts.seed ?? 123456789) >>> 0
   const difficulty = opts.difficulty ?? 'normal'
-  return `${seed}-${difficulty}-${opts.partyIds.join('.')}-${opts.enemyIds.join('.')}`
+  const rules = normalizeDifficultyRules(opts.difficultyRules)
+  const suffix = rules ? '-' + sha256Hex(stableStringify(rules)).slice(0, 12) : ''
+  const loadout = opts.jokerPersonaId || opts.jokerStockIds ? '-' + sha256Hex(stableStringify({ persona: opts.jokerPersonaId, stock: opts.jokerStockIds, skills: opts.jokerSkillIds })).slice(0, 12) : ''
+  return `${seed}-${difficulty}-${opts.partyIds.join('.')}-${opts.enemyIds.join('.')}${suffix}${loadout}`
 }
 
 export function createBattle(opts: CreateOptions): BattleState {
   const difficulty = opts.difficulty ?? 'normal'
+  const rules = normalizeDifficultyRules(opts.difficultyRules)
   const party = opts.partyIds.map((id, i) => makeCombatant(PARTY_BY_ID[id], 'party', i, difficulty, {
-    loadout: opts.loadouts?.[id],
+    loadout: id === 'joker' && (opts.jokerPersonaId || opts.jokerStockIds) ? undefined : opts.loadouts?.[id],
     thiefXp: opts.thiefXp?.[id],
   }))
+  const joker = party.find(member => member.defId === 'joker')
+  if (opts.jokerStockIds && joker?.personaStock) {
+    const stock = joker.personaStock.filter(p => opts.jokerStockIds!.includes(p.id))
+    if (stock.length && stock.length === new Set(opts.jokerStockIds).size) joker.personaStock = stock
+  }
   const enemies = opts.enemyIds.map((id, i) => {
     const def = UNIT_BY_ID[id] ?? PARTY_BY_ID[id]
     if (!def) throw new Error(`engine: unknown unit id ${id}`)
-    return makeCombatant(def, 'enemy', i, difficulty)
+    return makeCombatant(def, 'enemy', i, difficulty, { enemyScale: rules?.enemyScale })
   })
   const recruited = structuredClone(opts.recruited ?? [])
   for (const card of recruited) {
@@ -50,7 +63,7 @@ export function createBattle(opts: CreateOptions): BattleState {
     party, enemies, round: 1, queue: [], queueIndex: 0, activeUid: '', phase: 'player',
     pendingOneMore: false, batonRank: 0, batonChain: [], actedUids: [],
     items: Object.fromEntries(CONSUMABLES.map((i) => [i.id, opts.items?.[i.id] ?? i.stock])),
-    difficulty, rngState: (opts.seed ?? 123456789) >>> 0, log: ['The shadows stir…'],
+    difficulty, ...(rules ? { difficultyRules: rules } : {}), rngState: (opts.seed ?? 123456789) >>> 0, log: ['The shadows stir…'],
     stats: { damageDealt: 0, allOuts: 0, turnsTaken: 0, oneMores: 0, yenEarned: 0, negotiationsWon: 0 },
     bossWeakness: rotating?.weaknessRotation?.[0],
     battleId: deriveBattleId(opts),
@@ -62,7 +75,24 @@ export function createBattle(opts: CreateOptions): BattleState {
     personaXp,
     thiefXp,
   }
+  if (joker?.personaStock) {
+    const initial = joker.personaStock.find(p => p.id === opts.jokerPersonaId) ??
+      joker.personaStock.find(p => p.id === joker.activePersonaId) ?? joker.personaStock[0]
+    if (initial && initial.id !== joker.activePersonaId) {
+      switchPersona(state, [], joker, initial.id)
+      state.switchedUid = undefined
+    }
+    if (opts.jokerPersonaId || opts.jokerStockIds) applyLoadout(joker, opts.loadouts?.joker)
+  }
   applySavedProgress(state)
+  if (joker?.personaStock && opts.jokerSkillIds?.length) {
+    const active = joker.personaStock.find(p => p.id === joker.activePersonaId)
+    if (active && opts.jokerSkillIds.length <= 8 && new Set(opts.jokerSkillIds).size === opts.jokerSkillIds.length &&
+        opts.jokerSkillIds.every(id => active.skills.includes(id))) {
+      active.skills = [...opts.jokerSkillIds]
+      joker.skills = [...active.skills, ...joker.bonusSkills.filter(id => !active.skills.includes(id))]
+    }
+  }
   if (opts.carry) {
     for (const member of state.party) {
       const saved = opts.carry[member.defId]

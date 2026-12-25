@@ -88,7 +88,7 @@ export function normalizeMementosSession(value:unknown):MementosSession|undefine
   if(!value||typeof value!=='object')return undefined
   const raw=value as MementosSession
   try{
-    if(raw.run?.schemaVersion!==1||raw.run.contentVersion!==CONTENT_VERSION||!['active','won','lost'].includes(raw.run.phase)||!Number.isInteger(raw.run.depth)||raw.run.depth<1||raw.run.depth>100000||!Array.isArray(raw.team)||!['easy','normal','hard'].includes(raw.difficulty))return undefined
+    if(raw.run?.schemaVersion!==1||raw.run.contentVersion!==CONTENT_VERSION||!['active','won','lost'].includes(raw.run.phase)||!Number.isInteger(raw.run.depth)||raw.run.depth<1||raw.run.depth>100000||!Array.isArray(raw.team)||!['story','easy','normal','hard','merciless'].includes(raw.difficulty))return undefined
     const base=startMementos(raw.run.seed,raw.team,raw.difficulty,freshMementosMeta())
     const floor=generateMementosFloor(raw.run.seed,raw.run.depth)
     if(!Number.isInteger(raw.nodeIndex)||raw.nodeIndex<0||raw.nodeIndex>floor.nodes.length)return undefined

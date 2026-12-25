@@ -146,7 +146,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         confirmOpen: api.confirm != null,
         helpOpen: helpRef.current,
         inspectOpen: api.inspectUid != null,
-        teamReady: api.team.length === 4,
+        teamReady: api.team.length >= 1,
         oneMore: battleNow?.pendingOneMore ?? false,
         hasList: shape.hasList,
         listCols: shape.cols,

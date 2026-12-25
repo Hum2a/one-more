@@ -76,7 +76,7 @@ export function normalizePalaceSession(value:unknown):PalaceSession|undefined {
   try {
     if (raw.run?.contentVersion!==CONTENT_VERSION || raw.run.schemaVersion!==1 || !Array.isArray(raw.team)) return undefined
     const base=startPalace(raw.run.seed, raw.team, raw.difficulty)
-    if (!['easy','normal','hard'].includes(raw.difficulty)) return undefined
+    if (!['story','easy','normal','hard','merciless'].includes(raw.difficulty)) return undefined
     if (!Number.isInteger(raw.run.floorIndex)||raw.run.floorIndex<0||raw.run.floorIndex>base.run.floors.length ||
       !['active','won','lost'].includes(raw.run.phase) || !Number.isInteger(raw.run.nodeIndex)||raw.run.nodeIndex<0) return undefined
     if(raw.run.phase==='active'&&!base.run.floors[raw.run.floorIndex]?.nodes[raw.run.nodeIndex])return undefined

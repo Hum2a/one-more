@@ -1,3 +1,4 @@
+import { canGuard, canUseItem } from './difficulty'
 import { executeShowtime } from './showtime'
 import { CONSUMABLES, ITEM_BY_ID, ITEMS, SKILLS, UNIT_BY_ID, type Skill } from '../game/data'
 import { TALK_PROMPTS } from '../game/talk'
@@ -166,6 +167,8 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
     switchPersona(state, events, actor, action.personaId)
     return { state, events }
   }
+  if (action.type === 'guard' && !canGuard(state)) return { state, events }
+  if (action.type === 'item' && !canUseItem(state, !ITEM_BY_ID[action.itemId]?.reload)) return { state, events }
   if (action.type === 'showtime') {
     if (!executeShowtime(state, events, action.pairId)) return { state, events }
     state.stats.turnsTaken++
@@ -177,7 +180,7 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
   if (action.type === 'escape') {
     const chance = escapeChance(state)
     if (chance <= 0) {
-      pushLog(state, events, { kind: 'info', text: 'There is no escaping a boss!' })
+      pushLog(state, events, { kind: 'info', text: state.difficultyRules?.escape === 'disabled' ? 'Escape is disabled by the challenge rules.' : 'There is no escaping a boss!' })
       state.stats.turnsTaken--
       return { state, events }
     }
@@ -234,6 +237,7 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
     const target = findCombatant(state, action.targetUid)
     if (!target) return { state, events }
     state.items[action.itemId]--
+    if (!def.reload && state.difficultyRules?.healingLimit !== undefined) state.healingItemsUsed = (state.healingItemsUsed ?? 0) + 1
     if (def.reload) {
       const amount = Math.min(def.reload, target.maxAmmo - target.ammo)
       target.ammo += amount

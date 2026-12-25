@@ -27,7 +27,7 @@ const BattleScene3D = lazy(() => import('../../scene3d/BattleScene3D'))
 export function BattleScreen() {
   const session = useSession()
   const kbd = useKeyboardUi()
-  const { battle, theme, mode, wave, difficulty, palace, mementos, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, juice, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
+  const { profile, battle, theme, mode, wave, difficulty, palace, mementos, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, juice, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
   const [pageHidden, setPageHidden] = useState(false)
   const [juiceOn, setJuiceOn] = useState(() => readJuiceSettings().enabled)
   const [logOpen, setLogOpen] = useState(false)
@@ -150,7 +150,7 @@ export function BattleScreen() {
       <header className="battle-head">
         <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
         <div className="battle-title">
-          <strong>{mode === 'boss' ? (bossId === 'satanael' ? 'BOSS: SATANAEL' : 'BOSS: SATAN') : mode === 'waves' ? `WAVE ${wave}` : mode==='palace' ? `PALACE FLOOR ${wave}`  : mode==='mementos'? `MEMENTOS DEPTH ${wave}` : 'QUICK BATTLE'}</strong>
+          <strong>{mode === 'boss' ? (bossId === 'satanael' ? 'BOSS: SATANAEL' : 'BOSS: SATAN') : mode === 'waves' ? `WAVE ${wave}` : mode==='palace' ? `PALACE FLOOR ${wave}`  : mode==='mementos'? `MEMENTOS DEPTH ${wave}` : mode==='challenge'?`CHALLENGE STAGE ${wave}`:'QUICK BATTLE'}</strong>
           <span>Round {battle.round} · {difficulty} · ¥{wallet.yen.toLocaleString()}</span>
         </div>
         {sideLog && toolsEl}
@@ -209,7 +209,7 @@ export function BattleScreen() {
             const unit = [...battle.enemies, ...battle.party].find((candidate) => candidate.uid === uid)
             if (unit) unitClick(unit)
           }} /></Suspense>}
-          <ArenaBackdrop />
+          <ArenaBackdrop alternate={profile.backdrop === 'title'} />
           <div className="arena-row enemies-row">
             {battle.enemies.map((unit) => {
               const kbdIndex = kbdIndexByUid.get(unit.uid)

@@ -4,8 +4,9 @@ import { defaultPrefs, normalizePrefs } from './prefs'
 import {
   LEGACY_MUTED_KEY, LEGACY_THEME_KEY, LEGACY_WALLET_KEY, SAVE_BACKUP_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION,
   canonicalize, clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave, normalizeProgress,
-  loadGame, openSaveAdapter, stampAutosave, writeSave, writeSlot,
+  loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
 } from './save'
+import { parseTeamCode, encodeTeamCode } from './teamCode'
 
 /**
  * Payload captured from the pre-schema wallet key (`localStorage['one-more:wallet']`).
@@ -63,6 +64,25 @@ describe('save format', () => {
     const parsed = JSON.parse(text) as { checksum: string; schemaVersion: number }
     expect(parsed.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
     expect(parsed.checksum).toMatch(/^[0-9a-f]{8}$/)
+  })
+
+  it('migrates a schema 5 save without losing progress', () => {
+    const current = JSON.parse(exportSave(fromLegacy({ walletJson: CAPTURED_WALLET, theme: null, muted: null }))) as Record<string, unknown>
+    const progress = { ...(current.progress as Record<string, unknown>) }
+    delete progress.teamPresets
+    const body: Record<string, unknown> = { ...current, schemaVersion: 5, progress }
+    delete body.checksum
+    const migrated = importSave(JSON.stringify({ ...body, checksum: fnv1a(canonicalize(body)) }))
+    expect(migrated.schemaVersion).toBe(SAVE_SCHEMA_VERSION)
+    expect(migrated.progress.wallet.yen).toBe(8800)
+    expect(migrated.progress.teamPresets).toEqual([])
+  })
+
+  it('exports and imports named team presets', () => {
+    const doc = fromLegacy({ walletJson: null, theme: null, muted: null })
+    const code = parseTeamCode(encodeTeamCode(['joker', 'skull', 'panther', 'mona']))
+    const updated = withLiveState(doc, { ...doc.progress, teamPresets: [{ name: 'Main', code }] }, doc.settings)
+    expect(importSave(exportSave(updated)).progress.teamPresets).toEqual([{ name: 'Main', code }])
   })
 
   it('rejects a tampered file and restores the backup without throwing', async () => {

@@ -1,3 +1,4 @@
+import { canGuard, canUseItem } from '../../engine/difficulty'
 import { useEffect, useRef } from 'react'
 import { CONSUMABLES, ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { availableShowtimes, escapeChance, living, skillCosts } from '../../engine'
@@ -72,8 +73,8 @@ export function CommandMenu({ playerTurn }: { playerTurn: boolean }) {
           <button type="button" className="command" disabled={!playerTurn || active.ammo <= 0} data-kbd-item data-kbd-index={1} data-kbd-current={mark(1)} aria-current={mark(1)} data-kbd-command="gun" aria-keyshortcuts="2" onClick={() => { setPending({ action: 'gun', side: 'enemy' }); playSfx('select') }}>Gun ◎{active.ammo}<KeyHint>{COMMAND_HINT.gun}</KeyHint></button>
           <button type="button" className="command" disabled={!playerTurn || active.ammo <= 0 || battle.downShotUsed} data-kbd-item data-kbd-index={2} data-kbd-current={mark(2)} aria-current={mark(2)} data-kbd-command="down-shot" aria-keyshortcuts="3" onClick={() => { setPending({ action: 'down-shot', side: 'enemy' }); playSfx('select') }}>Down Shot<KeyHint>{COMMAND_HINT['down-shot']}</KeyHint></button>
           <button type="button" className="command primary" disabled={!playerTurn} data-kbd-item data-kbd-index={3} data-kbd-current={mark(3)} aria-current={mark(3)} data-kbd-command="persona" aria-keyshortcuts="4" onClick={() => setMenu('skills', true)}>Persona<KeyHint>{COMMAND_HINT.persona}</KeyHint></button>
-          <button type="button" className="command" disabled={!playerTurn} data-kbd-item data-kbd-index={4} data-kbd-current={mark(4)} aria-current={mark(4)} data-kbd-command="item" aria-keyshortcuts="5" onClick={() => setMenu('items', true)}>Item<KeyHint>{COMMAND_HINT.item}</KeyHint></button>
-          <button type="button" className="command" disabled={!playerTurn} data-kbd-item data-kbd-index={5} data-kbd-current={mark(5)} aria-current={mark(5)} data-kbd-command="guard" aria-keyshortcuts="6" onClick={() => doAction({ type: 'guard' })}>Guard<KeyHint>{COMMAND_HINT.guard}</KeyHint></button>
+          <button type="button" className="command" disabled={!playerTurn || !canUseItem(battle)} data-kbd-item data-kbd-index={4} data-kbd-current={mark(4)} aria-current={mark(4)} data-kbd-command="item" aria-keyshortcuts="5" onClick={() => setMenu('items', true)}>Item<KeyHint>{COMMAND_HINT.item}</KeyHint></button>
+          <button type="button" className="command" disabled={!playerTurn || !canGuard(battle)} data-kbd-item data-kbd-index={5} data-kbd-current={mark(5)} aria-current={mark(5)} data-kbd-command="guard" aria-keyshortcuts="6" onClick={() => doAction({ type: 'guard' })}>Guard<KeyHint>{COMMAND_HINT.guard}</KeyHint></button>
           <button type="button" className="command baton-btn" disabled={!playerTurn || !battle.pendingOneMore} data-kbd-item data-kbd-index={6} data-kbd-current={mark(6)} aria-current={mark(6)} data-kbd-command="baton" aria-keyshortcuts="7" onClick={() => setMenu('baton', true)}>
             Baton Pass{battle.batonRank > 0 ? ` (Rank ${battle.batonRank})` : ''}<KeyHint>{COMMAND_HINT.baton}</KeyHint>
           </button>
@@ -142,7 +143,7 @@ export function CommandMenu({ playerTurn }: { playerTurn: boolean }) {
         <div className="skill-list" data-kbd-list="">
           {CONSUMABLES.map((item, index) => (
             <button
-              key={item.id} type="button" className={`skill-row${prefs.rememberLastAction && remembered?.itemId === item.id ? ' last-choice' : ''}`} disabled={!playerTurn || (battle.items[item.id] ?? 0) <= 0}
+              key={item.id} type="button" className={`skill-row${prefs.rememberLastAction && remembered?.itemId === item.id ? ' last-choice' : ''}`} disabled={!playerTurn || !canUseItem(battle, !item.reload) || (battle.items[item.id] ?? 0) <= 0}
               data-choice-id={item.id}
               data-kbd-item data-kbd-index={index} data-kbd-current={mark(index)} aria-current={mark(index)}
               onClick={() => {

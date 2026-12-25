@@ -1,3 +1,4 @@
+import { PERSONA_BY_ID } from '../game/data'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings, syncMusic } from '../lib/audio'
 import { emptyBestiary } from '../lib/bestiary'
@@ -9,6 +10,8 @@ import {
 import { hashState, type Action, type AutoConfig, type BattleState } from '../engine'
 import { configureTelemetry, recordEvent, setDebugContext } from '../lib/telemetry'
 import { CONTENT_VERSION, type EquipSlot } from '../game/data'
+import { applyTeamEquipment } from '../lib/teamPresets'
+import { parseTeamCode, type TeamCode } from '../lib/teamCode'
 import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
@@ -48,6 +51,9 @@ interface SessionApi extends SessionState {
   /** Take over: stops auto at once. */
   stopAuto: () => void
   setAutoConfig: (config: Partial<AutoConfig>) => void
+  startChallenge:(kind:import('../modes/challenges').ChallengeKind)=>void
+  openChallenge:()=>void
+  resumeChallenge:()=>void
   startMementos: (persona?:string) => void
   openMementos:()=>void
   mementosEnter:()=>void
@@ -69,7 +75,12 @@ interface SessionApi extends SessionState {
   equip: (ownerId: string, itemId: string) => void
   unequip: (ownerId: string, slot: EquipSlot) => void
   toggleTeam: (id: string) => void
+  setJokerLoadout: (jokerPersonaId?: string, jokerStockIds?: string[], jokerSkillIds?: string[]) => void
+  applyTeamCode: (code: TeamCode) => string | null
+  saveTeamPreset: (name: string, code: TeamCode) => void
+  deleteTeamPreset: (name: string) => void
   setMode: (mode: Mode) => void
+  setDifficultyRules: (rules: SessionState['difficultyRules']) => void
   setDifficulty: (difficulty: SessionState['difficulty']) => void
   setBossId: (bossId: SessionState['bossId']) => void
   setTheme: (theme: SessionState['theme']) => void
@@ -87,6 +98,10 @@ interface SessionApi extends SessionState {
   closeInspect: () => void
   setNegotiateTargetUid: (uid: string) => void
   setShareNote: (note: string) => void
+  setProfileTitle: (title?: import('../lib/achievements').AchievementId) => void
+  setProfileAccent: (accent?: 'violet') => void
+  setProfileBackdrop: (backdrop?: 'title') => void
+  dismissAchievements: () => void
   setScreen: (screen: SessionState['screen']) => void
   setPrefs: (prefs: Partial<GamePrefs>) => void
   forgetSpecies: (defId: string) => void
@@ -137,6 +152,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (next.events.length) showEvents(next.events)
   }, [showEvents, clearAnim])
 
+  useEffect(() => {
+    if (!saveReady) return
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') dispatch({ type: 'profile-time', seconds: 15 })
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [saveReady, dispatch])
+  useEffect(() => { document.documentElement.dataset.profileAccent = state.profile.accent ?? '' }, [state.profile.accent])
   useEffect(() => { setMuted(state.muted) }, [state.muted])
   useEffect(() => { writeSpeeds(state.speeds) }, [state.speeds])
   useEffect(() => {
@@ -189,8 +212,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const adapter = adapterRef.current
     if (!adapter) return
     const progress: SaveProgress = {
-      palace: state.palace,mementos:state.mementos,mementosMeta:state.mementosMeta, wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
-      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
+      profile: state.profile, palace: state.palace,mementos:state.mementos,mementosMeta:state.mementosMeta,challenge:state.challenge,challengeBests:state.challengeBests, wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, difficultyRules: state.difficultyRules, bossId: state.bossId, wave: state.wave,
+      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium, teamPresets: state.teamPresets, jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
     }
     const settings = packSettings(state)
     setSaveDoc((current) => {
@@ -200,7 +223,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.palace,state.mementos,state.mementosMeta,state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.teamPresets, state.jokerPersonaId, state.jokerStockIds, state.jokerSkillIds, state.palace,state.mementos,state.mementosMeta,state.challenge,state.challengeBests,state.mode, state.difficulty, state.difficultyRules, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.profile, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -239,13 +262,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const battle = state.battle
-    if (!battle || (state.mode==='palace'||state.mode==='mementos')) return
+    if (!battle || (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')) return
     dispatch({ type: 'sync-items', items: battle.items })
   }, [state.battle?.items, dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const battle = state.battle
-    if (!battle || (state.mode==='palace'||state.mode==='mementos')) return
+    if (!battle || (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')) return
     if (creditedRef.current.battleId !== battle.battleId) creditedRef.current = { battleId: battle.battleId, yen: 0 }
     const delta = battle.stats.yenEarned - creditedRef.current.yen
     if (delta > 0) {
@@ -319,6 +342,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     cycleSpeed: () => dispatch({ type: 'set-speed', speed: nextSpeed(stateRef.current.speeds[stateRef.current.mode]) }),
     skipFx,
     startBattle,
+    startChallenge:(kind)=>dispatch({type:'start-challenge',kind,date:new Date().toISOString().slice(0,10)}),
+    openChallenge:()=>dispatch({type:'open-challenge'}),
+    resumeChallenge:()=>dispatch({type:'resume-challenge'}),
     startMementos:(persona)=>dispatch({type:'start-mementos',seed:Date.now()>>>0,persona}),
     openMementos:()=>dispatch({type:'open-mementos'}),
     mementosEnter:()=>dispatch({type:'mementos-enter'}),
@@ -372,7 +398,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     equip: (ownerId, itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'equip', ownerId, itemId }); playSfx('select') },
     unequip: (ownerId, slot) => { setAutosaveAt(Date.now()); dispatch({ type: 'unequip', ownerId, slot }); playSfx('select') },
     toggleTeam: (id) => { playSfx('select'); dispatch({ type: 'toggle-team', id }) },
+    setJokerLoadout: (jokerPersonaId, jokerStockIds, jokerSkillIds) => dispatch({type:'set-joker-loadout', jokerPersonaId, jokerStockIds, jokerSkillIds}),
+    applyTeamCode: (code) => {
+      try {
+        const safe = parseTeamCode(JSON.stringify(code))
+        const skills = safe.jokerPersonaId ? stateRef.current.personaXp[safe.jokerPersonaId]?.skills ?? PERSONA_BY_ID[safe.jokerPersonaId]?.skills ?? [] : []
+        if (safe.jokerSkillIds?.some(id => !skills.includes(id))) return 'This team uses a skill you have not learned.'
+        const wallet = applyTeamEquipment(stateRef.current.wallet, safe)
+        dispatch({ type: 'set-team-and-wallet', team: safe.team, wallet, jokerPersonaId: safe.jokerPersonaId, jokerStockIds: safe.jokerStockIds, jokerSkillIds: safe.jokerSkillIds })
+        return null
+      } catch (error) { return error instanceof Error ? error.message : 'Could not apply team.' }
+    },
+    saveTeamPreset: (name, code) => dispatch({ type: 'save-team-preset', preset: { name, code } }),
+    deleteTeamPreset: (name) => dispatch({ type: 'delete-team-preset', name }),
     setMode: (mode) => dispatch({ type: 'set-mode', mode }),
+    setDifficultyRules: (rules) => dispatch({ type: 'set-difficulty-rules', rules }),
     setDifficulty: (difficulty) => dispatch({ type: 'set-difficulty', difficulty }),
     setBossId: (bossId) => dispatch({ type: 'set-boss', bossId }),
     setTheme: (theme) => dispatch({ type: 'set-theme', theme }),
@@ -388,6 +428,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     closeInspect: () => dispatch({ type: 'close-inspect' }),
     setNegotiateTargetUid: (uid) => dispatch({ type: 'set-negotiate-target', uid }),
     setShareNote: (note) => dispatch({ type: 'set-share-note', note }),
+    setProfileTitle: (title) => dispatch({ type: 'profile-title', title }),
+    setProfileAccent: (accent) => dispatch({ type: 'profile-accent', accent }),
+    setProfileBackdrop: (backdrop) => dispatch({ type: 'profile-backdrop', backdrop }),
+    dismissAchievements: () => dispatch({ type: 'dismiss-achievements' }),
     setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
     saveDoc,
     saveReady,
@@ -396,9 +440,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     markAutosave: () => setAutosaveAt(Date.now()),
     saveSlot: (index) => {
       const progress: SaveProgress = {
-        palace: stateRef.current.palace,mementos:stateRef.current.mementos,mementosMeta:stateRef.current.mementosMeta, wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
-        difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
-        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
+        profile: stateRef.current.profile, palace: stateRef.current.palace,mementos:stateRef.current.mementos,mementosMeta:stateRef.current.mementosMeta,challenge:stateRef.current.challenge,challengeBests:stateRef.current.challengeBests, wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
+        difficulty: stateRef.current.difficulty, difficultyRules: stateRef.current.difficultyRules, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
+        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium, teamPresets: stateRef.current.teamPresets, jokerPersonaId: stateRef.current.jokerPersonaId, jokerStockIds: stateRef.current.jokerStockIds, jokerSkillIds: stateRef.current.jokerSkillIds,
       }
       const settings = packSettings(stateRef.current)
       setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings, stateRef.current.bestiary), index, Date.now()) : current))

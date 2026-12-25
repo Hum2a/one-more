@@ -47,8 +47,8 @@ function ArtFrame({ src, className, imgClass }: { src: string | null; className:
   )
 }
 
-export function ArenaBackdrop() {
-  const src = resolveUiArt('battleBg')
+export function ArenaBackdrop({ alternate = false }: { alternate?: boolean }) {
+  const src = (alternate ? resolveUiArt('titleBg') : null) ?? resolveUiArt('battleBg')
   const [show, setShow] = useState(!!src)
   useEffect(() => { setShow(!!src) }, [src])
   if (!src || !show) return null

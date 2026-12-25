@@ -6,6 +6,7 @@ import { tickAilment } from './inflict'
 import { pushLog } from './log'
 import { activeCombatant, allCombatants, effectiveAgility, findCombatant, living } from './selectors'
 import type { BattleEvent, BattleState, Combatant } from './types'
+import { rewardMultiplier } from './difficulty'
 import { awardBattleXp } from './xp'
 
 export function startRound(state: BattleState, events: BattleEvent[]) {
@@ -14,6 +15,7 @@ export function startRound(state: BattleState, events: BattleEvent[]) {
     .map((c) => c.uid)
   state.queueIndex = 0
   state.actedUids = []
+  if (state.difficultyRules?.modifiers.includes('desperation')) state.desperationUids = []
   beginTurn(state, events)
 }
 
@@ -22,7 +24,7 @@ export function checkEnd(state: BattleState, events: BattleEvent[]): boolean {
     if (!state.victoryYenAwarded) {
       state.victoryYenAwarded = true
       const defeated = state.enemies.filter((e) => e.hp <= 0 && !e.fled)
-      const reward = defeated.reduce((sum, e) => sum + battleYenFor(e, state.difficulty), 0)
+      const reward = Math.round(defeated.reduce((sum, e) => sum + battleYenFor(e, state.difficulty), 0) * rewardMultiplier(state.difficultyRules))
       if (reward > 0) {
         state.stats.yenEarned += reward
         pushLog(state, events, { kind: 'negotiate', text: `The shadows leave behind ¥${formatYen(reward)}.`, amount: reward })
@@ -110,10 +112,10 @@ export function advanceTurn(state: BattleState, events: BattleEvent[]) {
 }
 
 export function escapeChance(state: BattleState): number {
-  if (living(state.enemies).some((e) => e.boss)) return 0
+  if (state.difficultyRules?.escape === 'disabled' || living(state.enemies).some((e) => e.boss)) return 0
   const partyAgi = living(state.party).reduce((sum, c) => sum + effectiveAgility(c), 0) / Math.max(1, living(state.party).length)
   const enemyAgi = living(state.enemies).reduce((sum, c) => sum + effectiveAgility(c), 0) / Math.max(1, living(state.enemies).length)
-  const diff = state.difficulty === 'easy' ? 0.1 : state.difficulty === 'hard' ? -0.1 : 0
+  const diff = state.difficulty === 'story' ? 0.15 : state.difficulty === 'easy' ? 0.1 : state.difficulty === 'merciless' ? -0.15 : state.difficulty === 'hard' ? -0.1 : 0
   return Math.max(0.25, Math.min(0.9, 0.55 + (partyAgi - enemyAgi) * 0.01 + diff))
 }
 
@@ -129,6 +131,13 @@ export function afterAction(state: BattleState, events: BattleEvent[], actor: Co
     state.phase = actor.side === 'party' ? 'player' : 'enemy'
     if (actor.side === 'party') state.stats.oneMores++
     pushLog(state, events, { kind: 'one-more', text: `${actor.name} gets One More!`, targetUid: actor.uid })
+    return
+  }
+  if (actor.side === 'enemy' && actor.hp > 0 && actor.hp <= actor.maxHp / 2 &&
+      state.difficultyRules?.modifiers.includes('desperation') && !state.desperationUids?.includes(actor.uid)) {
+    (state.desperationUids ??= []).push(actor.uid)
+    state.phase = 'enemy'
+    pushLog(state, events, { kind: 'info', text: actor.name + ' takes a desperation action.', actorUid: actor.uid })
     return
   }
   advanceTurn(state, events)

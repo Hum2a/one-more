@@ -51,6 +51,14 @@ export interface BattleSetup {
   partyIds: string[]
   enemyIds: string[]
   difficulty: Difficulty
+  difficultyRules?: CreateOptions['difficultyRules']
+  jokerPersonaId?: string
+  jokerStockIds?: string[]
+  jokerSkillIds?: string[]
+  loadouts?: CreateOptions['loadouts']
+  personaXp?: CreateOptions['personaXp']
+  thiefXp?: CreateOptions['thiefXp']
+  compendium?: CreateOptions['compendium']
   items?: Record<string, number>
   carry?: CreateOptions['carry']
   recruited?: CreateOptions['recruited']
@@ -208,8 +216,8 @@ export function replayLog(doc: LogExport): ReplayResult {
   let battle = createBattle({
     partyIds: setup.partyIds,
     enemyIds: setup.enemyIds,
-    difficulty: setup.difficulty,
-    seed: setup.seed,
+    difficulty: setup.difficulty, difficultyRules: setup.difficultyRules, jokerPersonaId: setup.jokerPersonaId, jokerStockIds: setup.jokerStockIds, jokerSkillIds: setup.jokerSkillIds,
+    seed: setup.seed, loadouts: setup.loadouts, personaXp: setup.personaXp, thiefXp: setup.thiefXp, compendium: setup.compendium,
     items: setup.items,
     carry: setup.carry,
     recruited: setup.recruited,

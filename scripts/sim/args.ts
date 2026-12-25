@@ -29,7 +29,7 @@ Battle setup
   --enemies a,b,c        one encounter; repeat the flag for several encounters
   --n N                  battles per encounter and sweep cell (default 1000)
   --seed N               base seed; same seed + same flags = same output (default 1)
-  --difficulty d         easy | normal | hard (default normal)
+  --difficulty d         story | easy | normal | hard | merciless (default normal)
   --policy p             greedy (default), random, or a path to a policy module
   --max-steps N          action cap per battle before it counts as a timeout (default 800)
 
@@ -95,7 +95,7 @@ export function parseArgs(argv: string[], cpus: number): Options {
       case '--enemies': { const ids = list(take(), flag); opts.encounters.push({ name: ids.join('+'), enemyIds: ids }); break }
       case '--n': opts.n = Math.floor(num(flag, take())); nSet = true; break
       case '--seed': opts.seed = Math.floor(num(flag, take())) >>> 0; break
-      case '--difficulty': { const d = take(); if (d !== 'easy' && d !== 'normal' && d !== 'hard') throw new UsageError(`--difficulty must be easy, normal or hard, got "${d}"`); opts.tuning.difficulty = d; break }
+      case '--difficulty': { const d = take(); if (d !== 'story' && d !== 'easy' && d !== 'normal' && d !== 'hard' && d !== 'merciless') throw new UsageError(`--difficulty must be story, easy, normal, hard or merciless, got "${d}"`); opts.tuning.difficulty = d; break }
       case '--policy': opts.policy = list(take(), flag)[0]; break
       case '--max-steps': opts.maxSteps = Math.floor(num(flag, take())); break
       case '--min-win': opts.minWin = num(flag, take()); break
@@ -128,7 +128,7 @@ export function parseArgs(argv: string[], cpus: number): Options {
   for (const id of opts.partyIds) if (!partyKnown.has(id)) throw new UsageError(`unknown party id "${id}". Known: ${[...partyKnown].join(', ')}`)
   for (const enc of opts.encounters) for (const id of enc.enemyIds) if (!shadowKnown.has(id)) throw new UsageError(`unknown enemy id "${id}". Known: ${[...shadowKnown].join(', ')}`)
   for (const sweep of opts.sweeps) {
-    if (sweep.key === 'difficulty') for (const v of sweep.values) if (!['easy', 'normal', 'hard'].includes(String(v))) throw new UsageError(`sweep difficulty values must be easy/normal/hard, got "${v}"`)
+    if (sweep.key === 'difficulty') for (const v of sweep.values) if (!['story', 'easy', 'normal', 'hard', 'merciless'].includes(String(v))) throw new UsageError(`sweep difficulty values must be story/easy/normal/hard/merciless, got "${v}"`)
   }
   return opts
 }
