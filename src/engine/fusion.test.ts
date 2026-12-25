@@ -1,3 +1,4 @@
+import { createBattle } from "./create"
 import { describe, expect, it } from 'vitest'
 import { executeFusion, previewFusion, retirePersona, suggestFusion, validateFusionData, type FusionState } from './fusion'
 import { SHADOW_BY_ID, SHADOWS } from '../game/data'
@@ -52,6 +53,20 @@ describe('Fusion', () => {
     expect(retirePersona(lent,'slime')).toBe(lent)
     expect(previewFusion(lent,request)).toMatchObject({ok:false})
   })
+  it('uses learned parent skills and rejects passive, charge, redundant and excess inheritance', () => {
+    const state=makeState()
+    state.personaXp.slime={id:'slime',level:9,xp:10,skills:['charge','apt-pupil','agi','bufu','rakukaja','dia','garu','zio']}
+    const preview=previewFusion(state,request)
+    if (!preview.ok) throw new Error(preview.reason)
+    expect(preview.inheritable).not.toContain('charge')
+    expect(preview.inheritable).not.toContain('apt-pupil')
+    expect(previewFusion(state,{...request,inherit:['charge']})).toMatchObject({ok:false})
+    expect(previewFusion(state,{...request,inherit:preview.inheritable.slice(0,preview.slots+1)})).toMatchObject({ok:preview.inheritable.length<=preview.slots})
+    const starter={...state,recruited:[...state.recruited,{shadowId:'arsene',shadowName:'Arsène',skillId:'eiha',ownerDefId:'joker'}]}
+    expect(retirePersona(starter,'arsene')).toBe(starter)
+    const noRecipe=previewFusion(state,{first:'satan',second:'slime',inherit:[]})
+    expect(noRecipe).toMatchObject({ok:false})
+  })
   it('rejects invalid skills, same input, level locks and permanent starter consumption', () => {
     for (const invalid of [{ ...request, inherit: ['unknown'] }, { ...request, second: 'jack-frost' }, { ...request, first: 'arsene' }]) {
       const state = makeState()
@@ -62,4 +77,12 @@ describe('Fusion', () => {
     expect(retirePersona(makeState(), 'slime').compendium).toContain('slime')
     expect(suggestFusion(makeState())).not.toBeNull()
   })
+})
+
+it('rejects unknown battle units and validates alternate roster card owners', () => {
+  expect(() => createBattle({ partyIds: ['joker'], enemyIds: ['invalid-unit'] })).toThrow('unknown unit id')
+  const unknownOwner = { shadowId: 'slime', shadowName: 'Slime', skillId: 'eiha', ownerDefId: 'not-in-party' }
+  const state=createBattle({partyIds:['skull'], enemyIds:['joker'], recruited:[unknownOwner]})
+  expect(state.enemies[0].defId).toBe('joker')
+  expect(state.party[0].bonusSkills).toContain('eiha')
 })
