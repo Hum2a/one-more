@@ -51,7 +51,7 @@ export function HomeScreen() {
           ))}
         </div>
         <div className="difficulty" role="group" aria-label="Difficulty">
-          {(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => (
+          {(['story', 'easy', 'normal', 'hard', 'merciless'] as Difficulty[]).map((d) => (
             <button key={d} type="button" className={difficulty === d ? 'selected' : ''} onClick={() => setDifficulty(d)} aria-pressed={difficulty === d}>
               {d[0].toUpperCase() + d.slice(1)}
             </button>

@@ -2,7 +2,7 @@ import { JOKER_PERSONAS, SKILLS, type PersonaDef, type UnitDef } from '../game/d
 import { applyLoadout } from './equipment'
 import type { Combatant, Difficulty, EquipmentLoadout, PersonaProgress, Side, ThiefProgress } from './types'
 
-const DIFF_SCALE: Record<Difficulty, number> = { easy: 0.85, normal: 1, hard: 1.18 }
+const DIFF_SCALE: Record<Difficulty, number> = { story: 0.7, easy: 0.85, normal: 1, hard: 1.18, merciless: 1.35 }
 
 export function makeCombatant(
   def: UnitDef,

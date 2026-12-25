@@ -26,5 +26,5 @@ export function analyzeTarget(state: BattleState, target: Combatant) {
 
 export function battleYenFor(enemy: Combatant, difficulty: Difficulty): number {
   const base = enemy.boss ? 6000 : 260 + enemy.tier * 220
-  return Math.round(base * (difficulty === 'easy' ? 0.85 : difficulty === 'hard' ? 1.3 : 1))
+  return Math.round(base * (difficulty === 'story' ? 0.7 : difficulty === 'easy' ? 0.85 : difficulty === 'merciless' ? 1.5 : difficulty === 'hard' ? 1.3 : 1))
 }

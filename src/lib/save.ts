@@ -19,7 +19,7 @@ export const SLOT_COUNT = 3
 
 const PARTY_IDS = new Set(PARTY.map((unit) => unit.id))
 const MODES = ['quick', 'waves', 'boss'] as const
-const DIFFICULTIES = ['easy', 'normal', 'hard'] as const
+const DIFFICULTIES = ['story', 'easy', 'normal', 'hard', 'merciless'] as const
 const BOSSES = ['satan', 'satanael'] as const
 
 export type GameMode = (typeof MODES)[number]

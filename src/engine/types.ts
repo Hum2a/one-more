@@ -4,7 +4,7 @@ import type {
 import type { ShadowMood } from '../game/talk'
 
 export type Side = 'party' | 'enemy'
-export type Difficulty = 'easy' | 'normal' | 'hard'
+export type Difficulty = 'story' | 'easy' | 'normal' | 'hard' | 'merciless'
 export type DemandKind = 'money' | 'item' | 'recruit' | 'group' | 'talk'
 export type Phase = 'player' | 'enemy' | 'holdup' | 'won' | 'lost' | 'escaped'
 

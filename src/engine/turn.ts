@@ -113,7 +113,7 @@ export function escapeChance(state: BattleState): number {
   if (living(state.enemies).some((e) => e.boss)) return 0
   const partyAgi = living(state.party).reduce((sum, c) => sum + effectiveAgility(c), 0) / Math.max(1, living(state.party).length)
   const enemyAgi = living(state.enemies).reduce((sum, c) => sum + effectiveAgility(c), 0) / Math.max(1, living(state.enemies).length)
-  const diff = state.difficulty === 'easy' ? 0.1 : state.difficulty === 'hard' ? -0.1 : 0
+  const diff = state.difficulty === 'story' ? 0.15 : state.difficulty === 'easy' ? 0.1 : state.difficulty === 'merciless' ? -0.15 : state.difficulty === 'hard' ? -0.1 : 0
   return Math.max(0.25, Math.min(0.9, 0.55 + (partyAgi - enemyAgi) * 0.01 + diff))
 }
 

@@ -44,8 +44,8 @@ export function xpToNext(level: number): number {
   return Math.round(36 * level * (1 + level * 0.08))
 }
 
-export function battleXpFor(tier: number, boss: boolean, difficulty: 'easy' | 'normal' | 'hard'): number {
+export function battleXpFor(tier: number, boss: boolean, difficulty: 'story' | 'easy' | 'normal' | 'hard' | 'merciless'): number {
   const base = boss ? 420 : 36 + tier * 26
-  const scale = difficulty === 'easy' ? 0.85 : difficulty === 'hard' ? 1.3 : 1
+  const scale = difficulty === 'story' ? 0.7 : difficulty === 'easy' ? 0.85 : difficulty === 'merciless' ? 1.5 : difficulty === 'hard' ? 1.3 : 1
   return Math.round(base * scale)
 }
