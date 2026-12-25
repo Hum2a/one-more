@@ -5,8 +5,10 @@ import { useSession } from '../../ui/SessionProvider'
 import { resolveUiArt } from '../../lib/p5Art'
 import { KeyHint } from '../../lib/useKeyboard'
 import './profile.css'
+import { RankedLeaderboard } from '../multiplayer/RankedLeaderboard'
+import type { RankedClient } from '../../multiplayer/rankedClient'
 
-export function ProfileScreen() {
+export function ProfileScreen({ rankedClient }: { rankedClient?: RankedClient } = {}) {
   const { theme, profile, compendium, setScreen, setProfileTitle, setProfileBackdrop, setProfileAccent } = useSession()
   const favourite = Object.entries(profile.personaUses).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0]
   const title = ACHIEVEMENTS.find(a => a.id === profile.title)
@@ -54,6 +56,7 @@ export function ProfileScreen() {
         <button type="button" className="ghost-btn" aria-pressed={!profile.backdrop} onClick={() => setProfileBackdrop(undefined)}>Default backdrop</button>
         <button type="button" className="ghost-btn" aria-pressed={profile.backdrop === 'title'} disabled={!alternateArt || !profile.tracker.unlocked.includes('untouched')} onClick={() => setProfileBackdrop('title')}>Alternative backdrop{!alternateArt ? ' (art unavailable)' : ''}</button>
       </section>
+      {rankedClient && <RankedLeaderboard client={rankedClient} />}
     </main>
   )
 }
