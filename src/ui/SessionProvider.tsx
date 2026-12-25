@@ -9,7 +9,7 @@ import {
 import { hashState, type Action, type AutoConfig, type BattleState } from '../engine'
 import { configureTelemetry, recordEvent, setDebugContext } from '../lib/telemetry'
 import { CONTENT_VERSION, type EquipSlot } from '../game/data'
-import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
+import { nextSpeed, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
 import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
 import { useBattleFx } from './useBattleFx'
@@ -113,7 +113,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const getSpeed = useCallback((): BattleSpeed => stateRef.current.speeds[stateRef.current.mode], [])
   const getBattle = useCallback(() => stateRef.current.battle, [])
   const getEffectsOn = useCallback(() => stateRef.current.prefs.effectsOn, [])
-  const { popups, banner, anim, juice, showEvents, clearAnim, skip: clearFx } = useBattleFx(getSpeed, getBattle, getEffectsOn)
+  const { popups, banner, anim, juice, showEvents, clearAnim, skip: clearFx, scheduleTurn } = useBattleFx(getSpeed, getBattle, getEffectsOn)
 
   const dispatch = useCallback((action: Parameters<typeof sessionReducer>[1]) => {
     const next = sessionReducer(stateRef.current, action)
@@ -206,9 +206,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const battle = state.battle
     if (!battle || battle.phase !== 'enemy') return
-    const timer = window.setTimeout(() => dispatch({ type: 'enemy-turn' }), scaleMs(1250, state.speeds[state.mode]))
-    return () => window.clearTimeout(timer)
-  }, [state.battle, state.speeds, state.mode, dispatch])
+    return scheduleTurn('enemy-turn', 1250, () => dispatch({ type: 'enemy-turn' }))
+  }, [state.battle, state.speeds, state.mode, dispatch, scheduleTurn])
 
   // Auto-battle: one party move per tick. Enemy turns keep their own timer above.
   useEffect(() => {
@@ -219,9 +218,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return
     }
     if (battle.phase !== 'player' && battle.phase !== 'holdup') return
-    const timer = window.setTimeout(() => dispatch({ type: 'auto-step' }), scaleMs(700, state.speeds[state.mode]))
-    return () => window.clearTimeout(timer)
-  }, [state.battle, state.auto.enabled, state.screen, state.speeds, state.mode, dispatch])
+    return scheduleTurn('auto-step', 700, () => dispatch({ type: 'auto-step' }))
+  }, [state.battle, state.auto.enabled, state.screen, state.speeds, state.mode, dispatch, scheduleTurn])
 
   useEffect(() => {
     const battle = state.battle

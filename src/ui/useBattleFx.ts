@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { BattleEvent, BattleState } from '../engine'
 import { playEventCues, stopSfx } from '../lib/audio'
-import { scaleMs, type BattleSpeed } from '../lib/battleSpeed'
+import { speedFactor, type BattleSpeed } from '../lib/battleSpeed'
+import { PresentationTimeline, browserFrameClock } from './timeline'
 import {
   allowFlash, juiceKindFromEvents, planJuice, prefersReducedMotion, readJuiceSettings, recordFlash, vibrateIfAllowed,
   type JuicePlan,
@@ -38,17 +39,15 @@ export function useBattleFx(
   const animKey = useRef(0)
   const popupKey = useRef(0)
   const flashHistory = useRef<number[]>([])
-  const timers = useRef<{ popups?: number; anim?: number; banner?: number; juice?: number; hitStop?: number }>({})
-
-  const clearTimer = (channel: 'popups' | 'anim' | 'banner' | 'juice' | 'hitStop') => {
-    const id = timers.current[channel]
-    if (id != null) window.clearTimeout(id)
-    delete timers.current[channel]
-  }
+  const timeline = useRef<PresentationTimeline | null>(null)
+  if (!timeline.current) timeline.current = new PresentationTimeline(browserFrameClock)
+  const clearTimer = (channel: string) => timeline.current?.cancel(channel)
 
   const showEvents = useCallback((events: BattleEvent[]) => {
     const speed = getSpeed()
     const instant = speed === 'instant'
+    timeline.current?.setSpeed(instant ? 1 : speedFactor(speed))
+    if (instant) timeline.current?.dispose()
     const sfx = sfxForEvents(events)
     if (!instant) playEventCues(events)
     else if (sfx === 'win' || sfx === 'lose') playEventCues(events.filter((event) => event.kind === 'win' || event.kind === 'lose'))
@@ -73,35 +72,36 @@ export function useBattleFx(
       if (flashOk) flashHistory.current = recordFlash(flashHistory.current, now)
       setJuice({ shake: plan.shake, flash: flashOk, hitStop: plan.hitStopMs > 0, kind: plan.kind })
       if (plan.vibrate.length) vibrateIfAllowed(plan.vibrate)
-      const juiceMs = scaleMs(Math.max(plan.hitStopMs, 380), speed)
-      clearTimer('juice')
-      timers.current.juice = window.setTimeout(() => setJuice(IDLE_JUICE), juiceMs)
+      timeline.current?.schedule('juice', 'vfx', Math.max(plan.hitStopMs, 380), () => setJuice(IDLE_JUICE))
       if (plan.hitStopMs > 0) {
-        clearTimer('hitStop')
-        timers.current.hitStop = window.setTimeout(() => {
+        timeline.current?.schedule('hitStop', 'vfx', plan.hitStopMs, () => {
           setJuice((current) => ({ ...current, hitStop: false }))
-        }, plan.hitStopMs)
+        })
       }
     }
     const next = popupsFromEvents(events, () => ++popupKey.current)
     if (Object.keys(next).length) {
-      clearTimer('popups')
       setPopups(next)
-      timers.current.popups = window.setTimeout(() => setPopups({}), scaleMs(POPUP_MS, speed) + (plan?.hitStopMs ?? 0))
+      timeline.current?.schedule('popups', 'text', POPUP_MS + (plan?.hitStopMs ?? 0), () => setPopups({}))
     }
     const nextAnim = animFromEvents(events, () => ++animKey.current)
     if (nextAnim) {
-      clearTimer('anim')
       setAnim(nextAnim)
-      timers.current.anim = window.setTimeout(() => setAnim(null), scaleMs(ANIM_MS, speed) + (plan?.hitStopMs ?? 0))
+      timeline.current?.schedule('anim', 'motion', ANIM_MS + (plan?.hitStopMs ?? 0), () => setAnim(null))
     }
     const nextBanner = bannerFromEvents(events)
     if (nextBanner) {
-      clearTimer('banner')
       setBanner(nextBanner)
-      timers.current.banner = window.setTimeout(() => setBanner(null), scaleMs(BANNER_MS, speed))
+      timeline.current?.schedule('banner', 'text', BANNER_MS, () => setBanner(null))
     }
   }, [getSpeed, getBattle])
+
+  const scheduleTurn = useCallback((key: string, delay: number, callback: () => void) => {
+    const speed = getSpeed()
+    timeline.current?.setSpeed(speed === 'instant' ? 1 : speedFactor(speed))
+    timeline.current?.schedule(key, 'turn', speed === 'instant' ? 0 : delay, callback)
+    return () => timeline.current?.cancel(key)
+  }, [getSpeed])
 
   const clearAnim = useCallback(() => {
     clearTimer('anim')
@@ -109,7 +109,7 @@ export function useBattleFx(
   }, [])
 
   const skip = useCallback(() => {
-    clearTimer('popups'); clearTimer('anim'); clearTimer('banner'); clearTimer('juice'); clearTimer('hitStop')
+    timeline.current?.dispose()
     setPopups({})
     setAnim(null)
     setBanner(null)
@@ -117,9 +117,7 @@ export function useBattleFx(
     stopSfx()
   }, [])
 
-  useEffect(() => () => {
-    for (const id of Object.values(timers.current)) if (id != null) window.clearTimeout(id)
-  }, [])
+  useEffect(() => () => timeline.current?.dispose(), [])
 
-  return { popups, banner, anim, juice, showEvents, clearAnim, skip }
+  return { popups, banner, anim, juice, showEvents, clearAnim, skip, scheduleTurn }
 }
