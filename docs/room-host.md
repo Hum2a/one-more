@@ -1,0 +1,13 @@
+# Disabled multiplayer room host
+
+`src/worker/hibernatingRoomHost.ts` is the persistence and hibernation adapter for `MatchRoomTransport`. It uses the structural methods of a SQLite-backed Durable Object storage/context and hibernation WebSocket. The context must be an actual Cloudflare object (or controlled test fixture) with the same transaction semantics; no bindings or migrations are shipped.
+
+- One room per object, initialized once by a trusted matchmaker after both players agree. Do not expose initialization as a public HTTP mutation.
+- Every transition loads the saved room, performs one deterministic transport operation, and atomically writes state and the next alarm within a SQLite-backed storage transaction before sending frames. Socket attachment contains a server-generated socket ID plus an opaque revocable grant ID and expiry, never bearer credentials or game state.
+- Upgrade checks HTTPS + matching Origin and an injected authenticator. The authenticator must verify the real session plus room-scoped membership, expiry, revocation and an opaque grant whose status can be checked on each inbound/outbound message. Never accept browser-supplied account IDs or a raw forwarded header as authority.
+- `accept` calls the Hibernation API's accept method and attaches identity. Future actual DO fetch adapter constructs a WebSocketPair and calls host.accept(request, pairFactory); response status 101 with client socket only if accepted. Delegate `webSocketMessage`, `webSocketClose`, `webSocketError` and `alarm` to the host. No WebSocketPair or 101 response is made outside the platform runtime.
+- Disabled access is default and returns 404 before authentication. Do not create a namespace, Worker route, migration, storage service or authentication integration until owner approval. Use SQLite-backed storage transaction operations; verified session adapter and durable result write to rank/replay stores remain prerequisites. Real platform hibernation, storage restart, transaction/alarms and free-tier quotas still require a controlled integration test; synthetic fixtures are not deployment evidence.
+
+References: [WebSocket hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) and [SQLite-backed storage APIs](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/).
+
+Synthetic tests exercise disablement, unauthorized/mismatched origin request, actual transport + serializable socket attachments after simulated hibernation, transaction failure rollback with no output, grant revocation, persistent disconnect alarm and terminal forfeit.

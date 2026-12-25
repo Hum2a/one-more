@@ -1,4 +1,5 @@
 import { CONTENT_VERSION } from '../game/data'
+import { applyBestiary, type Bestiary } from './bestiary'
 import {
   applyAction, createBattle, hashState, performEnemyTurn, SCHEMA_VERSION,
   type Action, type BattleEvent, type BattleState, type CreateOptions, type Difficulty,
@@ -54,6 +55,16 @@ export interface BattleSetup {
   items?: Record<string, number>
   carry?: CreateOptions['carry']
   recruited?: CreateOptions['recruited']
+  loadouts?: CreateOptions['loadouts']
+  personaXp?: CreateOptions['personaXp']
+  thiefXp?: CreateOptions['thiefXp']
+  compendium?: CreateOptions['compendium']
+  bestiary?: Bestiary
+}
+export function createRecordedBattle(setup: BattleSetup): BattleState {
+  const { bestiary, ...options } = structuredClone(setup)
+  const battle = createBattle(options)
+  return bestiary ? { ...battle, enemies: applyBestiary(battle.enemies, bestiary) } : battle
 }
 
 export type BattleStep = { kind: 'action'; action: Action } | { kind: 'enemy-turn' }
@@ -62,6 +73,7 @@ export interface BattleRecord {
   setup: BattleSetup
   steps: BattleStep[]
   entries: LogEntry[]
+  checkpoints: { step: number; stateHash: string }[]
 }
 
 function entryFrom(id: number, round: number, event: BattleEvent): LogEntry {
@@ -94,14 +106,17 @@ export function openingEntries(battle: BattleState): LogEntry[] {
 }
 
 export function startRecord(setup: BattleSetup, battle: BattleState): BattleRecord {
-  return { setup, steps: [], entries: openingEntries(battle) }
+  return { setup: structuredClone(setup), steps: [], entries: openingEntries(battle), checkpoints: [{ step: 0, stateHash: hashState(battle) }] }
 }
 
-export function recordStep(record: BattleRecord, step: BattleStep, events: readonly BattleEvent[], roundBefore: number): BattleRecord {
+export function recordStep(record: BattleRecord, step: BattleStep, events: readonly BattleEvent[], roundBefore: number, battleAfter?: BattleState): BattleRecord {
   return {
     setup: record.setup,
     steps: [...record.steps, step],
     entries: [...record.entries, ...entriesFromEvents(record.entries, events, roundBefore)],
+    checkpoints: battleAfter && (record.steps.length + 1) % 5 === 0
+      ? [...record.checkpoints, { step: record.steps.length + 1, stateHash: hashState(battleAfter) }]
+      : record.checkpoints,
   }
 }
 
@@ -205,15 +220,7 @@ export function parseLog(text: string): LogExport {
 /** Rebuild a battle from an export with the engine. Reproduces a bug report locally. */
 export function replayLog(doc: LogExport): ReplayResult {
   const { setup } = doc
-  let battle = createBattle({
-    partyIds: setup.partyIds,
-    enemyIds: setup.enemyIds,
-    difficulty: setup.difficulty,
-    seed: setup.seed,
-    items: setup.items,
-    carry: setup.carry,
-    recruited: setup.recruited,
-  })
+  let battle = createRecordedBattle(setup)
   let record = startRecord(setup, battle)
   for (const step of doc.steps) {
     const roundBefore = battle.round

@@ -33,3 +33,7 @@ Covers `#110` (`[MP 13]`), aligned with `docs/adr/0003-multiplayer-architecture.
 - [ ] Rate limiter wired into the DO Hibernation `webSocketMessage` handler (`#104`).
 - [ ] Replay audit job flags impossible hashes or anomalous forfeit rates on ranked matches (`#108`).
 - [ ] Report / moderation D1 table created with retention policy and owner-only review access.
+
+## 5. Disabled reporting interface
+
+The standalone participant-report and moderator-review panels plus an injected JSON HTTP boundary are documented in [moderation-reporting.md](moderation-reporting.md). Production routes and enablement remain absent; real authentication, transactional durable storage, operator access and retention must be approved and integrated before operational use.

@@ -45,6 +45,7 @@ export class MatchClient {
   private stateVersion = 0
   private stateHash = ''
   private actionSeq = 0
+  private readonly actionNamespace = crypto.randomUUID()
   private lastRttMs: number | null = null
   private resumeToken?: string
   private readonly options: MatchClientOptions
@@ -115,8 +116,9 @@ export class MatchClient {
   }
 
   sendAction(action: Action): string {
+    if (this.status !== 'connected') throw new Error('Match is not connected')
     this.actionSeq += 1
-    const clientActionId = `cli-${this.actionSeq}`
+    const clientActionId = `cli-${this.actionNamespace}-${this.actionSeq}`
     this.transmit({
       type: 'action',
       clientActionId,
@@ -127,8 +129,9 @@ export class MatchClient {
   }
 
   sendForfeit(): string {
+    if (this.status !== 'connected') throw new Error('Match is not connected')
     this.actionSeq += 1
-    const clientActionId = `forfeit-${this.actionSeq}`
+    const clientActionId = `forfeit-${this.actionNamespace}-${this.actionSeq}`
     this.transmit({ type: 'forfeit', clientActionId })
     return clientActionId
   }
@@ -141,6 +144,23 @@ export class MatchClient {
       return null
     }
     const msg = parsed.value
+    if (this.status === 'closed' || this.status === 'rejected') return null
+    if (msg.type === 'welcome' || msg.type === 'snapshot' || msg.type === 'events') {
+      // Reordered/replayed network frames must not roll back a newer view.
+      if (msg.stateVersion < this.stateVersion) return null
+      // Validate the envelope and nested snapshot agree before rendering.
+      if (msg.snapshot.stateVersion !== msg.stateVersion || msg.snapshot.stateHash !== msg.stateHash) {
+        this.options.onDesync?.(msg.stateHash, msg.snapshot.stateHash, msg.stateVersion)
+        this.sendResync()
+        return null
+      }
+      if (msg.type !== 'welcome' && this.status !== 'connected') return null
+      if (msg.type === 'welcome' && (msg.protocolVersion !== PROTOCOL_VERSION || msg.contentVersion !== this.options.contentVersion || msg.contentHash !== this.options.contentHash)) {
+        this.setStatus('rejected')
+        this.options.onReject?.('CONTENT_MISMATCH', 'Server version failed handshake validation')
+        return null
+      }
+    }
     switch (msg.type) {
       case 'welcome':
         this.stateVersion = msg.stateVersion

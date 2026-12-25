@@ -1,0 +1,24 @@
+.solo-replay-dialog {
+  width: min(940px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+  overflow: auto; background: #12121c; color: #fff; padding: 16px; border: 2px solid #777;
+  border-radius: 12px; box-sizing: border-box; text-align: left;
+}
+.solo-replay-dialog::backdrop { background: rgba(0,0,0,.72); }
+.solo-replay-dialog button:not(.arena-unit), .solo-replay-dialog select, .solo-replay-dialog input[type=file] {
+  min-height: 44px; padding: 8px; color: #fff; background: #292935; border: 1px solid #999; border-radius: 6px;
+  max-width: 100%;
+}
+.solo-replay-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.solo-replay-toolbar h2, .solo-replay-toolbar h3 { flex: 1; margin: 0; }
+.solo-replay-toolbar label { display: grid; gap: 4px; }
+.solo-replay-record { border-top: 1px solid #777; padding-top: 8px; }
+.solo-replay-dialog .arena-unit { min-width: 0; }
+.solo-replay-dialog .arena-unit .sprite-wrap { max-width: 76px; }
+.solo-replay-log { border: 1px solid #777; padding: 8px; min-height: 42px; }
+.solo-replay-log p { margin: 4px 0; }
+.solo-replay-dialog input[type=range] { max-width: 100%; }
+@media(max-width: 480px) {
+  .solo-replay-dialog { padding: 10px; }
+  .solo-replay-dialog .arena-row { gap: 2px; }
+  .solo-replay-dialog .enemies-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
