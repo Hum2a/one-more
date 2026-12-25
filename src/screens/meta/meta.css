@@ -111,3 +111,20 @@ html[data-text-size='double'] .app.battle:not(.preview-screen) .commands { margi
 html[data-text-size='double'] .app.battle:not(.preview-screen) .log { max-height: none; }
 
 html[data-text-size='double'] .affinity-tip { max-height: none; overflow: visible; }
+
+/* Zoomed battle cards must reflow after an attack as well as before it. Keep
+   numbers and discovered affinity labels readable when effect glyphs appear. */
+html[data-text-size='double'] .arena-unit { min-width: 0; max-width: 100%; }
+html[data-text-size='double'] .arena-unit > * { min-width: 0; max-width: 100%; }
+html[data-text-size='double'] .arena-unit .plate { transform: none; min-width: 0; max-width: 100%; }
+html[data-text-size='double'] .arena-unit .bar { height: 1.15rem; }
+html[data-text-size='double'] .arena-unit .affinity-tip { position: static; width: 100%; }
+html[data-text-size='double'] .arena-unit .popup { position: static; transform: none; white-space: normal; animation: none; }
+/* The decorative elemental glyph may scale beyond its card; the battle
+   announcement and damage number retain the actual information. */
+html[data-text-size='double'] .arena-unit .fx { display: none; }
+@media (max-width: 600px) {
+  html[data-text-size='double'] .app.battle .arena-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
