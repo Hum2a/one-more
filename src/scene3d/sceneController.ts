@@ -53,12 +53,12 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     ambient.intensity = arena.light.intensity
     for (const spec of arena.props) {
       const prop = new Mesh(
-        new BoxGeometry(spec.kind === 'pillar' ? 0.45 : 1.4, spec.kind === 'pillar' ? 3 : 1.5, 0.3),
+        new BoxGeometry(spec.width ?? (spec.kind === 'pillar' ? 0.45 : 1.4), spec.height ?? (spec.kind === 'pillar' ? 3 : 1.5), 0.3),
         new MeshToonMaterial({ color: spec.color }),
       )
       const outline = new LineSegments(new EdgesGeometry(prop.geometry), new LineBasicMaterial({ color: '#130f18', transparent: true, opacity: 0.85 }))
       prop.add(outline)
-      prop.position.set(spec.x, spec.kind === 'pillar' ? 0.25 : -0.5, spec.z)
+      prop.position.set(spec.x, (spec.height ?? (spec.kind === 'pillar' ? 3 : 1.5)) / 2 - 1.25, spec.z)
       scene.add(prop)
       arenaProps.push(prop)
     }

@@ -17,6 +17,7 @@ import { AutoControls, AutoHud } from './AutoControls'
 import { CommandMenu } from './CommandMenu'
 import { isTargetable } from './targeting'
 import type { ScenePresentation } from '../../scene3d/presentation'
+import { ARENA_VARIANTS, selectArena } from '../../scene3d/arenaCatalog'
 import { canUseScene3D } from '../../scene3d/capabilities'
 import { ResultsPanel } from '../results/ResultsPanel'
 import { TipToast, TutorialCoach } from '../meta/TutorialCoach'
@@ -30,6 +31,8 @@ export function BattleScreen() {
   const [pageHidden, setPageHidden] = useState(false)
   const [juiceOn, setJuiceOn] = useState(() => readJuiceSettings().enabled)
   const [logOpen, setLogOpen] = useState(false)
+  const [arenaPreview, setArenaPreview] = useState('')
+  const showArenaGallery = import.meta.env.DEV && new URLSearchParams(window.location.search).has('arenaGallery')
   const layout = useLayout()
   const sideLog = layout === 'desktop' || layout === 'wide'
   const logRef = useRef<HTMLElement | null>(null)
@@ -71,7 +74,10 @@ export function BattleScreen() {
   }
   const arenaDef = ARENAS.find((item) => item.theme === theme) ?? ARENAS[0]
   const presentation: ScenePresentation = {
-    arena: { id: arenaDef.id, ...arenaDef.scene3d },
+    arena: selectArena({ id: arenaDef.id, ...arenaDef.scene3d }, {
+      mode, floor: wave, bossId, enraged: battle.enemies.some((u) => u.boss && u.enraged),
+      override: showArenaGallery ? arenaPreview : undefined, low: prefs.quality === 'low',
+    }),
     effectsOn: prefs.effectsOn,
     units: [...battle.enemies, ...battle.party].map((unit, index) => ({
       uid: unit.uid,
@@ -193,6 +199,10 @@ export function BattleScreen() {
           if (!script?.telegraph) return null
           return <p key={enemy.uid} className="boss-note">{script.telegraph.text}</p>
         })}
+        {showArenaGallery && <label>3D arena gallery <select value={arenaPreview} onChange={(event) => setArenaPreview(event.target.value)}>
+          <option value="">Encounter default</option>
+          {ARENA_VARIANTS.map((arena) => <option key={arena.id} value={arena.id}>{arena.name}</option>)}
+        </select></label>}
         <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${juice.shake || (anim && ['weak', 'crit'].includes(anim.impact ?? anim.kind)) ? 'shake' : ''} ${juice.hitStop ? 'hit-stop' : ''} ${juice.flash ? 'flash' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
           {rendererName() === '3d' && canUseScene3D() && <Suspense fallback={null}><BattleScene3D presentation={presentation} onPick={(uid) => {
             const unit = [...battle.enemies, ...battle.party].find((candidate) => candidate.uid === uid)

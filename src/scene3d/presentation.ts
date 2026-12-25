@@ -18,7 +18,7 @@ export interface SceneArena {
   ground: string
   fog: { color: string; near: number; far: number }
   light: { color: string; intensity: number }
-  props: { kind: 'pillar' | 'panel'; x: number; z: number; color: string }[]
+  props: { kind: 'pillar' | 'panel'; x: number; z: number; color: string; width?: number; height?: number }[]
 }
 
 export interface ScenePresentation {
