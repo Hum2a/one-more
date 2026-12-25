@@ -58,3 +58,10 @@ button:focus-visible {
 footer { color: var(--muted); font-size: 0.72rem; text-align: center; margin-top: 22px; line-height: 1.5; }
 h2 { font-size: 1rem; letter-spacing: 0.14em; text-transform: uppercase; margin: 22px 0 10px; transform: skewX(-6deg); }
 .hint { color: var(--muted); letter-spacing: 0; text-transform: none; font-size: 0.8rem; }
+
+/* Team-code controls use their own layout region, not the sticky roster grid. */
+.home-team-code { background:var(--panel); border:1px solid var(--panel-2); border-radius:12px; padding:14px; margin-block:16px; min-width:0; }
+.home-team-code fieldset { min-inline-size:0; margin:8px 0; padding:12px; border:1px solid var(--muted); }
+.home-team-code textarea, .home-team-code input:not([type=checkbox]), .home-team-code select { display:block; width:100%; max-width:100%; font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--muted); border-radius:4px; padding:8px; margin:4px 0 10px; }
+.home-team-code label { display:block; margin-block:6px; }
+.home-team-code .ghost-btn { margin:4px; }

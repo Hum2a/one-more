@@ -146,7 +146,7 @@ export function HomeScreen() {
         </div>
       </section>
 
-      <section className="home-team" aria-label="Team code">
+      <section className="home-team-code" aria-label="Team code">
         <h2>Team presets and code</h2>
         {team.includes('joker') && <fieldset><legend>Wild Card loadout</legend>
           <label htmlFor="opening-persona">Starting Persona</label>
