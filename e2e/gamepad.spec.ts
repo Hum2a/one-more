@@ -67,3 +67,22 @@ test('controller can reach settings and return without losing focus navigation',
   await buttons(page, [1])
   await expect(page.getByRole('heading', { name: /ONE/ })).toBeVisible()
 })
+
+
+test('controller prompts track remapped buttons and survive reload', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 1024, 'desktop controller smoke')
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [{ connected: true, id: 'Xbox Wireless Controller', index: 0, axes: [0, 0], buttons: [] }] })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const controller = page.getByRole('region', { name: 'Controller' })
+  const confirm = controller.getByRole('combobox', { name: 'confirm', exact: true })
+  const back = controller.getByRole('combobox', { name: 'back', exact: true })
+  await confirm.selectOption('6')
+  await back.selectOption('0')
+  await confirm.selectOption('1')
+  await expect(page.getByLabel('Controller connected')).toContainText('B confirm · A back')
+  await page.reload()
+  await expect(page.getByLabel('Controller connected')).toContainText('B confirm · A back')
+})

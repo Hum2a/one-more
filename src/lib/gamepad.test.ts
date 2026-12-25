@@ -16,6 +16,11 @@ describe('gamepad input mapping', () => {
     expect(gamepadBindingError(DEFAULT_GAMEPAD_BINDINGS, 'persona', 12)).toMatch(/reserved/)
     expect(normalizeGamepadBindings({ persona: 6, item: 6 }).persona).toBe(6)
   })
+  it('preserves a complete swapped controller map on reload', () => {
+    const swapped = { ...DEFAULT_GAMEPAD_BINDINGS, confirm: 1, back: 0 }
+    expect(normalizeGamepadBindings(swapped)).toEqual(swapped)
+    expect(readGamepadInputs(pad([1]), normalizeGamepadBindings(swapped))).toEqual(['confirm'])
+  })
   it('adapts original text prompts to common controller layouts', () => {
     expect(gamepadPrompt(0, 'Xbox Wireless Controller')).toBe('A')
     expect(gamepadPrompt(0, 'Sony DualSense')).toBe('Cross')

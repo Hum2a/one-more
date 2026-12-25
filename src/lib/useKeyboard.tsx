@@ -343,7 +343,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
   return (
     <KeyboardContext.Provider value={value}>
       {children}
-      {controllerConnected && <p className="controller-status" role="status" aria-label="Controller connected">Controller connected · {gamepadPrompt(0, controllerId)} confirm · {gamepadPrompt(1, controllerId)} back · directional pad to move</p>}
+      {controllerConnected && <p className="controller-status" role="status" aria-label="Controller connected">Controller connected · {session.prefs.gamepadBindings.confirm < 0 ? 'Unassigned' : gamepadPrompt(session.prefs.gamepadBindings.confirm, controllerId)} confirm · {session.prefs.gamepadBindings.back < 0 ? 'Unassigned' : gamepadPrompt(session.prefs.gamepadBindings.back, controllerId)} back · directional pad to move</p>}
       {helpOpen && <HelpOverlay onClose={() => { helpRef.current = false; setHelpOpen(false) }} />}
     </KeyboardContext.Provider>
   )

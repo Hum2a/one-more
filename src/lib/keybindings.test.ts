@@ -7,6 +7,10 @@ describe('keybindings', () => {
     expect(resolveBoundKey('q', bindings)).toBe('1')
     expect(resolveBoundKey('1', bindings)).toBe('')
   })
+  it('preserves a complete swapped keyboard map on reload', () => {
+    const swapped = { ...DEFAULT_BINDINGS, attack: '2', gun: '1' }
+    expect(normalizeBindings(swapped)).toEqual(swapped)
+  })
   it('rejects conflicts and navigation keys', () => {
     expect(bindingError({ ...DEFAULT_BINDINGS }, 'attack', '2')).toMatch(/already assigned/)
     expect(bindingError({ ...DEFAULT_BINDINGS }, 'attack', 'w')).toMatch(/reserved/)

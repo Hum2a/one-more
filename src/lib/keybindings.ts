@@ -26,6 +26,12 @@ export function normalizeBindings(value: unknown): Keybindings {
   const result: Keybindings = { ...DEFAULT_BINDINGS }
   if (!value || typeof value !== 'object') return result
   const raw = value as Record<string, unknown>
+  // A complete validated map can contain swaps performed via a spare key.
+  // Validate it against itself before falling back to repair partial/corrupt data.
+  if (BINDING_ACTIONS.every((action) => typeof raw[action] === 'string')) {
+    const saved = Object.fromEntries(BINDING_ACTIONS.map((action) => [action, normalizeBindingKey(raw[action] as string)])) as Keybindings
+    if (BINDING_ACTIONS.every((action) => !bindingError(saved, action, saved[action]))) return saved
+  }
   for (const action of BINDING_ACTIONS) {
     const key = raw[action]
     if (typeof key === 'string' && !bindingError(result, action, key)) result[action] = normalizeBindingKey(key)

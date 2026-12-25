@@ -17,6 +17,10 @@ export function normalizeGamepadBindings(value: unknown): GamepadBindings {
   const result = { ...DEFAULT_GAMEPAD_BINDINGS }
   if (!value || typeof value !== 'object') return result
   const raw = value as Record<string, unknown>
+  if (BINDING_ACTIONS.every((action) => typeof raw[action] === 'number')) {
+    const saved = Object.fromEntries(BINDING_ACTIONS.map((action) => [action, raw[action]])) as GamepadBindings
+    if (BINDING_ACTIONS.every((action) => !gamepadBindingError(saved, action, saved[action]))) return saved
+  }
   for (const action of BINDING_ACTIONS) {
     const button = raw[action]
     if (typeof button === 'number' && !gamepadBindingError(result, action, button)) result[action] = button
