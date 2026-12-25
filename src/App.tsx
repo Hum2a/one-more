@@ -5,16 +5,20 @@ import { SettingsScreen } from './screens/meta/SettingsScreen'
 import { CodexScreen } from './screens/meta/CodexScreen'
 import { BestiaryScreen } from './screens/meta/BestiaryScreen'
 import { KeyboardProvider } from './lib/useKeyboard'
+import { SceneManager, type Scene } from './ui/SceneManager'
 import { SessionProvider, useSession } from './ui/SessionProvider'
 
 function AppShell() {
-  const { screen } = useSession()
-  if (screen === 'home') return <HomeScreen />
-  if (screen === 'preview') return <PreviewScreen />
-  if (screen === 'settings') return <SettingsScreen />
-  if (screen === 'codex') return <CodexScreen />
-  if (screen === 'bestiary') return <BestiaryScreen />
-  return <BattleScreen />
+  const { screen, battle } = useSession()
+  const scene: Scene = screen === 'battle' && battle && (battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped') ? 'results' : screen
+  let content
+  if (screen === 'home') content = <HomeScreen />
+  else if (screen === 'preview') content = <PreviewScreen />
+  else if (screen === 'settings') content = <SettingsScreen />
+  else if (screen === 'codex') content = <CodexScreen />
+  else if (screen === 'bestiary') content = <BestiaryScreen />
+  else content = <BattleScreen />
+  return <SceneManager scene={scene}>{content}</SceneManager>
 }
 
 export default function App() {

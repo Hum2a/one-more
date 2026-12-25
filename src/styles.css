@@ -15,3 +15,5 @@
 @import './styles/pointer.css';
 @import './styles/keyboard.css';
 @import './screens/meta/meta.css';
+
+@import './styles/scene.css';
