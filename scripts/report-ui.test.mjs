@@ -1,0 +1,108 @@
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:net'
+import { fileURLToPath } from 'node:url'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { AxeBuilder } from '@axe-core/playwright'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const socket = createServer()
+    socket.once('error', reject)
+    socket.listen(0, '127.0.0.1', () => {
+      const { port } = socket.address()
+      socket.close(() => resolve(port))
+    })
+  })
+}
+async function waitForServer(url, child) {
+  const deadline = Date.now() + 20000
+  while (Date.now() < deadline && child.exitCode == null) {
+    try { if ((await fetch(url)).ok) return } catch { /* booting */ }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error('Synthetic report fixture server did not start')
+}
+
+describe('synthetic in-browser moderation workflow', () => {
+  let server, browser, url
+  beforeAll(async () => {
+    const port = await freePort()
+    url = `http://127.0.0.1:${port}/scripts/fixtures/report-ui-harness.html`
+    server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], {
+      cwd: root, stdio: ['ignore', 'ignore', 'ignore'],
+    })
+    const { chromium } = await import('playwright')
+    browser = await chromium.launch({ headless: true })
+    await waitForServer(url, server)
+  }, 30000)
+  afterAll(async () => {
+    await browser?.close()
+    server?.kill('SIGTERM')
+  })
+
+  it('remains disabled until explicit injection/enablement; non-reviewers cannot see queue data', async () => {
+    const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
+    try {
+      await page.goto(url)
+      await page.getByRole('heading', { name: 'Synthetic moderation UI fixture' }).waitFor()
+      expect(await page.getByRole('region', { name: 'Report a match participant' }).count()).toBe(0)
+      await page.getByLabel('Enable fixture').check()
+      await page.getByRole('button', { name: 'Submit report' }).waitFor()
+      await page.getByText('Moderator access is required.').waitFor()
+      expect(await page.getByLabel('Participant').locator('option').allTextContents()).toEqual(['Opponent'])
+      expect(await page.getByLabel('Synthetic request history').textContent()).not.toContain('queue')
+      const violations = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      expect(violations).toEqual([])
+      await page.getByLabel('Synthetic identity').selectOption('signed-out')
+      await page.getByText('Sign in again to continue.').first().waitFor()
+      expect(await page.getByRole('button', { name: 'Submit report' }).count()).toBe(0)
+    } finally { await page.close() }
+  }, 20000)
+
+  it('submits a real domain record, renders untrusted details as text and requires resolution confirmation', async () => {
+    const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
+    try {
+      await page.goto(url)
+      await page.getByLabel('Enable fixture').check()
+      await page.getByLabel('Reason').selectOption('harassment')
+      await page.getByLabel('Details (optional)').fill('<img src=x onerror=alert(1)>')
+      await page.getByRole('button', { name: 'Submit report' }).click()
+      await page.getByText('Report received.', { exact: false }).waitFor()
+      await page.getByLabel('Synthetic identity').selectOption('moderator')
+      await page.getByRole('article', { name: 'Report: Harassment' }).waitFor()
+      expect(await page.locator('.report-detail').textContent()).toBe('<img src=x onerror=alert(1)>')
+      expect(await page.locator('.report-detail img').count()).toBe(0)
+      await page.getByRole('button', { name: 'Escalate', exact: true }).click()
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+      expect(await page.getByRole('button', { name: 'Confirm escalation' }).count()).toBe(0)
+      await page.getByRole('button', { name: 'Escalate', exact: true }).click()
+      await page.getByRole('button', { name: 'Confirm escalation' }).press('Enter')
+      await page.getByText('No pending reports.').waitFor()
+      await page.getByText('Report escalated for separate review.', { exact: false }).waitFor()
+      const violations = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      expect(violations).toEqual([])
+    } finally { await page.close() }
+  }, 20000)
+
+  it('clears a loaded queue on role revocation and does not resolve an unauthorized request', async () => {
+    const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
+    try {
+      await page.goto(url)
+      await page.getByLabel('Enable fixture').check()
+      await page.getByLabel('Details (optional)').fill('Synthetic private report')
+      await page.getByRole('button', { name: 'Submit report' }).click()
+      await page.getByText('Report received.', { exact: false }).waitFor()
+      await page.getByLabel('Synthetic identity').selectOption('moderator')
+      await page.getByText('Synthetic private report').waitFor()
+      await page.getByRole('button', { name: 'Dismiss', exact: true }).click()
+      await page.getByRole('button', { name: 'Revoke moderator role' }).click()
+      await page.getByRole('button', { name: 'Confirm dismissal' }).click()
+      await page.getByText('This action is unavailable.', { exact: true }).waitFor()
+      expect(await page.getByText('Synthetic private report', { exact: true }).count()).toBe(0)
+      await page.getByRole('button', { name: 'Refresh queue' }).click()
+      await page.getByText('Moderator access is required.').waitFor()
+      expect(await page.getByRole('article').count()).toBe(0)
+    } finally { await page.close() }
+  }, 20000)
+})
