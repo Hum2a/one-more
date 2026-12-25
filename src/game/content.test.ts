@@ -89,6 +89,15 @@ describe('content pipeline', () => {
     }
   })
 
+  it('ships three distinct bounded arena scenes', () => {
+    const arenas = loadContent(files, art).arenas
+    expect(new Set(arenas.map((arena) => arena.scene3d.sky)).size).toBe(3)
+    for (const arena of arenas) {
+      expect(arena.scene3d.props.length).toBeGreaterThan(0)
+      expect(arena.scene3d.props.length).toBeLessThanOrEqual(24)
+    }
+  })
+
   it('rejects invalid 3D arena data with a field path', () => {
     const mutated = clone(files)
     const arenas = mutated.arenas as { scene3d: { fog: { near: number; far: number }; props: unknown[] } }[]
