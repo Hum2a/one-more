@@ -1,6 +1,7 @@
 import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
 import { normalizeTheme, type ThemeId } from './theme'
 import { TIP_IDS } from './codex'
+import { normalizeBindings, type Keybindings } from './keybindings'
 
 export const TEXT_SIZES = ['normal', 'large'] as const
 export type TextSize = (typeof TEXT_SIZES)[number]
@@ -21,6 +22,7 @@ export interface GamePrefs {
   language: LanguageId
   tutorialDone: boolean
   tipsSeen: string[]
+  keybindings: Keybindings
 }
 
 export function defaultPrefs(): GamePrefs {
@@ -34,6 +36,7 @@ export function defaultPrefs(): GamePrefs {
     language: 'en',
     tutorialDone: false,
     tipsSeen: [],
+    keybindings: normalizeBindings(null),
   }
 }
 
@@ -63,6 +66,7 @@ export function normalizePrefs(value: unknown): GamePrefs {
     language,
     tutorialDone: flag(raw.tutorialDone, fallback.tutorialDone),
     tipsSeen: [...new Set(tipsSeen)],
+    keybindings: normalizeBindings(raw.keybindings),
   }
 }
 

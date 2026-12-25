@@ -12,9 +12,11 @@ import {
   type ShortcutIntent,
 } from './keyboard'
 import { useShowKeyHints } from './useLayout'
+import { bindingForHint, resolveBoundKey } from './keybindings'
 
 interface KeyboardUi {
   showHints: boolean
+  hint: (label: string) => string
   engaged: boolean
   index: number
   helpOpen: boolean
@@ -27,6 +29,7 @@ const KeyboardContext = createContext<KeyboardUi | null>(null)
 
 const idleUi: KeyboardUi = {
   showHints: false,
+  hint: (label) => label,
   engaged: false,
   index: 0,
   helpOpen: false,
@@ -40,9 +43,9 @@ export function useKeyboardUi(): KeyboardUi {
 }
 
 export function KeyHint({ children }: { children: string }) {
-  const { showHints } = useKeyboardUi()
+  const { showHints, hint } = useKeyboardUi()
   if (!showHints) return null
-  return <kbd className="key-hint" aria-hidden="true">{children}</kbd>
+  return <kbd className="key-hint" aria-hidden="true">{hint(children)}</kbd>
 }
 
 export function HelpButton() {
@@ -130,7 +133,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         escapeChance: battleNow ? escapeChance(battleNow) : 0,
       })
       const intent = resolveShortcut({
-        key: event.key,
+        key: resolveBoundKey(event.key, api.prefs.keybindings),
         repeat: event.repeat,
         mod: event.ctrlKey || event.metaKey || event.altKey,
         shift: event.shiftKey,
@@ -260,13 +263,14 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<KeyboardUi>(() => ({
     showHints,
+    hint: (label) => bindingForHint(label, session.prefs.keybindings),
     engaged,
     index,
     helpOpen,
     openHelp: () => { helpRef.current = true; setHelpOpen(true) },
     closeHelp: () => { helpRef.current = false; setHelpOpen(false) },
     current: (itemIndex: number) => engaged && itemIndex === index,
-  }), [showHints, engaged, index, helpOpen])
+  }), [showHints, engaged, index, helpOpen, session.prefs.keybindings])
 
   return (
     <KeyboardContext.Provider value={value}>
@@ -278,6 +282,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
 
 function HelpOverlay({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement | null>(null)
+  const bindings = useSession().prefs.keybindings
   useEffect(() => {
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
     closeRef.current?.focus()
@@ -299,7 +304,7 @@ function HelpOverlay({ onClose }: { onClose: () => void }) {
         <ul>
           {SHORTCUT_HELP.map((row) => (
             <li key={row.keys}>
-              <kbd>{row.keys}</kbd>
+              <kbd>{row.keys.replace(/1 – 8|Enter|Esc|\b[ABIFKTMHS]\b/g, (key) => key === '1 – 8' ? Array.from({ length: 8 }, (_, i) => bindings[['attack', 'gun', 'down-shot', 'persona', 'item', 'guard', 'baton', 'escape'][i] as keyof typeof bindings]).join(' / ') : bindingForHint(key, bindings))}</kbd>
               <span>{row.action}</span>
             </li>
           ))}

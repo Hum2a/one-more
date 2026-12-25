@@ -10,6 +10,7 @@ import { HomeBackdrop } from '../../components/combat'
 import { KeyHint } from '../../lib/useKeyboard'
 import { useSession } from '../../ui/SessionProvider'
 import { SaveSlots } from '../home/SaveSlots'
+import { BINDING_ACTIONS, DEFAULT_BINDINGS, bindingError, type BindingAction } from '../../lib/keybindings'
 
 const BUS_LABEL: Record<AudioBus, string> = {
   master: 'Master',
@@ -26,6 +27,8 @@ export function SettingsScreen() {
   } = useSession()
   const [audio, setAudio] = useState(getAudioSettings)
   const [resetArmed, setResetArmed] = useState(false)
+  const [capturing, setCapturing] = useState<BindingAction | null>(null)
+  const [bindingNotice, setBindingNotice] = useState('')
   useEffect(() => subscribeAudioSettings((next) => setAudio(next)), [])
 
   return (
@@ -86,6 +89,31 @@ export function SettingsScreen() {
           <input type="checkbox" checked={prefs.recommendWeak} onChange={(event) => setPrefs({ recommendWeak: event.target.checked })} />
           Highlight known weaknesses
         </label>
+      </section>
+
+      <section aria-labelledby="bindings-heading">
+        <h2 id="bindings-heading">Keyboard controls</h2>
+        <p className="save-note">Select an action, then press its new key. Space, Backspace, arrows, and WASD navigation remain available.</p>
+        {BINDING_ACTIONS.map((action) => (
+          <div className="setting-row" key={action}>
+            <span>{action.replaceAll('-', ' ')}</span>
+            <button type="button" className="ghost-btn" aria-label={`Rebind ${action.replaceAll('-', ' ')}`} onClick={() => { setCapturing(action); setBindingNotice('') }}
+              onKeyDown={(event) => {
+                if (capturing !== action) return
+                event.preventDefault()
+                event.stopPropagation()
+                const error = bindingError(prefs.keybindings, action, event.key)
+                if (error) { setBindingNotice(error); return }
+                setPrefs({ keybindings: { ...prefs.keybindings, [action]: event.key.length === 1 ? event.key.toLowerCase() : event.key } })
+                setBindingNotice(`${action.replaceAll('-', ' ')} set to ${event.key}.`)
+                setCapturing(null)
+              }}>
+              {capturing === action ? 'Press a key…' : prefs.keybindings[action]}
+            </button>
+          </div>
+        ))}
+        <p role="status" aria-live="polite" className="save-note">{bindingNotice}</p>
+        <button type="button" className="ghost-btn" onClick={() => { setPrefs({ keybindings: { ...DEFAULT_BINDINGS } }); setCapturing(null); setBindingNotice('Keyboard controls reset.') }}>Reset keyboard controls</button>
       </section>
 
       <section aria-labelledby="display-heading">
