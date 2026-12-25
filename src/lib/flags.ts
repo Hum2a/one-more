@@ -63,6 +63,11 @@ function readStorage(storage: FlagSources['storage'], id: FlagId): boolean | und
 function readSearch(search: string | undefined, id: FlagId): boolean | undefined {
   if (!search) return undefined
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search)
+  if (id === 'renderer3d') {
+    const renderer = params.get('renderer')
+    if (renderer === '3d') return true
+    if (renderer === '2d') return false
+  }
   const direct = params.get(`flag.${id}`)
   if (direct != null) return parseBool(direct) ?? true
   const list = params.get('flags')

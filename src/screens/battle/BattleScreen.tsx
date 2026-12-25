@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { activeCombatant, bossScriptOf, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
+import { rendererName } from '../../lib/flags'
 import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
 import { resolveAllOutArt } from '../../lib/p5Art'
 import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
@@ -17,6 +18,8 @@ import { CommandMenu } from './CommandMenu'
 import { isTargetable } from './targeting'
 import { ResultsPanel } from '../results/ResultsPanel'
 import { TipToast, TutorialCoach } from '../meta/TutorialCoach'
+
+const BattleScene3D = lazy(() => import('../../scene3d/BattleScene3D'))
 
 export function BattleScreen() {
   const session = useSession()
@@ -162,6 +165,7 @@ export function BattleScreen() {
           return <p key={enemy.uid} className="boss-note">{script.telegraph.text}</p>
         })}
         <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${juice.shake || (anim && ['weak', 'crit'].includes(anim.impact ?? anim.kind)) ? 'shake' : ''} ${juice.hitStop ? 'hit-stop' : ''} ${juice.flash ? 'flash' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
+          {rendererName() === '3d' && <Suspense fallback={null}><BattleScene3D /></Suspense>}
           <ArenaBackdrop />
           <div className="arena-row enemies-row">
             {battle.enemies.map((unit) => {
