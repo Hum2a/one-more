@@ -27,9 +27,9 @@ const MAX_REPLAY_FILE_BYTES = 1_000_000
 function loadReplays(): ReplayRecord[] {
   try {
     const raw = localStorage.getItem(REPLAY_STORAGE_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : []
+    const parsed: unknown = raw && raw.length <= 20 * MAX_REPLAY_FILE_BYTES ? JSON.parse(raw) : []
     if (!Array.isArray(parsed)) return []
-    return parsed.flatMap((entry) => {
+    return parsed.slice(0, 20).flatMap((entry) => {
       const decoded = decodeReplay(JSON.stringify(entry))
       return decoded.ok && verifyReplay(decoded.replay).ok ? [decoded.replay] : []
     })
@@ -133,8 +133,12 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
   }
 
   const view = redactHotseatFor(state, state.activePlayer)
-  const actor = view.selfUnits.find((u) => u.hp > 0)
-  const firstTarget = view.opponentUnits.find((u) => u.hp > 0)
+  const [actorChoice, setActorChoice] = useState('')
+  const [targetChoice, setTargetChoice] = useState('')
+  const actors = view.selfUnits.filter((u) => u.hp > 0)
+  const targets = view.opponentUnits.filter((u) => u.hp > 0)
+  const actor = actors.find((u) => u.uid === actorChoice) ?? actors[0]
+  const firstTarget = targets.find((u) => u.uid === targetChoice) ?? targets[0]
 
   useEffect(() => {
     setSecondsLeft(view.turnSeconds)
@@ -142,15 +146,19 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
 
   useEffect(() => {
     if (setup !== 'play' || state.winner !== null || state.handedOff) return
-    const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          takeAction({ type: 'timeout' })
-          return view.turnSeconds
-        }
-        return prev - 1
-      })
-    }, 1000)
+    const deadline = performance.now() + view.turnSeconds * 1000
+    const version = state.stateVersion
+    let expired = false
+    const tick = () => {
+      if (expired || stateRef.current.stateVersion !== version) return
+      const remaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000))
+      setSecondsLeft(remaining)
+      if (remaining === 0) {
+        expired = true
+        takeAction({ type: 'timeout' })
+      }
+    }
+    const timer = window.setInterval(tick, 200)
     return () => window.clearInterval(timer)
   }, [setup, state.winner, state.handedOff, state.stateVersion, view.turnSeconds])
 
@@ -297,6 +305,12 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
           )}
 
           <div className="flex flex-wrap gap-2">
+            <label>Acting unit <select value={actor?.uid ?? ''} onChange={(event) => setActorChoice(event.target.value)}>
+              {actors.map((unit) => <option key={unit.uid} value={unit.uid}>{unit.name}</option>)}
+            </select></label>
+            <label>Target <select value={firstTarget?.uid ?? ''} onChange={(event) => setTargetChoice(event.target.value)}>
+              {targets.map((unit) => <option key={unit.uid} value={unit.uid}>{unit.name}</option>)}
+            </select></label>
             <button
               type="button"
               disabled={!actor || !firstTarget}
@@ -336,7 +350,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
           </div>
         </section>
       )}
-      {!selectedReplay && <section aria-label="Local replays">
+      {!selectedReplay && (setup === 'pick-p1' || state.winner !== null && setup === 'play') && <section aria-label="Local replays">
         <h2>Local replays</h2>
         <label>Import replay file <input type="file" accept="application/json,.json" onChange={(event) => { void importReplay(event.target.files?.[0]); event.target.value = '' }} /></label>
         {replayNotice && <p role="status">{replayNotice}</p>}
