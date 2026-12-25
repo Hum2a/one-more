@@ -1,0 +1,7 @@
+# Bond rank integration contract (#49)
+
+The pure functions in `src/engine/bonds.ts` are a staged foundation, not a complete campaign feature. XP is the source of truth; derive ranks and labels from the validated tables. Normalize imported XP before persistence, and preserve the new field in all save slots/autosaves as part of the combined save-version migration. Never award XP from a render or a repeated result-screen visit.
+
+Once #91 Palace run progression has landed, call `awardBond` from the same committed transition that credits an encounter, floor or Palace exactly once. Present returned original rank-up cards in order. Seed `bondRanks` for new battles and replay records, and use `perkValues` in the Baton Pass multiplier, guard damage, start-of-battle SP recovery and Wild Card capacity. Use `bondFollowUp` with one engine seeded RNG draw only when the qualifying hit has resolved. Inspect labels come from the same `perkValues` table. The #48 Showtime implementation can consume the derived `bondRanks` directly. Never add art, voices, or audio placeholders.
+
+Before closing #49, verify campaign save/migration and reload, exact replay hashes with and without perks, stock capacity across battle and compendium, and run a seeded balance sim on both rank-zero and perk-enabled parties. These integration points are blocked until #91 and the compendium/save stacks are reconciled; no live save changes are made in this PR.
