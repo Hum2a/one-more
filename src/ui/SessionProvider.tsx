@@ -92,6 +92,8 @@ interface SessionApi extends SessionState {
   deleteSlot: (index: number) => void
   downloadSave: () => void
   importSaveText: (text: string) => string | null
+  getSyncDocument: () => SaveDocument | null
+  applySyncedSave: (document: SaveDocument) => boolean
 }
 
 const SessionContext = createContext<SessionApi | null>(null)
@@ -398,6 +400,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       link.click()
       URL.revokeObjectURL(url)
     },
+    getSyncDocument: () => {
+      if (!saveReady || !saveDoc) return null
+      const live = stateRef.current
+      const progress: SaveProgress = { wallet: live.wallet, team: live.team, mode: live.mode, difficulty: live.difficulty, bossId: live.bossId, wave: live.wave, personaXp: live.personaXp, thiefXp: live.thiefXp, compendium: live.compendium }
+      const next = withLiveState(saveDoc, progress, packSettings(live), live.bestiary)
+      return autosaveAt > 0 && next.autosave?.savedAt !== autosaveAt ? stampAutosave(next, autosaveAt) : next
+    },
+    applySyncedSave: (document) => {
+      if (!saveReady || stateRef.current.screen === 'battle' || stateRef.current.screen === 'preview') return false
+      setAutosaveAt(0)
+      applyAudioSettings(document.settings.audio)
+      configureTelemetry({ optedIn: document.settings.telemetryOptIn })
+      setSaveDoc(document)
+      dispatch({ type: 'hydrate', progress: document.progress, settings: document.settings, bestiary: document.bestiary })
+      return true
+    },
     importSaveText: (text) => {
       try {
         const imported = importSave(text)
@@ -413,7 +431,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return message
       }
     },
-  }), [state, popups, banner, anim, juice, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice])
+  }), [state, popups, banner, anim, juice, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice, autosaveAt])
 
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }

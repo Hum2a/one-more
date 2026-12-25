@@ -6,6 +6,8 @@ import { CodexScreen } from './screens/meta/CodexScreen'
 import { BestiaryScreen } from './screens/meta/BestiaryScreen'
 import { KeyboardProvider } from './lib/useKeyboard'
 import { SessionProvider, useSession } from './ui/SessionProvider'
+import { CloudSyncProvider } from './ui/CloudSyncProvider'
+import type { CloudSyncTransport } from './lib/cloudSyncClient'
 
 function AppShell() {
   const { screen } = useSession()
@@ -17,12 +19,14 @@ function AppShell() {
   return <BattleScreen />
 }
 
-export default function App() {
+export default function App({ cloudSyncTransport }: { cloudSyncTransport?: CloudSyncTransport } = {}) {
   return (
     <SessionProvider>
-      <KeyboardProvider>
-        <AppShell />
-      </KeyboardProvider>
+      <CloudSyncProvider transport={cloudSyncTransport}>
+        <KeyboardProvider>
+          <AppShell />
+        </KeyboardProvider>
+      </CloudSyncProvider>
     </SessionProvider>
   )
 }

@@ -10,6 +10,7 @@ import { HomeBackdrop } from '../../components/combat'
 import { KeyHint } from '../../lib/useKeyboard'
 import { useSession } from '../../ui/SessionProvider'
 import { SaveSlots } from '../home/SaveSlots'
+import { CloudSyncSettings } from './CloudSyncSettings'
 
 const BUS_LABEL: Record<AudioBus, string> = {
   master: 'Master',
@@ -137,6 +138,8 @@ export function SettingsScreen() {
           <button type="button" className="command" onClick={() => forgetBestiary()}>Forget affinities</button>
         </div>
       </section>
+
+      <CloudSyncSettings />
 
       <section aria-labelledby="data-heading">
         <h2 id="data-heading">Data</h2>
