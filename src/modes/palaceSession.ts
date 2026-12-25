@@ -61,7 +61,7 @@ export function resolvePalaceRoom(session: PalaceSession, choice:'rest'|'press'|
   return {...session,alert:Math.max(0,session.alert-15),run:advancePalaceRun(session.run)}
 }
 export function selectPalacePersona(session:PalaceSession,personaId:string):PalaceSession {
-  if(currentPalaceNode(session.run)?.kind!=='safe-room'||!session.team.includes('joker')||!Object.hasOwn(PERSONA_BY_ID,personaId))return session
+  if(currentPalaceNode(session.run)?.kind!=='safe-room'||!session.team.includes('joker')||(!Object.hasOwn(PERSONA_BY_ID,personaId)||personaId!=='arsene'&&!session.recruited.some(card=>card.shadowId===personaId&&card.ownerDefId==='joker')))return session
   return {...session,personaId}
 }
 export function purchasePalaceItem(session: PalaceSession, itemId:string): PalaceSession {

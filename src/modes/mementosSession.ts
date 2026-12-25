@@ -1,4 +1,4 @@
-import { CONSUMABLES, CONTENT_VERSION, PARTY_BY_ID, PERSONA_BY_ID } from '../game/data'
+import { CONSUMABLES, CONTENT_VERSION, PARTY_BY_ID, PERSONA_BY_ID, SHADOW_BY_ID } from '../game/data'
 import { buyItem, createBattle, defaultWallet, deserialize, serialize, switchPersona, type BattleState, type Difficulty } from '../engine'
 import { startRound } from '../engine/turn'
 import { createMementosRun, finishMementosFloor, generateMementosFloor, MEMENTOS_MUTATORS, MEMENTOS_RELICS, type MementosRun, type MementosRelicId } from './mementos'
@@ -17,6 +17,7 @@ export interface MementosSession {
   reserved?:Record<string,number>
   reclaimedDepth:number
   firstPersona?:string
+  recruited?:BattleState['recruited']
 }
 export interface MementosMeta { bestDepth:number; clears:number; starterSupply:boolean; starterPersona:boolean; title:boolean }
 export const freshMementosMeta=():MementosMeta=>({bestDepth:0,clears:0,starterSupply:false,starterPersona:false,title:false})
@@ -43,12 +44,14 @@ export function enterMementosBattle(session:MementosSession):MementosSession{
   const floor=generateMementosFloor(session.run.seed,session.run.depth)
   const items={...session.items},reserved:Record<string,number>={}
   if(floor.mutatorId==='thin-air')for(const item of CONSUMABLES)if(!item.reload){reserved[item.id]=Math.max(0,(items[item.id]??0)-1);items[item.id]=Math.min(1,items[item.id]??0)}
-  const battle=createBattle({partyIds:session.team,enemyIds:node.enemyIds,seed:(session.run.seed+Math.imul(session.run.depth,7919)+session.nodeIndex)>>>0,difficulty:session.difficulty,items,carry:session.carry,allowFallenCarry:true,id:mementosBattleId(session)})
+  const starter=session.firstPersona&&session.firstPersona!=='arsene'?SHADOW_BY_ID[session.firstPersona]:undefined
+  const initialStock=session.recruited??(starter?[{shadowId:starter.id,shadowName:starter.name,skillId:starter.skills[0],ownerDefId:'joker'}]:[])
+  const battle=createBattle({recruited:initialStock,partyIds:session.team,enemyIds:node.enemyIds,seed:(session.run.seed+Math.imul(session.run.depth,7919)+session.nodeIndex)>>>0,difficulty:session.difficulty,items,carry:session.carry,allowFallenCarry:true,id:mementosBattleId(session)})
   const depthScale=Math.min(3,1+Math.max(0,session.run.depth-10)*.035)
   if(depthScale>1)for(const enemy of battle.enemies){enemy.maxHp=Math.round(enemy.maxHp*depthScale);enemy.hp=enemy.maxHp;enemy.stats.st=Math.ceil(enemy.stats.st*depthScale);enemy.stats.ma=Math.ceil(enemy.stats.ma*depthScale)}
   if(floor.mutatorId==='watchful')for(const enemy of battle.enemies){enemy.stats.st=Math.ceil(enemy.stats.st*1.15);enemy.stats.ma=Math.ceil(enemy.stats.ma*1.15)}
   const joker=battle.party.find(p=>p.defId==='joker')
-  if(session.run.depth===1&&session.nodeIndex===0&&session.firstPersona&&joker&&switchPersona(battle,[],joker,session.firstPersona)){battle.switchedUid=undefined;startRound(battle,[])}
+  if(session.firstPersona&&joker&&switchPersona(battle,[],joker,session.firstPersona)){battle.switchedUid=undefined;startRound(battle,[])}
   return {...session,battle,reserved}
 }
 export function syncMementosBattle(session:MementosSession,battle:BattleState){return session.battle?.battleId===battle.battleId?{...session,battle}:session}
@@ -59,7 +62,7 @@ export function finishMementosBattle(session:MementosSession):MementosSession {
   const floor=generateMementosFloor(session.run.seed,session.run.depth)
   const reward=MEMENTOS_MUTATORS.find(m=>m.id===floor.mutatorId)!.rewardMultiplier
   const items=Object.fromEntries(CONSUMABLES.map(i=>[i.id,(battle.items[i.id]??0)+(session.reserved?.[i.id]??0)]))
-  return {...session,battle:undefined,reserved:undefined,nodeIndex:session.nodeIndex+1,carry:Object.fromEntries(battle.party.map(p=>[p.defId,{hp:p.hp,sp:p.sp}])),items,yen:session.yen+Math.round(battle.stats.yenEarned*reward)}
+  return {...session,battle:undefined,reserved:undefined,recruited:battle.recruited,nodeIndex:session.nodeIndex+1,carry:Object.fromEntries(battle.party.map(p=>[p.defId,{hp:p.hp,sp:p.sp}])),items,yen:session.yen+Math.round(battle.stats.yenEarned*reward)}
 }
 export function restMementos(session:MementosSession):MementosSession{
   if(currentMementosNode(session)?.kind!=='safe-room')return session
@@ -97,6 +100,7 @@ export function normalizeMementosSession(value:unknown):MementosSession|undefine
     base.items=Object.fromEntries(CONSUMABLES.map(i=>[i.id,count(raw.items?.[i.id],999)]))
     base.carry=Object.fromEntries(base.team.filter(id=>raw.carry?.[id]).map(id=>[id,{hp:count(raw.carry[id].hp),sp:count(raw.carry[id].sp)}]))
     if(raw.firstPersona&&Object.hasOwn(PERSONA_BY_ID,raw.firstPersona))base.firstPersona=raw.firstPersona
+    if(Array.isArray(raw.recruited))base.recruited=raw.recruited.filter(card=>card&&SHADOW_BY_ID[card.shadowId]&&!SHADOW_BY_ID[card.shadowId].boss&&typeof card.skillId==='string')
     if(raw.battle && base.run.phase==='active'){
       const battle=deserialize(serialize(raw.battle))
       if(battle.contentVersion!==CONTENT_VERSION||battle.battleId!==mementosBattleId(base)||battle.party.map(p=>p.defId).join()!==base.team.join())return undefined

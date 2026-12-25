@@ -44,3 +44,10 @@ describe('playable Mementos',()=>{
     expect(normalizeMementosSession({...s,run:{...s.run,contentVersion:'old'}})).toBeUndefined()
   })
 })
+
+it('gates an unlocked starter Persona and grants it only inside the run',()=>{
+  const locked=enterMementosBattle(startMementos(5,team,'normal',freshMementosMeta(),'slime'))
+  expect(locked.battle!.party.find(p=>p.defId==='joker')?.activePersonaId).toBe('arsene')
+  const unlocked=enterMementosBattle(startMementos(5,team,'normal',{bestDepth:5,clears:1,starterSupply:true,starterPersona:true,title:false},'slime'))
+  expect(unlocked.battle!.party.find(p=>p.defId==='joker')?.activePersonaId).toBe('slime')
+})

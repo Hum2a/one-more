@@ -28,7 +28,7 @@ export function PalaceScreen() {
       {node?.kind==='treasure' && <button type="button" className="start-button" data-kbd-primary onClick={()=>palaceRoom('treasure')}>Claim {node.itemId} ×{node.count}</button>}
       {node?.kind==='safe-room' && <>
         <h3>Safe room</h3><p>Rest heals 50% HP and 45% SP but raises alert. At 60% alert, regular groups gain an extra enemy. Press on to reduce alert. Supplies have limited stock and use run yen only.</p>
-        {palace.team.includes('joker')&&<label>Next encounter Persona <select value={palace.personaId??'arsene'} onChange={e=>palacePersona(e.target.value)}>{JOKER_PERSONAS.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>}
+        {palace.team.includes('joker')&&<label>Next encounter Persona <select value={palace.personaId??'arsene'} onChange={e=>palacePersona(e.target.value)}>{JOKER_PERSONAS.filter(p=>p.id==='arsene'||palace.recruited.some(c=>c.shadowId===p.id&&c.ownerDefId==='joker')).map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label>}
         {CONSUMABLES.map(item=><button type="button" className="ghost-btn" key={item.id} onClick={()=>palaceBuy(item.id)}>Buy {item.name} (owned {palace.run.items[item.id]??0})</button>)}
         <button type="button" className="start-button" onClick={()=>palaceRoom('rest')}>Rest and continue</button>
         <button type="button" className="ghost-btn" onClick={()=>palaceRoom('press')}>Press on</button>
