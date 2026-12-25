@@ -3,6 +3,7 @@ import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { PARTY } from '../game/data'
 import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
 import { emptyBestiary, normalizeBestiary, type Bestiary } from './bestiary'
+import { normalizeCompendium } from './compendium'
 import { defaultPrefs, normalizePrefs, type GamePrefs } from './prefs'
 import { normalizeTheme, type ThemeId } from './theme'
 
@@ -196,7 +197,7 @@ export function normalizeProgress(value: unknown): SaveProgress {
     wave: typeof raw.wave === 'number' && Number.isFinite(raw.wave) ? Math.max(1, Math.floor(raw.wave)) : 1,
     personaXp: normalizePersonaXp(raw.personaXp),
     thiefXp: normalizeThiefXp(raw.thiefXp),
-    compendium: Array.isArray(raw.compendium) ? raw.compendium.filter((id): id is string => typeof id === 'string') : [],
+    compendium: normalizeCompendium(raw.compendium),
   }
 }
 
