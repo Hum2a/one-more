@@ -18,7 +18,7 @@ describe('battle speed', () => {
 
   it('normalizes stored values per mode and ignores junk', () => {
     expect(normalizeSpeeds(null)).toEqual(defaultSpeeds())
-    expect(normalizeSpeeds({ quick: '4x', waves: 'warp', boss: 'instant', extra: '2x' })).toEqual({ quick: '4x', waves: '1x', boss: 'instant' })
+    expect(normalizeSpeeds({ quick: '4x', waves: 'warp', boss: 'instant', extra: '2x' })).toEqual({ quick: '4x', waves: '1x', boss: 'instant', palace: '1x', mementos: '1x' })
     expect(normalizeSpeeds('4x')).toEqual(defaultSpeeds())
   })
 })
@@ -31,8 +31,8 @@ describe('speed persistence', () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
     Object.defineProperty(globalThis, 'localStorage', { value: fake, configurable: true })
     try {
-      writeSpeeds({ quick: '2x', waves: '4x', boss: 'instant' })
-      expect(readSpeeds()).toEqual({ quick: '2x', waves: '4x', boss: 'instant' })
+      writeSpeeds({ quick: '2x', waves: '4x', boss: 'instant', palace: '1x', mementos: '1x' })
+      expect(readSpeeds()).toEqual({ quick: '2x', waves: '4x', boss: 'instant', palace: '1x', mementos: '1x' })
       store.set(SPEED_STORAGE_KEY, '{not json')
       expect(readSpeeds()).toEqual(defaultSpeeds())
     } finally {

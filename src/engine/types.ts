@@ -164,6 +164,7 @@ export interface CreateOptions {
   difficulty?: Difficulty
   seed?: number
   carry?: Record<string, { hp: number; sp: number }>
+  allowFallenCarry?: boolean
   items?: Record<string, number>
   recruited?: BattleState['recruited']
   loadouts?: Record<string, EquipmentLoadout>

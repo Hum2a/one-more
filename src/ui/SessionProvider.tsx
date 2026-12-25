@@ -48,6 +48,20 @@ interface SessionApi extends SessionState {
   /** Take over: stops auto at once. */
   stopAuto: () => void
   setAutoConfig: (config: Partial<AutoConfig>) => void
+  startMementos: (persona?:string) => void
+  openMementos:()=>void
+  mementosEnter:()=>void
+  mementosComplete:()=>void
+  mementosRest:()=>void
+  mementosBuy:(itemId:string)=>void
+  mementosDepth:(relicId:import('../modes/mementos').MementosRelicId,exit?:boolean)=>void
+  startPalace: () => void
+  openPalace: () => void
+  palaceEnter: () => void
+  palaceRoom: (choice:'rest'|'press'|'treasure') => void
+  palacePersona: (personaId:string) => void
+  palaceBuy: (itemId:string) => void
+  palaceComplete: () => void
   startBattle: StartBattle
   doAction: (action: Action) => void
   buy: (itemId: string) => void
@@ -175,7 +189,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const adapter = adapterRef.current
     if (!adapter) return
     const progress: SaveProgress = {
-      wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
+      palace: state.palace,mementos:state.mementos,mementosMeta:state.mementosMeta, wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
       personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
     }
     const settings = packSettings(state)
@@ -186,7 +200,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.palace,state.mementos,state.mementosMeta,state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -225,13 +239,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const battle = state.battle
-    if (!battle) return
+    if (!battle || (state.mode==='palace'||state.mode==='mementos')) return
     dispatch({ type: 'sync-items', items: battle.items })
   }, [state.battle?.items, dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const battle = state.battle
-    if (!battle) return
+    if (!battle || (state.mode==='palace'||state.mode==='mementos')) return
     if (creditedRef.current.battleId !== battle.battleId) creditedRef.current = { battleId: battle.battleId, yen: 0 }
     const delta = battle.stats.yenEarned - creditedRef.current.yen
     if (delta > 0) {
@@ -305,6 +319,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     cycleSpeed: () => dispatch({ type: 'set-speed', speed: nextSpeed(stateRef.current.speeds[stateRef.current.mode]) }),
     skipFx,
     startBattle,
+    startMementos:(persona)=>dispatch({type:'start-mementos',seed:Date.now()>>>0,persona}),
+    openMementos:()=>dispatch({type:'open-mementos'}),
+    mementosEnter:()=>dispatch({type:'mementos-enter'}),
+    mementosComplete:()=>{dispatch({type:'mementos-complete'});const run=stateRef.current.mementos?.run;if(run?.phase==='lost')recordEvent({name:'mementos_depth',depth:run.depth,outcome:'lost'})},
+    mementosRest:()=>dispatch({type:'mementos-rest'}),
+    mementosBuy:(itemId)=>dispatch({type:'mementos-buy',itemId}),
+    mementosDepth:(relicId,exit)=>{const old=stateRef.current.mementos?.run.deepestCleared??0;dispatch({type:'mementos-depth',relicId,exit});const run=stateRef.current.mementos?.run;if(run&&run.deepestCleared>old)recordEvent({name:'mementos_depth',depth:run.deepestCleared,outcome:run.phase})},
+    startPalace: () => dispatch({type:'start-palace',seed:Date.now()>>>0}),
+    openPalace: () => dispatch({type:'open-palace'}),
+    palaceEnter: () => dispatch({type:'palace-enter'}),
+    palaceRoom: (choice) => dispatch({type:'palace-room',choice}),
+    palacePersona: (personaId) => dispatch({type:'palace-persona',personaId}),
+    palaceBuy: (itemId) => dispatch({type:'palace-buy',itemId}),
+    palaceComplete: () => dispatch({type:'palace-complete'}),
     doAction: (action) => {
       if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
       dispatch({ type: 'apply', action })
@@ -368,7 +396,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     markAutosave: () => setAutosaveAt(Date.now()),
     saveSlot: (index) => {
       const progress: SaveProgress = {
-        wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
+        palace: stateRef.current.palace,mementos:stateRef.current.mementos,mementosMeta:stateRef.current.mementosMeta, wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
         personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
       }

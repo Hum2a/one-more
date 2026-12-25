@@ -3,9 +3,9 @@ import { randomEnemyTeam } from '../engine'
 import type { PalaceNode } from './campaign'
 
 export const MEMENTOS_MUTATORS = [
-  { id: 'thin-air', title: 'Thin air', description: 'Healing items are limited on this floor.', rewardMultiplier: 1.25 },
-  { id: 'watchful', title: 'Watchful shadows', description: 'Enemies press their advantage.', rewardMultiplier: 1.2 },
-  { id: 'short-rest', title: 'Short rest', description: 'The rest room offers fewer supplies.', rewardMultiplier: 1.15 },
+  { id: 'thin-air', title: 'Thin air', description: 'Only one of each recovery item is available per encounter.', rewardMultiplier: 1.25 },
+  { id: 'watchful', title: 'Watchful shadows', description: 'Enemy Strength and Magic rise by 15%.', rewardMultiplier: 1.2 },
+  { id: 'short-rest', title: 'Short rest', description: 'Rest recovery drops from 45% to 20%.', rewardMultiplier: 1.15 },
 ] as const
 
 export const MEMENTOS_RELICS = [

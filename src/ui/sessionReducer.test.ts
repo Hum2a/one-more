@@ -33,7 +33,7 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: 'x',
-    speeds: { quick: '1x', waves: '1x', boss: '1x' },
+    speeds: { quick: '1x', waves: '1x', boss: '1x', palace: '1x', mementos: '1x' },
     record: null,
     auto: initialAuto(),
     prefs: defaultPrefs(),
@@ -167,9 +167,9 @@ describe('initial session', () => {
 describe('battle speed', () => {
   it('sets speed for the current mode only', () => {
     const next = sessionReducer(session({ mode: 'boss' }), { type: 'set-speed', speed: '4x' }).state
-    expect(next.speeds).toEqual({ quick: '1x', waves: '1x', boss: '4x' })
+    expect(next.speeds).toEqual({ quick: '1x', waves: '1x', boss: '4x', palace: '1x', mementos: '1x' })
     const other = sessionReducer(next, { type: 'set-speed', speed: 'instant', mode: 'waves' }).state
-    expect(other.speeds).toEqual({ quick: '1x', waves: 'instant', boss: '4x' })
+    expect(other.speeds).toEqual({ quick: '1x', waves: 'instant', boss: '4x', palace: '1x', mementos: '1x' })
   })
 
   it('keeps the same state object when the speed does not change', () => {
@@ -180,7 +180,7 @@ describe('battle speed', () => {
   it('never changes engine outcomes', () => {
     const start = createBattle({ partyIds: ['joker', 'skull', 'panther', 'mona'], enemyIds: ['slime', 'jack-frost'], seed: 7, id: 'fixed' })
     const run = (speed: '1x' | 'instant') => {
-      let state = session({ battle: start, screen: 'battle', speeds: { quick: speed, waves: '1x', boss: '1x' } })
+      let state = session({ battle: start, screen: 'battle', speeds: { quick: speed, waves: '1x', boss: '1x', palace: '1x', mementos: '1x' } })
       const events: BattleEvent[] = []
       for (let i = 0; i < 12 && state.battle && !['won', 'lost'].includes(state.battle.phase); i++) {
         const battle = state.battle
