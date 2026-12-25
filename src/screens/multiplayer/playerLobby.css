@@ -1,0 +1,13 @@
+.player-lobby { overflow-wrap: anywhere; }
+.player-lobby section, .player-lobby fieldset, .player-lobby form, .player-lobby .setting-row > * { min-width: 0; }
+.player-lobby section { border: 2px solid #2c2c3a; border-radius: 8px; padding: 12px; background: var(--panel); }
+.player-lobby fieldset { border: 1px solid #555; border-radius: 6px; margin-block: 12px; }
+.player-lobby input[type='text'] { width: 100%; min-height: 44px; border: 2px solid #626270; border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; padding: 6px 8px; }
+.player-lobby .lobby-code { display: inline-block; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.player-lobby .command-row { flex-wrap: wrap; }
+.player-lobby button { max-width: 100%; white-space: normal; }
+.player-lobby li { margin-block: 6px; }
+.player-lobby li button { margin-inline-start: 6px; }
+@media (max-width: 600px) {
+  .player-lobby .setting-row { grid-template-columns: minmax(0, 1fr); }
+}

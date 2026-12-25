@@ -37,6 +37,13 @@ export interface LobbyView {
   started: boolean
   members: { accountId: string; ready: boolean; ownTeam?: string[] }[]
 }
+export interface SocialView {
+  friends: { accountId: string; online: boolean }[]
+  incomingRequests: string[]
+  outgoingRequests: string[]
+  blockedByMe: string[]
+  presenceVisible: boolean
+}
 export const emptyLobbyState = (): LobbyState => ({ rooms: [], blocks: [], requests: [], friends: [], presence: [] })
 const pair = (item: FriendRequest, a: string, b: string) => (item.from === a && item.to === b) || (item.from === b && item.to === a)
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
@@ -165,6 +172,19 @@ export class LobbyRegistry {
     this.data.friends = this.data.friends.filter((r) => !pair(r, actor, target))
     // Close a shared pending lobby, regardless of which party owns it.
     this.data.rooms = this.data.rooms.filter((r) => r.started || !(r.members.some((m) => m.accountId === actor) && r.members.some((m) => m.accountId === target)))
+  }
+  /** Only the authenticated actor's relationship projection, never raw registry state. */
+  socialFor(actor: string, nowMs: number): SocialView {
+    return {
+      friends: this.friendsFor(actor, nowMs),
+      incomingRequests: this.data.requests.filter(r => r.to === actor).map(r => r.from),
+      outgoingRequests: this.data.requests.filter(r => r.from === actor).map(r => r.to),
+      blockedByMe: this.data.blocks.filter(r => r.from === actor).map(r => r.to),
+      presenceVisible: this.data.presence.some(p => p.accountId === actor && p.visible && p.lastSeenAtMs + PRESENCE_TTL_MS > nowMs),
+    }
+  }
+  unblock(actor: string, target: string): void {
+    this.data.blocks = this.data.blocks.filter(r => !(r.from === actor && r.to === target))
   }
   /** Account-deletion integration must invoke this in the coordinated cascade. */
   deleteAccount(actor: string): void {
