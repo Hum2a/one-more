@@ -1,8 +1,10 @@
-import { AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Fog, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, MeshToonMaterial, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
+import { AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, DirectionalLight, DoubleSide, EdgesGeometry, Fog, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, MeshToonMaterial, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
 import { unitPosition, type SceneArena, type ScenePresentation } from './presentation'
 import { cameraPose } from './cameraRig'
 import { SHOTS, advanceShot, cinematicPose, idleShot } from './cinematics'
 import { MAX_PARTICLES, allOutPhase, effectFor, effectPoints } from './vfx'
+import { activePostFlags, createPostEffects } from './postEffects'
+import { fitsTextureBudget, textureBytes } from './textureBudget'
 
 /** Owns all GPU resources created by the 3D foundation. No battle state lives here. */
 export interface SceneController { update: (presentation: ScenePresentation) => void; dispose: () => void }
@@ -16,6 +18,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     return { update: () => undefined, dispose: () => undefined }
   }
   const scene = new Scene()
+  const post = createPostEffects()
   scene.background = new Color('#150e18')
   const ambient = new AmbientLight('#fff0e8', 2)
   scene.add(ambient)
@@ -70,19 +73,46 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   const unitGeometry = new BoxGeometry(0.7, 1.1, 0.08)
   const billboardGeometry = new PlaneGeometry(1, 1)
   const loader = new TextureLoader()
-  const textures = new Map<string, { texture: Texture; refs: number }>()
+  const textures = new Map<string, { texture: Texture; refs: number; bytes: number; failed: boolean }>()
+  let textureBudgetUsed = 0
+  const fallbackTexture = (url: string) => {
+    const entry = textures.get(url)
+    if (!entry) return
+    textureBudgetUsed -= entry.bytes
+    entry.bytes = 0
+    entry.failed = true
+    entry.texture.dispose()
+    for (const [uid, current] of unitUrls) if (current === url) {
+      const mesh = unitMeshes.get(uid)
+      if (mesh) {
+        mesh.material.map = null
+        mesh.geometry = unitGeometry
+        mesh.scale.set(1, 1, 1)
+        mesh.material.alphaTest = 0
+        mesh.material.needsUpdate = true
+      }
+    }
+    invalidate()
+  }
   const unitUrls = new Map<string, string>()
   const releaseTexture = (url: string) => {
     const entry = textures.get(url)
     if (!entry) return
     entry.refs--
-    if (entry.refs === 0) { entry.texture.dispose(); textures.delete(url) }
+    if (entry.refs === 0) { textureBudgetUsed -= entry.bytes; entry.texture.dispose(); textures.delete(url) }
   }
-  const acquireTexture = (url: string): Texture => {
+  const acquireTexture = (url: string): Texture | null => {
     const entry = textures.get(url)
-    if (entry) { entry.refs++; return entry.texture }
+    if (entry) { entry.refs++; return entry.failed ? null : entry.texture }
     const texture = loader.load(url, (loaded) => {
+      if (disposed || textures.get(url)?.texture !== loaded) { loaded.dispose(); return }
       const image = loaded.image as { width?: number; height?: number } | undefined
+      const bytes = textureBytes(image?.width, image?.height)
+      if (!fitsTextureBudget(textureBudgetUsed + summonBytes, bytes)) { fallbackTexture(url); return }
+      const entry = textures.get(url)
+      if (!entry) return
+      entry.bytes = bytes
+      textureBudgetUsed += bytes
       const ratio = image?.width && image?.height ? image.width / image.height : 0.7
       for (const [uid, current] of unitUrls) if (current === url) {
         const mesh = unitMeshes.get(uid)
@@ -90,14 +120,10 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
       }
       invalidate()
     }, undefined, () => {
-      for (const [uid, current] of unitUrls) if (current === url) {
-        const mesh = unitMeshes.get(uid)
-        if (mesh) { mesh.material.map = null; mesh.geometry = unitGeometry; mesh.scale.set(1, 1, 1); mesh.material.needsUpdate = true }
-      }
-      invalidate()
+      if (!disposed && textures.get(url)?.texture === texture) fallbackTexture(url)
     })
     texture.colorSpace = 'srgb'
-    textures.set(url, { texture, refs: 1 })
+    textures.set(url, { texture, refs: 1, bytes: 0, failed: false })
     return texture
   }
   const unitMeshes = new Map<string, Mesh<BoxGeometry | PlaneGeometry, MeshStandardMaterial>>()
@@ -114,15 +140,21 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   scene.add(apparition)
   let summonUrl: string | null = null
   let summonTexture: Texture | null = null
+  let summonBytes = 0
   const updateSummon = (url: string | null) => {
     if (summonUrl === url) return
     summonUrl = url
     summonTexture?.dispose()
     summonTexture = null
+    summonBytes = 0
     apparition.material.map = null
     apparition.visible = false
     if (url) summonTexture = loader.load(url, (texture) => {
       if (disposed || summonUrl !== url || summonTexture !== texture) { texture.dispose(); return }
+      const image = texture.image as { width?: number; height?: number } | undefined
+      const bytes = textureBytes(image?.width, image?.height)
+      if (!fitsTextureBudget(textureBudgetUsed, bytes)) { texture.dispose(); summonTexture = null; return }
+      summonBytes = bytes
       texture.colorSpace = 'srgb'
       apparition.material.map = texture
       apparition.material.needsUpdate = true
@@ -131,11 +163,21 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
       if (summonUrl === url) { apparition.material.map = null; apparition.visible = false; invalidate() }
     })
   }
+  const shadowGeometry = new CircleGeometry(0.55, 12)
+  shadowGeometry.rotateX(-Math.PI / 2)
+  const shadowMaterial = new MeshBasicMaterial({ color: '#201521', transparent: true, opacity: 0.44, depthWrite: false })
+  // One instanced draw for up to nine actors.
+  const shadows = new InstancedMesh(shadowGeometry, shadowMaterial, 9)
+  shadows.count = 0
+  shadows.frustumCulled = false
+  scene.add(shadows)
+  const shadowMatrix = new Matrix4()
   const raycaster = new Raycaster()
   const pointer = new Vector2()
   let frame = 0
   let disposed = false
   let lost = false
+  let lossTimer: number | undefined
 
   let current: ScenePresentation | null = null
   let clock = idleShot()
@@ -203,7 +245,9 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     } else {
       for (const mesh of unitMeshes.values()) mesh.position.y = 0
     }
-    renderer.render(scene, camera)
+    try {
+      post.draw(renderer, scene, camera, activePostFlags(current?.effectsOn ?? false, current?.lowQuality ?? false, current?.reducedMotion ?? false, clock.kind === 'hero' || clock.kind === 'push-in'))
+    } catch { onFailure(); return }
     lastTime = clock.kind ? time : undefined
     if (clock.kind) invalidate()
   }
@@ -220,7 +264,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     camera.lookAt(0, pose.targetY, 0)
     camera.updateProjectionMatrix()
     for (const mesh of unitMeshes.values()) mesh.quaternion.copy(camera.quaternion)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, current?.lowQuality ? 1 : 2))
     renderer.setSize(width, height, false)
     invalidate()
   }
@@ -230,8 +274,15 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     lastTime = undefined
     if (frame) cancelAnimationFrame(frame)
     frame = 0
+    if (lossTimer !== undefined) window.clearTimeout(lossTimer)
+    lossTimer = window.setTimeout(onFailure, 2000)
   }
-  const onRestored = () => { lost = false; resize() }
+  const onRestored = () => {
+    if (lossTimer !== undefined) window.clearTimeout(lossTimer)
+    lossTimer = undefined
+    lost = false
+    resize()
+  }
   const onVisibility = () => { lastTime = undefined; if (!document.hidden) invalidate() }
   const onPointer = (event: PointerEvent) => {
     const rect = canvas.getBoundingClientRect()
@@ -241,13 +292,16 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     if (hit?.object.userData.targetable) onPick(hit.object.userData.uid as string)
   }
   const update = (presentation: ScenePresentation) => {
+    const tierChanged = current?.lowQuality !== presentation.lowQuality
     current = presentation
+    if (tierChanged) resize()
     const { arena, effectsOn, units, actorUid, targetUids } = presentation
     updateSummon(presentation.effectsOn && !presentation.reducedMotion && !presentation.lowQuality ? presentation.summonArt ?? null : null)
     setArena(arena)
     keyLight.intensity = effectsOn ? 1.4 : 0.7
     scene.fog = effectsOn ? new Fog(arena.fog.color, arena.fog.near, arena.fog.far) : null
     const seen = new Set<string>()
+    let shadowCount = 0
     for (const unit of units) {
       seen.add(unit.uid)
       let mesh = unitMeshes.get(unit.uid)
@@ -258,6 +312,10 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
       }
       const [x, y, z] = unitPosition(unit)
       mesh.position.set(x, y, z)
+      if (unit.alive && shadowCount < 9) {
+        shadowMatrix.makeTranslation(x, -1.24, z)
+        shadows.setMatrixAt(shadowCount++, shadowMatrix)
+      }
       mesh.quaternion.copy(camera.quaternion)
       const oldUrl = unitUrls.get(unit.uid)
       if (oldUrl !== unit.artUrl) {
@@ -265,7 +323,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
         if (unit.artUrl) {
           unitUrls.set(unit.uid, unit.artUrl)
           mesh.material.map = acquireTexture(unit.artUrl)
-          mesh.geometry = billboardGeometry
+          mesh.geometry = mesh.material.map ? billboardGeometry : unitGeometry
         } else {
           unitUrls.delete(unit.uid)
           mesh.material.map = null
@@ -275,16 +333,19 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
       }
       const image = mesh.material.map?.image as { width?: number; height?: number } | undefined
       const ratio = image?.width && image?.height ? image.width / image.height : 0.7
-      mesh.scale.set(unit.artUrl ? Math.min(1.7, Math.max(0.5, ratio * 1.25)) : 1, unit.artUrl ? 1.25 : 1, 1)
-      mesh.material.color.set(unit.artUrl ? '#ffffff' : unit.accent || '#aaa')
+      const hasArt = Boolean(mesh.material.map)
+      mesh.scale.set(hasArt ? Math.min(1.7, Math.max(0.5, ratio * 1.25)) : 1, hasArt ? 1.25 : 1, 1)
+      mesh.material.color.set(hasArt ? '#ffffff' : unit.accent || '#aaa')
       mesh.material.emissive.set(unit.uid === actorUid || targetUids.includes(unit.uid) ? '#444444' : '#000000')
       mesh.material.opacity = unit.alive ? 0.8 : 0.2
       mesh.material.transparent = true
-      mesh.material.alphaTest = unit.artUrl ? 0.08 : 0
+      mesh.material.alphaTest = hasArt ? 0.08 : 0
       mesh.material.side = DoubleSide
       mesh.rotation.z = unit.down ? -Math.PI / 3 : 0
       mesh.userData = { uid: unit.uid, targetable: unit.targetable, down: unit.down }
     }
+    shadows.count = shadowCount
+    shadows.instanceMatrix.needsUpdate = true
     for (const [uid, mesh] of unitMeshes) {
       if (seen.has(uid)) continue
       scene.remove(mesh)
@@ -306,6 +367,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
 
   return { update, dispose: () => {
     disposed = true
+    if (lossTimer !== undefined) window.clearTimeout(lossTimer)
     if (frame) cancelAnimationFrame(frame)
     observer.disconnect()
     canvas.removeEventListener('pointerup', onPointer)
@@ -324,6 +386,10 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     apparition.material.dispose()
     effectGeometry.dispose()
     effectMaterial.dispose()
+    shadowGeometry.dispose()
+    shadowMaterial.dispose()
+    shadows.dispose()
+    post.dispose()
     renderer.dispose()
     renderer.forceContextLoss()
   } }

@@ -6,8 +6,8 @@ describe('original arena catalogue', () => {
   it('has unique stage ids and conservative original prop budgets', () => {
     expect(new Set(ARENA_VARIANTS.map((arena) => arena.id)).size).toBe(ARENA_VARIANTS.length)
     for (const arena of ARENA_VARIANTS) {
-      // 12 base draws (ground, nine units, particles and apparition) plus box and edge per prop.
-      expect(12 + 2 * arena.props.length).toBeLessThanOrEqual(30)
+      // 14 base draws (ground, nine units, particles, apparition, instanced contact shadows and post) plus box and edge per prop.
+      expect(14 + 2 * arena.props.length).toBeLessThanOrEqual(30)
       expect(arena.fog.far).toBeGreaterThan(arena.fog.near)
       for (const prop of arena.props) {
         expect(Math.abs(prop.x)).toBeLessThanOrEqual(5)

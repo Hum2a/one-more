@@ -14,3 +14,5 @@ CI checks two keyless build chunks: initial JS at or below 200,000 gzip bytes an
 - Record device draw calls, triangles, texture memory, frame and input latency. Keep 2D as default until these pass.
 
 #56's quality-tier branch is open separately. Integrating its DPR/post budgets should follow that PR; this branch does not duplicate its detection logic.
+
+The post-stack and render-target allocation release on unmount. Explicit Low uses DPR 1, High/Auto retains cap 2; WebGL context loss has a two-second restoration window before keeping only the existing DOM arena. Runtime draw estimates include one additional high-tier screen pass and one instanced contact-shadow draw. Local final-stack gzip: initial 141,666 B and lazy controller 142,006 B, both below their existing limits. Browser binary is unavailable in the current cloud environment; hardware parity and measurements remain required before default rollout.
