@@ -1,3 +1,4 @@
+import { journalPrefs, recoverPrefs, settlePrefs, clearPendingPrefs } from '../lib/pendingPrefs'
 import { PERSONA_BY_ID } from '../game/data'
 import type { FusionRequest } from '../engine/fusion'
 import { observeAutoQuality, qualityFromQuery } from '../lib/quality'
@@ -178,6 +179,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (isFlagOn('multiplayer') && next.state.record !== previous.record && next.state.record && next.state.battle && ['won', 'lost', 'escaped'].includes(next.state.battle.phase)) {
       try { captureSoloReplay(localStorage, next.state.record, next.state.battle) } catch { /* offline storage unavailable */ }
     }
+    if (action.type === 'set-prefs') journalPrefs(action.prefs, next.state.prefs)
     stateRef.current = next.state
     setState(next.state)
     if (action.type === 'start-battle') clearAnim()
@@ -231,11 +233,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const legacy = typeof localStorage === 'undefined' ? null : localStorage
       const result = await loadGame(adapter, legacy)
       if (cancel) return
-      applyAudioSettings(result.document.settings.audio)
-      configureTelemetry({ optedIn: result.document.settings.telemetryOptIn })
-      dispatch({ type: 'hydrate', progress: result.document.progress, settings: result.document.settings, bestiary: result.document.bestiary })
+      const recoveredSettings = { ...result.document.settings, ...recoverPrefs(result.document.settings) }
+      const recovered = withLiveState(result.document, result.document.progress, recoveredSettings, result.document.bestiary)
+      applyAudioSettings(recovered.settings.audio)
+      configureTelemetry({ optedIn: recovered.settings.telemetryOptIn })
+      dispatch({ type: 'hydrate', progress: recovered.progress, settings: recovered.settings, bestiary: recovered.bestiary })
       recordEvent({ name: 'session_boot' })
-      setSaveDoc(result.document)
+      setSaveDoc(recovered)
       setSaveNotice(result.notice)
       setSaveReady(true)
     })()
@@ -266,7 +270,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
     const doc = saveDoc
-    writeChain.current = writeChain.current.then(() => writeSave(adapter, doc))
+    writeChain.current = writeChain.current.then(async () => { await writeSave(adapter, doc); settlePrefs(doc.settings) }).catch(() => { /* retain the preference journal for retry/reload */ })
   }, [saveReady, saveDoc])
 
   // `?perf=<seed>` starts one seeded quick battle for the headless harness.
@@ -442,6 +446,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     endTutorial: () => dispatch({ type: 'end-tutorial' }),
     resetSaveData: () => {
       const fresh = freshDocument()
+      clearPendingPrefs()
       applyAudioSettings(fresh.settings.audio)
       configureTelemetry({ optedIn: fresh.settings.telemetryOptIn })
       setSaveDoc(fresh)
@@ -543,6 +548,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     applySyncedSave: (document) => {
       if (!saveReady || ['battle', 'preview', 'hotseat', 'lobby', 'online', 'raid'].includes(stateRef.current.screen)) return false
       setAutosaveAt(0)
+      clearPendingPrefs()
       applyAudioSettings(document.settings.audio)
       configureTelemetry({ optedIn: document.settings.telemetryOptIn })
       setSaveDoc(document)
@@ -552,6 +558,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     importSaveText: (text) => {
       try {
         const imported = importSave(text)
+        clearPendingPrefs()
         applyAudioSettings(imported.settings.audio)
         configureTelemetry({ optedIn: imported.settings.telemetryOptIn })
         setSaveDoc(imported)
