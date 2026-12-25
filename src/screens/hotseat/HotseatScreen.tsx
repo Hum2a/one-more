@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   HOTSEAT_TURN_SECONDS,
   applyHotseatAction,
@@ -6,10 +6,32 @@ import {
   hashHotseatState,
   redactHotseatFor,
   type HotseatState,
+  type HotseatAction,
+  type ReplayRecord,
+  recordHotseatReplay,
+  verifyReplay,
+  appendToReplayLibrary,
+  decodeReplay,
 } from '../../multiplayer'
+import { ReplayViewer } from './ReplayViewer'
 
 const DEFAULT_P1 = ['joker', 'skull', 'panther', 'mona']
 const DEFAULT_P2 = ['fox', 'queen', 'noir', 'crow']
+const REPLAY_STORAGE_KEY = 'one-more:hotseat-replays'
+
+function loadReplays(): ReplayRecord[] {
+  try {
+    const raw = localStorage.getItem(REPLAY_STORAGE_KEY)
+    const parsed: unknown = raw ? JSON.parse(raw) : []
+    if (!Array.isArray(parsed)) return []
+    return parsed.flatMap((entry) => {
+      const decoded = decodeReplay(JSON.stringify(entry))
+      return decoded.ok && verifyReplay(decoded.replay).ok ? [decoded.replay] : []
+    })
+  } catch {
+    return []
+  }
+}
 
 export interface HotseatScreenProps {
   onExit: () => void
@@ -27,6 +49,36 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
     createHotseatMatch({ seed: initialSeed, p1Team: DEFAULT_P1, p2Team: DEFAULT_P2 }),
   )
   const [secondsLeft, setSecondsLeft] = useState(HOTSEAT_TURN_SECONDS)
+  const [replays, setReplays] = useState(loadReplays)
+  const [selectedReplay, setSelectedReplay] = useState<ReplayRecord | null>(null)
+  const actionsRef = useRef<HotseatAction[]>([])
+  const savedRef = useRef(false)
+  const stateRef = useRef(state)
+  stateRef.current = state
+
+  const takeAction = (action: HotseatAction) => {
+    const current = stateRef.current
+    const next = applyHotseatAction(current, action)
+    if (next === current) return
+    actionsRef.current.push(action)
+    stateRef.current = next
+    setState(next)
+  }
+
+  useEffect(() => {
+    if (state.winner === null || savedRef.current) return
+    savedRef.current = true
+    const replay = recordHotseatReplay(
+      { seed, p1Team: DEFAULT_P1, p2Team: DEFAULT_P2 },
+      actionsRef.current,
+    )
+    if (!verifyReplay(replay).ok) return
+    setReplays((previous) => {
+      const next = appendToReplayLibrary(previous, replay)
+      try { localStorage.setItem(REPLAY_STORAGE_KEY, JSON.stringify(next)) } catch { /* storage unavailable */ }
+      return next
+    })
+  }, [state.winner, seed])
 
   const view = redactHotseatFor(state, state.activePlayer)
   const actor = view.selfUnits.find((u) => u.hp > 0)
@@ -41,7 +93,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
-          setState((curr) => applyHotseatAction(curr, { type: 'timeout' }))
+          takeAction({ type: 'timeout' })
           return view.turnSeconds
         }
         return prev - 1
@@ -53,7 +105,11 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
   const startRematch = () => {
     const nextSeed = (seed + 1) >>> 0
     setSeed(nextSeed)
-    setState(createHotseatMatch({ seed: nextSeed, p1Team: DEFAULT_P1, p2Team: DEFAULT_P2 }))
+    actionsRef.current = []
+    savedRef.current = false
+    const next = createHotseatMatch({ seed: nextSeed, p1Team: DEFAULT_P1, p2Team: DEFAULT_P2 })
+    stateRef.current = next
+    setState(next)
   }
 
   return (
@@ -81,7 +137,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
         </div>
       </header>
 
-      {state.winner !== null ? (
+      {selectedReplay ? <ReplayViewer replay={selectedReplay} onClose={() => setSelectedReplay(null)} /> : state.winner !== null ? (
         <section
           aria-live="assertive"
           className="flex flex-col items-center gap-4 rounded-xl border border-white/20 bg-black/80 p-8 text-center"
@@ -94,6 +150,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
             Seed {view.replaySeed} · Hash {hashHotseatState(state)}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
+            {replays[0] && <button type="button" onClick={() => setSelectedReplay(replays[0]!)}>Watch replay</button>}
             <button
               type="button"
               onClick={startRematch}
@@ -122,7 +179,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
           <button
             type="button"
             autoFocus
-            onClick={() => setState((curr) => applyHotseatAction(curr, { type: 'ready' }))}
+            onClick={() => takeAction({ type: 'ready' })}
             className="min-h-11 rounded-md bg-white px-6 text-sm font-bold text-black transition-opacity hover:opacity-90"
           >
             {view.activePlayer.toUpperCase()} Ready
@@ -176,7 +233,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
               onClick={() =>
                 actor &&
                 firstTarget &&
-                setState((curr) => applyHotseatAction(curr, { type: 'attack', actorUid: actor.uid, targetUid: firstTarget.uid }))
+                takeAction({ type: 'attack', actorUid: actor.uid, targetUid: firstTarget.uid })
               }
               className="min-h-11 rounded-md bg-white px-5 text-sm font-bold text-black transition-opacity disabled:opacity-40"
             >
@@ -185,7 +242,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
             <button
               type="button"
               disabled={!actor}
-              onClick={() => actor && setState((curr) => applyHotseatAction(curr, { type: 'guard', actorUid: actor.uid }))}
+              onClick={() => actor && takeAction({ type: 'guard', actorUid: actor.uid })}
               className="min-h-11 rounded-md border border-white/30 px-5 text-sm font-semibold transition-colors hover:bg-white/10 disabled:opacity-40"
             >
               Guard
@@ -193,7 +250,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
             {view.canAllOut && (
               <button
                 type="button"
-                onClick={() => setState((curr) => applyHotseatAction(curr, { type: 'all-out' }))}
+                onClick={() => takeAction({ type: 'all-out' })}
                 className="min-h-11 rounded-md bg-red-600 px-5 text-sm font-bold text-white transition-colors hover:bg-red-500"
               >
                 All-Out Attack
@@ -201,7 +258,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
             )}
             <button
               type="button"
-              onClick={() => setState((curr) => applyHotseatAction(curr, { type: 'forfeit' }))}
+              onClick={() => takeAction({ type: 'forfeit' })}
               className="min-h-11 rounded-md border border-red-400/50 px-5 text-sm font-semibold text-red-200 transition-colors hover:bg-red-500/20"
             >
               Forfeit
@@ -209,6 +266,12 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
           </div>
         </section>
       )}
+      {replays.length > 0 && !selectedReplay && <section aria-label="Local replays">
+        <h2>Local replays</h2>
+        {replays.map((replay, index) => <button key={`${replay.recordedAtMs}-${index}`} type="button" onClick={() => setSelectedReplay(replay)}>
+          Match {index + 1} · {replay.winner ?? 'unfinished'} · {replay.actions.length} actions
+        </button>)}
+      </section>}
     </main>
   )
 }
