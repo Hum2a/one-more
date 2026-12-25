@@ -49,6 +49,7 @@ export interface SaveProgress {
   personaXp: Record<string, PersonaProgress>
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
+  seenPersonas: string[]
   recruited: BattleState['recruited']
 }
 
@@ -156,6 +157,7 @@ export function defaultProgress(): SaveProgress {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    seenPersonas: [],
     recruited: [],
   }
 }
@@ -183,6 +185,7 @@ function cloneProgress(progress: SaveProgress): SaveProgress {
     personaXp: structuredClone(progress.personaXp ?? {}),
     thiefXp: structuredClone(progress.thiefXp ?? {}),
     compendium: [...progress.compendium],
+    seenPersonas: [...progress.seenPersonas],
     recruited: structuredClone(progress.recruited),
   }
 }
@@ -204,6 +207,7 @@ export function normalizeProgress(value: unknown): SaveProgress {
     personaXp: normalizePersonaXp(raw.personaXp),
     thiefXp: normalizeThiefXp(raw.thiefXp),
     compendium: normalizeCompendium(raw.compendium),
+    seenPersonas: normalizeCompendium(raw.seenPersonas),
     recruited: normalizeRecruited(raw.recruited),
   }
 }
@@ -218,7 +222,7 @@ function normalizeRecruited(value: unknown): BattleState['recruited'] {
     if (!shadow || seen.has(shadow.id) || typeof card.skillId !== 'string' || !shadow.skills.includes(card.skillId)) return []
     seen.add(shadow.id)
     return [{ shadowId: shadow.id, shadowName: shadow.name, skillId: card.skillId, ownerDefId: 'joker' }]
-  })
+  }).slice(0, 7)
 }
 
 function normalizePersonaXp(value: unknown): Record<string, PersonaProgress> {
@@ -398,8 +402,9 @@ function legacyChecksumBody(raw: Loose, version: number) {
   }
   if (version === 5) {
     const withoutRecruited = (value: SaveProgress) => {
-      const { recruited: _recruited, ...rest } = value
+      const { recruited: _recruited, seenPersonas: _seenPersonas, ...rest } = value
       void _recruited
+      void _seenPersonas
       return rest
     }
     return {

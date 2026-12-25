@@ -30,6 +30,7 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    seenPersonas: [],
     recruited: [],
     negotiateTargetUid: null,
     shareNote: '',
@@ -50,10 +51,17 @@ describe('session reducer', () => {
     const owned = session({ compendium: ['slime'] })
     const recalled = sessionReducer(owned, { type: 'recall-persona', shadowId: 'slime' }).state
     expect(recalled.recruited.map((card) => card.shadowId)).toEqual(['slime'])
-    expect(recalled.wallet.yen).toBe(3600)
+    expect(recalled.wallet.yen).toBe(3800)
     expect(sessionReducer(recalled, { type: 'recall-persona', shadowId: 'slime' }).state).toBe(recalled)
     expect(sessionReducer(owned, { type: 'recall-persona', shadowId: 'jack-frost' }).state).toBe(owned)
     expect(sessionReducer(session({ ...owned, wallet: normalizeWallet({ yen: 0 }) }), { type: 'recall-persona', shadowId: 'slime' }).state.wallet.yen).toBe(0)
+  })
+  it('records encountered Persona species and carries recalled stock into battle', () => {
+    const owned = session({ compendium: ['slime'], seenPersonas: [] })
+    const recalled = sessionReducer(owned, { type: 'recall-persona', shadowId: 'slime' }).state
+    const started = sessionReducer(recalled, { type: 'start-battle', seed: 42, mode: 'quick', wave: 1 }).state
+    expect(started.battle?.party[0].personaStock?.some((persona) => persona.id === 'slime')).toBe(true)
+    expect(started.seenPersonas).toContain(started.battle?.enemies[0].defId)
   })
   it('caps the party at four thieves', () => {
     const full = session()
@@ -76,6 +84,7 @@ describe('session reducer', () => {
         personaXp: {},
         thiefXp: {},
         compendium: [],
+        seenPersonas: [],
         recruited: [],
       },
       settings: { ...defaultSettings(), theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings(), telemetryOptIn: true },

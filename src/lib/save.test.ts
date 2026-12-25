@@ -166,13 +166,15 @@ describe('save format', () => {
 
   it('migrates schema 5 stock and preserves recalled cards after export', () => {
     const current = freshDocument()
-    const { recruited: _recruited, ...oldProgress } = current.progress
+    const { recruited: _recruited, seenPersonas: _seenPersonas, ...oldProgress } = current.progress
     void _recruited
+    void _seenPersonas
     const body = { schemaVersion: 5, settings: current.settings, progress: oldProgress, slots: current.slots, autosave: current.autosave, bestiary: current.bestiary }
     const migrated = importSave(JSON.stringify({ ...body, checksum: fnv1a(canonicalize(body)) }))
     expect(migrated.progress.recruited).toEqual([])
-    const withStock = withLiveState(migrated, { ...migrated.progress, compendium: ['slime'], recruited: [{ shadowId: 'slime', shadowName: 'Slime', skillId: 'lunge', ownerDefId: 'joker' }] }, migrated.settings)
+    const withStock = withLiveState(migrated, { ...migrated.progress, compendium: ['slime'], seenPersonas: ['slime', 'celestine'], recruited: [{ shadowId: 'slime', shadowName: 'Slime', skillId: 'lunge', ownerDefId: 'joker' }] }, migrated.settings)
     expect(importSave(exportSave(withStock)).progress.recruited[0].shadowId).toBe('slime')
+    expect(importSave(exportSave(withStock)).progress.seenPersonas).toEqual(['slime', 'celestine'])
   })
 
   it('migrates a schema 2 document and defaults telemetry off', () => {

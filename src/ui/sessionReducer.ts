@@ -49,6 +49,7 @@ export interface SessionState {
   personaXp: Record<string, PersonaProgress>
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
+  seenPersonas: string[]
   recruited: BattleState['recruited']
   negotiateTargetUid: string | null
   shareNote: string
@@ -145,6 +146,7 @@ export function initialSession(): SessionState {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    seenPersonas: [],
     recruited: [],
     negotiateTargetUid: null,
     shareNote: '',
@@ -291,7 +293,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'set-pending':
       return { state: { ...state, pending: action.pending, confirm: null }, events: [] }
     case 'go-back': {
-      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary')) {
+      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary' || state.screen === 'compendium')) {
         return { state: { ...state, screen: 'home' }, events: [] }
       }
       return { state: withMachine(state, popMenu(machineOf(state))), events: [] }
@@ -365,6 +367,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         state: {
           ...state,
           battle: seeded,
+          seenPersonas: [...new Set([...state.seenPersonas, ...seeded.enemies.map((enemy) => enemy.defId)])],
           record: startRecord(setup, seeded),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: action.wave,
@@ -394,6 +397,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           mode: 'quick',
           difficulty: 'easy',
           battle,
+          seenPersonas: [...new Set([...state.seenPersonas, ...battle.enemies.map((enemy) => enemy.defId)])],
           record: startRecord(setup, battle),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: 1,
@@ -421,6 +425,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           difficulty: 'normal',
           muted: true,
           battle,
+          seenPersonas: [...new Set([...state.seenPersonas, ...battle.enemies.map((enemy) => enemy.defId)])],
           record: startRecord(setup, battle),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: 1,
@@ -442,6 +447,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           personaXp: result.state.battle.personaXp,
           thiefXp: result.state.battle.thiefXp,
           compendium: result.state.battle.compendium,
+          seenPersonas: [...new Set([...result.state.seenPersonas, ...result.state.battle.enemies.map((enemy) => enemy.defId)])],
           recruited: result.state.battle.recruited,
         },
         events: result.events,
@@ -451,7 +457,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       if (!state.battle || state.battle.phase !== 'enemy') return { state, events: [] }
       const { state: battle, events } = performEnemyTurn(state.battle)
       const record = state.record ? recordStep(state.record, { kind: 'enemy-turn' }, events, state.battle.round) : null
-      return { state: afterEvents({ ...state, battle, record, personaXp: battle.personaXp, thiefXp: battle.thiefXp, compendium: battle.compendium, recruited: battle.recruited }, events), events }
+      return { state: afterEvents({ ...state, battle, record, personaXp: battle.personaXp, thiefXp: battle.thiefXp, compendium: battle.compendium, seenPersonas: [...new Set([...state.seenPersonas, ...battle.enemies.map((enemy) => enemy.defId)])], recruited: battle.recruited }, events), events }
     }
     case 'hydrate': {
       const settings = action.settings
@@ -467,6 +473,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           personaXp: action.progress.personaXp ?? {},
           thiefXp: action.progress.thiefXp ?? {},
           compendium: action.progress.compendium ?? [],
+          seenPersonas: action.progress.seenPersonas ?? [],
           recruited: action.progress.recruited ?? [],
           theme: settings.theme,
           muted: settings.muted,

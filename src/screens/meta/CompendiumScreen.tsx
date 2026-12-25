@@ -7,11 +7,11 @@ import { resolvePersonaArt } from '../../lib/p5Art'
 import { useSession } from '../../ui/SessionProvider'
 
 export function CompendiumScreen() {
-  const { theme, setScreen, compendium, recruited, wallet, recallPersona } = useSession()
+  const { theme, setScreen, compendium, seenPersonas, recruited, wallet, recallPersona } = useSession()
   const [filter, setFilter] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [ownedOnly, setOwnedOnly] = useState(false)
-  const stock = recruited.map((card) => card.shadowId)
+  const stock = ['arsene', ...recruited.filter((card) => card.ownerDefId === 'joker').map((card) => card.shadowId)]
   const completion = compendiumCompletion(compendium)
   const query = filter.trim().toLocaleLowerCase()
   const entries = COMPENDIUM_IDS.map((id) => compendiumEntry(id, compendium, stock)).filter((entry) => entry !== null)
@@ -36,13 +36,13 @@ export function CompendiumScreen() {
       <section className="codex-list" aria-label="Persona entries">
         {entries.length === 0 && <p className="save-note">No matching entries.</p>}
         {entries.map(({ persona, owned, inStock }) => <button key={persona.id} type="button" className="codex-card compendium-choice" aria-pressed={selected === persona.id} onClick={() => setSelected(persona.id)}>
-          <strong>{owned ? persona.name : '???'}</strong><span>{owned ? persona.role : 'Unregistered'} · {inStock ? 'In stock' : 'Stored'}</span>
+          <strong>{owned || seenPersonas.includes(persona.id) ? persona.name : '???'}</strong><span>{owned ? persona.role : seenPersonas.includes(persona.id) ? 'Seen' : 'Unregistered'} · {inStock ? 'In stock' : owned ? 'Stored' : 'Not owned'}</span>
         </button>)}
       </section>
       <section className="codex-card compendium-detail" aria-label="Persona details">
         {!detail && <p>Select an entry to inspect it.</p>}
         {detail && <>
-          <h2>{detail.owned ? detail.persona.name : 'Unknown Persona'}</h2>
+          <h2>{detail.owned || seenPersonas.includes(detail.persona.id) ? detail.persona.name : 'Unknown Persona'}</h2>
           {detail.owned && <>
             <P5ArtImage src={resolvePersonaArt(detail.persona.name)} alt={detail.persona.name} className="compendium-art" />
             <p>{detail.persona.role} · {detail.source}</p>

@@ -28,7 +28,7 @@ function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combata
   const owner = state.party.find((member) => member.defId === 'joker' && member.hp > 0) ?? actor
   const candidates = target.skills.filter((skillId) => !owner.skills.includes(skillId) && SKILLS[skillId]?.kind !== 'charge')
   const joker = state.party.find((member) => member.defId === 'joker')
-  if (joker?.personaStock && !joker.personaStock.some((persona) => persona.id === target.defId) && !state.recruited.some((card) => card.shadowId === target.defId)) {
+  if (joker?.personaStock && joker.personaStock.length < 8 && !joker.personaStock.some((persona) => persona.id === target.defId) && !state.recruited.some((card) => card.shadowId === target.defId)) {
     const skillId = candidates[0] ?? target.skills[0]
     joker.personaStock.push(personaFromShadow(UNIT_BY_ID[target.defId]))
     state.recruited.push({ shadowId: target.defId, shadowName: target.name, skillId, ownerDefId: 'joker' })

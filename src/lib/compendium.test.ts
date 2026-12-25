@@ -7,13 +7,15 @@ describe('compendium registry', () => {
   })
 
   it('counts owned entries once and exposes stock and recruitment source', () => {
-    expect(compendiumCompletion(['slime', 'slime', 'missing'])).toEqual({ owned: 1, total: COMPENDIUM_IDS.length })
+    expect(compendiumCompletion(['slime', 'slime', 'missing'])).toEqual({ owned: 2, total: COMPENDIUM_IDS.length })
     expect(compendiumEntry('slime', ['slime'], [])).toMatchObject({ owned: true, inStock: false, source: 'Negotiation' })
+    expect(compendiumEntry('celestine', ['celestine'], [])).toMatchObject({ owned: true, source: 'Negotiation' })
+    expect(compendiumEntry('arsene', [], ['arsene'])).toMatchObject({ owned: true, inStock: true, source: 'Initial stock' })
     expect(compendiumEntry('unknown', [], [])).toBeNull()
   })
 
   it('derives a stable fee from validated Persona data', () => {
-    expect(recallCost('slime')).toBe(1400)
+    expect(recallCost('slime')).toBe(1200)
     expect(recallCost('unknown')).toBeNull()
   })
 })

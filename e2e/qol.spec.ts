@@ -26,6 +26,20 @@ test('settings, codex and bestiary open from home', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'BESTIARY' })).toBeVisible()
 })
 
+test('compendium filters entries and keeps unowned art hidden', async ({ page }) => {
+  await gotoHome(page)
+  await page.getByRole('button', { name: 'Compendium' }).click()
+  await expect(page.getByRole('heading', { name: 'COMPENDIUM' })).toBeVisible()
+  await page.getByRole('searchbox', { name: /Filter by name/ }).fill('slime')
+  await expect(page.getByLabel('Persona entries').getByRole('button')).toHaveCount(1)
+  await page.getByLabel('Persona entries').getByRole('button').click()
+  await expect(page.getByLabel('Persona details').locator('img')).toHaveCount(0)
+  await page.getByRole('checkbox', { name: 'Owned only' }).check()
+  await expect(page.getByText('No matching entries.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { name: /ONE/ })).toBeVisible()
+})
+
 test('skill targeting backs out to the Persona list', async ({ page }) => {
   await gotoHome(page)
   await page.locator('.start-button').click()
