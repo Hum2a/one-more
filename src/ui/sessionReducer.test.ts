@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBattle, normalizeWallet } from '../engine'
+import { SHADOW_BY_ID } from '../game/data'
 import { defaultAudioSettings } from '../lib/audioSettings'
 import { emptyBestiary } from '../lib/bestiary'
 import { TUTORIAL_ENEMIES, TUTORIAL_SEED } from '../lib/codex'
@@ -30,6 +31,8 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    seenPersonas: [],
+    recruited: [],
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: 'x',
@@ -45,6 +48,46 @@ function session(partial: Partial<SessionState> = {}): SessionState {
 }
 
 describe('session reducer', () => {
+  it('recalls only owned entries when there is room and enough yen', () => {
+    const owned = session({ compendium: ['slime'] })
+    const recalled = sessionReducer(owned, { type: 'recall-persona', shadowId: 'slime' }).state
+    expect(recalled.recruited.map((card) => card.shadowId)).toEqual(['slime'])
+    expect(recalled.wallet.yen).toBe(3800)
+    expect(sessionReducer(recalled, { type: 'recall-persona', shadowId: 'slime' }).state).toBe(recalled)
+    expect(sessionReducer(owned, { type: 'recall-persona', shadowId: 'jack-frost' }).state).toBe(owned)
+    expect(sessionReducer(session({ ...owned, wallet: normalizeWallet({ yen: 0 }) }), { type: 'recall-persona', shadowId: 'slime' }).state.wallet.yen).toBe(0)
+  })
+  it('counts Arsene towards the eight-slot limit, not cards lent to other thieves', () => {
+    const ids = ['slime', 'jack-frost', 'mothman', 'diego', 'black-frost', 'lucy', 'cendrillon']
+    const recruited = ids.map((id) => ({ shadowId: id, shadowName: SHADOW_BY_ID[id].name, skillId: SHADOW_BY_ID[id].skills[0], ownerDefId: 'joker' }))
+    const full = session({ compendium: ['quetzalcoatl'], recruited, wallet: normalizeWallet({ yen: 99999 }) })
+    expect(sessionReducer(full, { type: 'recall-persona', shadowId: 'quetzalcoatl' }).state).toBe(full)
+    const withLentCard = session({ ...full, recruited: recruited.map((card, index) => index === 0 ? { ...card, ownerDefId: 'skull' } : card) })
+    const recalled = sessionReducer(withLentCard, { type: 'recall-persona', shadowId: 'quetzalcoatl' }).state
+    expect(recalled.recruited.filter((card) => card.ownerDefId === 'joker')).toHaveLength(7)
+    expect(recalled.recruited.find((card) => card.shadowId === 'slime')?.ownerDefId).toBe('skull')
+  })
+  it('records encountered Persona species and carries recalled stock into battle', () => {
+    const owned = session({ compendium: ['slime'], seenPersonas: [] })
+    const recalled = sessionReducer(owned, { type: 'recall-persona', shadowId: 'slime' }).state
+    const started = sessionReducer(recalled, { type: 'start-battle', seed: 42, mode: 'quick', wave: 1 }).state
+    expect(started.battle?.party[0].personaStock?.some((persona) => persona.id === 'slime')).toBe(true)
+    expect(started.seenPersonas).toContain(started.battle?.enemies[0].defId)
+  })
+  it('fuses only from the Velvet Room and persists the preview skill list into the next fight', () => {
+    const ids = ['slime', 'jack-frost']
+    const recruited = ids.map((id) => ({ shadowId: id, shadowName: SHADOW_BY_ID[id].name, skillId: SHADOW_BY_ID[id].skills[0], ownerDefId: 'joker' }))
+    const state = session({ screen: 'compendium', recruited, compendium: ids, thiefXp: { joker: { id: 'joker', level: 99, xp: 0 } } })
+    const action = { type: 'fuse-personas' as const, request: { first: 'slime', second: 'jack-frost', inherit: [] } }
+    expect(sessionReducer({ ...state, screen: 'battle' }, action).state.recruited).toEqual(recruited)
+    const fused = sessionReducer(state, action).state
+    expect(fused.recruited.map((card) => card.shadowId)).toEqual(['black-frost'])
+    const started = sessionReducer(fused, { type: 'start-battle', seed: 42, mode: 'quick', wave: 1 }).state
+    expect(started.battle?.party.find((member) => member.defId === 'joker')?.personaStock?.find((persona) => persona.id === 'black-frost')?.skills).toEqual(fused.personaXp['black-frost'].skills)
+    const retired = sessionReducer(fused, { type: 'retire-persona', id: 'black-frost' }).state
+    expect(retired.recruited).toHaveLength(0)
+    expect(retired.compendium).toContain('black-frost')
+  })
   it('caps the party at four thieves', () => {
     const full = session()
     expect(sessionReducer(full, { type: 'toggle-team', id: 'fox' }).state.team).toEqual(full.team)
@@ -66,6 +109,8 @@ describe('session reducer', () => {
         personaXp: {},
         thiefXp: {},
         compendium: [],
+        seenPersonas: [],
+        recruited: [],
       },
       settings: { ...defaultSettings(), theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings(), telemetryOptIn: true },
     }).state
@@ -338,4 +383,14 @@ it('awards Palace encounter bond XP once, persists the next battle ranks and ran
   expect(sessionReducer(after,{type:'palace-complete'}).state.bonds).toEqual(after.bonds)
   const next=sessionReducer(after,{type:'start-battle',seed:42,mode:'quick',wave:1}).state
   expect(next.battle?.bondRanks?.joker).toBe(1)
+})
+
+it('allows the max bond rank extra stock slot in the Compendium and carries it into a new battle', () => {
+  const ids=['slime','jack-frost','mothman','diego','black-frost','lucy','cendrillon']
+  const recruited=ids.map(id=>({shadowId:id,shadowName:SHADOW_BY_ID[id].name,skillId:SHADOW_BY_ID[id].skills[0],ownerDefId:'joker'}))
+  const state=session({screen:'compendium',compendium:[...ids,'quetzalcoatl'],recruited,bonds:{joker:880},wallet:normalizeWallet({yen:99999})})
+  const recalled=sessionReducer(state,{type:'recall-persona',shadowId:'quetzalcoatl'}).state
+  expect(recalled.recruited).toHaveLength(8)
+  const started=sessionReducer(recalled,{type:'start-battle',seed:42,mode:'quick',wave:1}).state
+  expect(started.battle?.party[0].personaStock).toHaveLength(9)
 })

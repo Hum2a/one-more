@@ -5,6 +5,7 @@ import { PreviewScreen } from './screens/battle/PreviewScreen'
 import { SettingsScreen } from './screens/meta/SettingsScreen'
 import { CodexScreen } from './screens/meta/CodexScreen'
 import { BestiaryScreen } from './screens/meta/BestiaryScreen'
+import { CompendiumScreen } from './screens/meta/CompendiumScreen'
 import { KeyboardProvider } from './lib/useKeyboard'
 import { SessionProvider, useSession } from './ui/SessionProvider'
 
@@ -16,6 +17,7 @@ function AppShell() {
   if (screen === 'codex') return <CodexScreen />
   if (screen === 'palace') return <PalaceScreen />
   if (screen === 'bestiary') return <BestiaryScreen />
+  if (screen === 'compendium') return <CompendiumScreen />
   return <BattleScreen />
 }
 

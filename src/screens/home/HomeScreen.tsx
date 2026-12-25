@@ -33,6 +33,7 @@ export function HomeScreen() {
           <button type="button" className="ghost-btn" onClick={() => setScreen('codex')}>Codex</button>
           <button type="button" className="ghost-btn" onClick={() => setScreen('bestiary')}>Bestiary</button>
           <button type="button" className="ghost-btn" onClick={openPalace}>Palace campaign</button>
+          <button type="button" className="ghost-btn" onClick={() => setScreen('compendium')}>Compendium</button>
           <button type="button" className="ghost-btn" onClick={() => startTutorial()}>{prefs.tutorialDone ? 'Guided battle' : 'First battle'}</button>
         </nav>
         <InstallButton />
@@ -108,7 +109,7 @@ export function HomeScreen() {
         </div>
       </section>
 
-      <button type="button" className="start-button" data-kbd-primary disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, [], true)}>
+      <button type="button" className="start-button" data-kbd-primary disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, undefined, true)}>
         {team.length === 4 ? <>Take Your Time — Fight!<KeyHint>Enter</KeyHint></> : `Pick ${4 - team.length} more`}
       </button>
 

@@ -1,3 +1,4 @@
+import { PERSONA_STOCK_LIMIT } from '../game/compendium-data'
 import { PARTY_BY_ID } from '../game/data'
 import { BOND_PERKS, BOND_TEXT, BOND_THRESHOLDS, BOND_XP } from '../game/bond-data'
 
@@ -58,4 +59,4 @@ export function normalizeBondRanks(value: unknown): Record<string, number> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   return Object.fromEntries(Object.entries(value).flatMap(([id, rank]) => Object.hasOwn(PARTY_BY_ID, id) && typeof rank === 'number' && Number.isFinite(rank) && rank >= 1 ? [[id, Math.min(10, Math.floor(rank))]] : []))
 }
-export function wildcardSlots(rank: number): number { return 8 + perkValues(rank).extraWildcardSlots }
+export function wildcardSlots(rank: number): number { return PERSONA_STOCK_LIMIT + perkValues(rank).extraWildcardSlots }

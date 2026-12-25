@@ -37,7 +37,7 @@ function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combata
     pushLog(state, events, { kind: 'negotiate', text: `${target.name} joins Joker's Persona stock! Switch to it from the Persona menu.`, targetUid: target.uid })
     return
   }
-  if (candidates.length && !state.recruited.some((card) => card.shadowId === target.defId)) {
+  if (owner.defId !== 'joker' && candidates.length && !state.recruited.some((card) => card.shadowId === target.defId)) {
     const skillId = candidates[Math.floor(rng(state) * candidates.length)]
     owner.skills.push(skillId)
     owner.bonusSkills.push(skillId)
@@ -48,7 +48,7 @@ function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combata
   }
   const yen = demandYen(state, target)
   state.stats.yenEarned += yen
-  pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power, so it leaves ¥${formatYen(yen)} instead.`, targetUid: target.uid, amount: yen })
+  pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power or the stock is full, so it leaves ¥${formatYen(yen)} instead.`, targetUid: target.uid, amount: yen })
 }
 
 export function applyAction(input: BattleState, action: Action): { state: BattleState; events: BattleEvent[] } {

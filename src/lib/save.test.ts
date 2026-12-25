@@ -1,10 +1,12 @@
+import { SHADOW_BY_ID } from "../game/data"
+import { startPalace } from "../modes/palaceSession"
 import { describe, expect, it } from 'vitest'
 import { defaultAudioSettings } from './audioSettings'
 import { defaultPrefs, normalizePrefs } from './prefs'
 import {
   LEGACY_MUTED_KEY, LEGACY_THEME_KEY, LEGACY_WALLET_KEY, SAVE_BACKUP_KEY, SAVE_KEY, SAVE_SCHEMA_VERSION,
-  freshDocument, canonicalize, clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave, normalizeProgress,
-  loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
+  canonicalize, clearSlot, createLocalStorageAdapter, createMemoryAdapter, exportSave, fnv1a, fromLegacy, importSave, normalizeProgress,
+  freshDocument, loadGame, openSaveAdapter, stampAutosave, withLiveState, writeSave, writeSlot,
 } from './save'
 
 /**
@@ -164,6 +166,21 @@ describe('save format', () => {
     expect(() => importSave('{"schemaVersion":1,"checksum":"00000000"}')).toThrow(/checksum/)
   })
 
+  it('migrates schema 5 stock and preserves recalled cards after export', () => {
+    const current = freshDocument()
+    const { recruited: _recruited, seenPersonas: _seenPersonas, ...oldProgress } = current.progress
+    void _recruited
+    void _seenPersonas
+    const body = { schemaVersion: 5, settings: current.settings, progress: oldProgress, slots: current.slots, autosave: current.autosave, bestiary: current.bestiary }
+    const migrated = importSave(JSON.stringify({ ...body, checksum: fnv1a(canonicalize(body)) }))
+    expect(migrated.progress.recruited).toEqual([])
+    const withStock = withLiveState(migrated, { ...migrated.progress, compendium: ['slime'], seenPersonas: ['slime', 'celestine'], recruited: [{ shadowId: 'slime', shadowName: 'Slime', skillId: 'lunge', ownerDefId: 'joker' }] }, migrated.settings)
+    expect(importSave(exportSave(withStock)).progress.recruited[0].shadowId).toBe('slime')
+    expect(importSave(exportSave(withStock)).progress.seenPersonas).toEqual(['slime', 'celestine'])
+    const lent = withLiveState(migrated, { ...withStock.progress, recruited: [{ ...withStock.progress.recruited[0], ownerDefId: 'skull' }] }, migrated.settings)
+    expect(importSave(exportSave(lent)).progress.recruited[0].ownerDefId).toBe('skull')
+  })
+
   it('migrates a schema 2 document and defaults telemetry off', () => {
     const body = {
       schemaVersion: 2,
@@ -203,4 +220,28 @@ it('roundtrips bond XP through live progress and a save slot', () => {
   expect(document.progress.bonds).toEqual({joker:220,mona:30})
   expect(document.slots[0]?.progress.bonds).toEqual(document.progress.bonds)
   expect(importSave(exportSave(fresh)).progress.bonds).toBeUndefined()
+})
+
+it('preserves the rank-ten ninth Persona slot across export, import and slots', () => {
+  const ids=['slime','jack-frost','mothman','diego','black-frost','lucy','cendrillon','quetzalcoatl']
+  const base=freshDocument()
+  const cards=ids.map(id=>({ shadowId:id, shadowName:SHADOW_BY_ID[id].name, skillId:SHADOW_BY_ID[id].skills[0], ownerDefId:'joker' }))
+  const ranked=withLiveState(base,{...base.progress,bonds:{joker:880},recruited:cards,compendium:ids},base.settings)
+  const roundtrip=importSave(exportSave(writeSlot(ranked,0,55)))
+  expect(roundtrip.progress.recruited).toHaveLength(8)
+  expect(roundtrip.slots[0]?.progress.recruited).toHaveLength(8)
+  expect(normalizeProgress({...ranked.progress,bonds:{joker:700}}).recruited).toHaveLength(7)
+})
+
+it('migrates an actual schema-five bond/campaign save without changing old optional fields or slots', () => {
+  const current=freshDocument()
+  const {recruited:_cards,seenPersonas:_seen,...v5}=current.progress
+  void _cards;void _seen
+  const progress={...v5,bonds:{joker:220},palace:startPalace(42,v5.team,'normal')}
+  const body={schemaVersion:5,settings:current.settings,progress,slots:[{savedAt:123,progress},null,null],autosave:null,bestiary:current.bestiary}
+  const migrated=importSave(JSON.stringify({...body,checksum:fnv1a(canonicalize(body))}))
+  expect(migrated.progress.bonds).toEqual(progress.bonds)
+  expect(migrated.progress.palace?.run.seed).toBe(42)
+  expect(migrated.slots[0]?.progress.bonds).toEqual(progress.bonds)
+  expect(migrated.progress.recruited).toEqual([])
 })

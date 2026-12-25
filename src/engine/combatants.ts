@@ -27,7 +27,7 @@ export function makeCombatant(
     gunPower: def.gunPower ?? 52, discovered: {}, bonusSkills: [],
     level: thiefLevel, xp: opts.thiefXp?.xp ?? 0,
     ...(def.id === 'joker' ? {
-      personaStock: structuredClone(JOKER_PERSONAS), activePersonaId: 'arsene',
+      personaStock: structuredClone(JOKER_PERSONAS.filter((persona) => persona.id === 'arsene')), activePersonaId: 'arsene',
       personaAccent: JOKER_PERSONAS[0].accent, personaGlyph: JOKER_PERSONAS[0].glyph,
     } : {}),
   }

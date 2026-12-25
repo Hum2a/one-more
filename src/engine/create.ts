@@ -30,9 +30,9 @@ export function createBattle(opts: CreateOptions): BattleState {
     const owner = party.find((member) => member.defId === card.ownerDefId) ?? party[0]
     const joker = party.find((member) => member.defId === 'joker')
     const shadow = UNIT_BY_ID[card.shadowId]
-    if (joker?.personaStock && shadow && joker.personaStock.length < wildcardSlots(bondRanks.joker ?? 0) && !joker.personaStock.some((persona) => persona.id === shadow.id)) {
+    if (card.ownerDefId === 'joker' && joker?.personaStock && shadow && !shadow.boss && joker.personaStock.length < wildcardSlots(bondRanks.joker ?? 0) && !joker.personaStock.some((persona) => persona.id === shadow.id)) {
       joker.personaStock.push(personaFromShadow(shadow))
-    } else if (owner && !owner.skills.includes(card.skillId)) {
+    } else if (card.ownerDefId !== 'joker' && owner && !owner.skills.includes(card.skillId)) {
       owner.skills.push(card.skillId)
       owner.bonusSkills.push(card.skillId)
     }
