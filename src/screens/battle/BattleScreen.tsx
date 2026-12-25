@@ -17,6 +17,7 @@ import { AutoControls, AutoHud } from './AutoControls'
 import { CommandMenu } from './CommandMenu'
 import { isTargetable } from './targeting'
 import type { ScenePresentation } from '../../scene3d/presentation'
+import { canUseScene3D } from '../../scene3d/capabilities'
 import { ResultsPanel } from '../results/ResultsPanel'
 import { TipToast, TutorialCoach } from '../meta/TutorialCoach'
 
@@ -186,7 +187,7 @@ export function BattleScreen() {
           return <p key={enemy.uid} className="boss-note">{script.telegraph.text}</p>
         })}
         <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${juice.shake || (anim && ['weak', 'crit'].includes(anim.impact ?? anim.kind)) ? 'shake' : ''} ${juice.hitStop ? 'hit-stop' : ''} ${juice.flash ? 'flash' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
-          {rendererName() === '3d' && <Suspense fallback={null}><BattleScene3D presentation={presentation} onPick={(uid) => {
+          {rendererName() === '3d' && canUseScene3D() && <Suspense fallback={null}><BattleScene3D presentation={presentation} onPick={(uid) => {
             const unit = [...battle.enemies, ...battle.party].find((candidate) => candidate.uid === uid)
             if (unit) unitClick(unit)
           }} /></Suspense>}
