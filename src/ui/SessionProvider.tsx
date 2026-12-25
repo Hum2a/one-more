@@ -73,6 +73,10 @@ interface SessionApi extends SessionState {
   closeInspect: () => void
   setNegotiateTargetUid: (uid: string) => void
   setShareNote: (note: string) => void
+  setProfileTitle: (title?: import('../lib/achievements').AchievementId) => void
+  setProfileAccent: (accent?: 'violet') => void
+  setProfileBackdrop: (backdrop?: 'title') => void
+  dismissAchievements: () => void
   setScreen: (screen: SessionState['screen']) => void
   setPrefs: (prefs: Partial<GamePrefs>) => void
   forgetSpecies: (defId: string) => void
@@ -123,6 +127,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (next.events.length) showEvents(next.events)
   }, [showEvents, clearAnim])
 
+  useEffect(() => {
+    if (!saveReady) return
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') dispatch({ type: 'profile-time', seconds: 15 })
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [saveReady, dispatch])
+  useEffect(() => { document.documentElement.dataset.profileAccent = state.profile.accent ?? '' }, [state.profile.accent])
   useEffect(() => { setMuted(state.muted) }, [state.muted])
   useEffect(() => { writeSpeeds(state.speeds) }, [state.speeds])
   useEffect(() => {
@@ -175,7 +187,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const adapter = adapterRef.current
     if (!adapter) return
     const progress: SaveProgress = {
-      wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
+      profile: state.profile, wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
       personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
     }
     const settings = packSettings(state)
@@ -186,7 +198,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.profile, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -360,6 +372,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     closeInspect: () => dispatch({ type: 'close-inspect' }),
     setNegotiateTargetUid: (uid) => dispatch({ type: 'set-negotiate-target', uid }),
     setShareNote: (note) => dispatch({ type: 'set-share-note', note }),
+    setProfileTitle: (title) => dispatch({ type: 'profile-title', title }),
+    setProfileAccent: (accent) => dispatch({ type: 'profile-accent', accent }),
+    setProfileBackdrop: (backdrop) => dispatch({ type: 'profile-backdrop', backdrop }),
+    dismissAchievements: () => dispatch({ type: 'dismiss-achievements' }),
     setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
     saveDoc,
     saveReady,
@@ -368,7 +384,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     markAutosave: () => setAutosaveAt(Date.now()),
     saveSlot: (index) => {
       const progress: SaveProgress = {
-        wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
+        profile: stateRef.current.profile, wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
         personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
       }

@@ -1,0 +1,8 @@
+.profile-records { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.4rem 1rem; margin:0; }
+.profile-records dd { margin:0; text-align:right; font-weight:bold; }
+.profile-records dt { overflow-wrap:anywhere; }
+.profile-mode { display:contents; }
+.profile-unlock-toast { position:fixed; z-index:100; inset:auto 1rem 1rem auto; max-width:min(20rem,calc(100vw - 2rem)); padding:.6rem 1rem; background:#171717;color:#fff; border:2px solid #fff; box-shadow:0 4px 16px #0008; }
+.profile-unlock-toast p { margin:.3rem 0; }
+html[data-profile-accent='violet'][data-theme='persona-5'], html[data-profile-accent='violet'] .app[data-theme='persona-5'] { --accent:#853acf; --accent-dark:#4e237d; --highlight:#e1b9ff; --focus-edge:#e1b9ff; }
+html[data-profile-accent='violet'] .app[data-theme='persona-5'] { background:radial-gradient(ellipse at top right,#39165c,transparent 65%),var(--bg); }

@@ -1,3 +1,5 @@
+import { beginProfileBattle, consumeProfile, freshProfile, normalizeProfile, type Profile } from '../lib/profile'
+import type { AchievementId } from '../lib/achievements'
 import { QUICK_SHADOW_POOL, WAVE_TIERS } from '../game/data'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
@@ -30,6 +32,8 @@ export function initialAuto(): AutoState {
 
 export interface SessionState {
   screen: Screen
+  profile: Profile
+  achievementNotices: AchievementId[]
   mode: Mode
   difficulty: Difficulty
   team: string[]
@@ -63,6 +67,11 @@ export interface SessionState {
 }
 
 export type SessionAction =
+  | { type: 'profile-time'; seconds: number }
+  | { type: 'profile-title'; title?: AchievementId }
+  | { type: 'profile-accent'; accent?: 'violet' }
+  | { type: 'profile-backdrop'; backdrop?: 'title' }
+  | { type: 'dismiss-achievements' }
   | { type: 'set-screen'; screen: Screen }
   | { type: 'set-mode'; mode: Mode }
   | { type: 'set-difficulty'; difficulty: Difficulty }
@@ -124,6 +133,7 @@ function readWallet(): Wallet {
 export function initialSession(): SessionState {
   return {
     screen: 'home',
+    profile: freshProfile(), achievementNotices: [],
     mode: 'quick',
     difficulty: 'normal',
     team: ['joker', 'skull', 'panther', 'mona'],
@@ -180,13 +190,14 @@ function seedBattle(battle: BattleState, bestiary: Bestiary): BattleState {
 
 function afterEvents(state: SessionState, events: BattleEvent[]): SessionState {
   if (!state.battle) return state
+  const { profile, newlyUnlocked } = consumeProfile(state.profile, state.battle, events, state.mode)
   const bestiary = mergeBestiary(state.bestiary, harvestBestiary(state.battle.enemies))
   const kinds = events.map((event) => event.kind)
   const tip = tipForEvents(kinds)
   const unseen = tip && !state.prefs.tipsSeen.includes(tip)
   return {
     ...state,
-    bestiary,
+    bestiary, profile, achievementNotices: [...state.achievementNotices, ...newlyUnlocked],
     activeTip: unseen ? tip : state.activeTip,
   }
 }
@@ -210,6 +221,16 @@ function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number
 
 export function sessionReducer(state: SessionState, action: SessionAction): ReduceResult {
   switch (action.type) {
+    case 'profile-time':
+      return { state: { ...state, profile: { ...state.profile, playedSeconds: state.profile.playedSeconds + Math.min(60, Math.max(0, Math.floor(action.seconds))) } }, events: [] }
+    case 'profile-title':
+      return { state: { ...state, profile: normalizeProfile({ ...state.profile, title: action.title }) }, events: [] }
+    case 'profile-accent':
+      return { state: { ...state, profile: normalizeProfile({ ...state.profile, accent: action.accent }) }, events: [] }
+    case 'profile-backdrop':
+      return { state: { ...state, profile: normalizeProfile({ ...state.profile, backdrop: action.backdrop }) }, events: [] }
+    case 'dismiss-achievements':
+      return { state: { ...state, achievementNotices: [] }, events: [] }
     case 'set-screen':
       return { state: { ...state, screen: action.screen, auto: action.screen === 'battle' ? state.auto : { ...state.auto, enabled: false } }, events: [] }
     case 'set-prefs':
@@ -287,7 +308,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'set-pending':
       return { state: { ...state, pending: action.pending, confirm: null }, events: [] }
     case 'go-back': {
-      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary')) {
+      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary' || state.screen === 'profile')) {
         return { state: { ...state, screen: 'home' }, events: [] }
       }
       return { state: withMachine(state, popMenu(machineOf(state))), events: [] }
@@ -353,7 +374,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return {
         state: {
           ...state,
-          battle: seeded,
+          battle: seeded, profile: beginProfileBattle(state.profile, seeded),
           record: startRecord(setup, seeded),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: action.wave,
@@ -382,7 +403,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           team: partyIds,
           mode: 'quick',
           difficulty: 'easy',
-          battle,
+          battle, profile: beginProfileBattle(state.profile, battle),
           record: startRecord(setup, battle),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: 1,
@@ -409,7 +430,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           mode: 'quick',
           difficulty: 'normal',
           muted: true,
-          battle,
+          battle, profile: beginProfileBattle(state.profile, battle),
           record: startRecord(setup, battle),
           auto: { ...state.auto, enabled: false, stopped: null },
           wave: 1,
@@ -446,7 +467,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       return {
         state: {
           ...state,
-          wallet: action.progress.wallet,
+          wallet: action.progress.wallet, profile: normalizeProfile(action.progress.profile), achievementNotices: [],
           team: action.progress.team,
           mode: action.progress.mode,
           difficulty: action.progress.difficulty,

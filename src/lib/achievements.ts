@@ -43,7 +43,10 @@ export function evaluateAchievements(previous: AchievementTracker, battle: Battl
   tracker.recruits += Math.max(0, currentRecruits - tracker.seenRecruits)
   tracker.seenRecruits = currentRecruits
   for (const event of events) {
-    if (event.kind === 'damage' && event.amount && battle.party.some((member) => member.uid === event.targetUid)) tracker.partyDamage += event.amount
+    if (battle.party.some((member) => member.uid === event.targetUid)) {
+      if (event.kind === 'damage' && event.amount) tracker.partyDamage += event.amount
+      if (event.kind === 'instant') tracker.partyDamage += 1
+    }
   }
   if (tracker.recruits >= 20) unlock('recruit-twenty')
   if (battle.stats.oneMores >= 5) unlock('five-one-mores')

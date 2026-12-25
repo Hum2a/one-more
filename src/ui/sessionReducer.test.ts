@@ -11,6 +11,7 @@ import type { BattleEvent } from '../engine'
 
 function session(partial: Partial<SessionState> = {}): SessionState {
   return {
+    profile: initialSession().profile, achievementNotices: [],
     screen: 'home',
     mode: 'quick',
     difficulty: 'normal',

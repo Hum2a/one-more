@@ -21,7 +21,7 @@ import { TipToast, TutorialCoach } from '../meta/TutorialCoach'
 export function BattleScreen() {
   const session = useSession()
   const kbd = useKeyboardUi()
-  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, juice, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
+  const { profile, battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, juice, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
   const [pageHidden, setPageHidden] = useState(false)
   const [juiceOn, setJuiceOn] = useState(() => readJuiceSettings().enabled)
   const [logOpen, setLogOpen] = useState(false)
@@ -162,7 +162,7 @@ export function BattleScreen() {
           return <p key={enemy.uid} className="boss-note">{script.telegraph.text}</p>
         })}
         <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${juice.shake || (anim && ['weak', 'crit'].includes(anim.impact ?? anim.kind)) ? 'shake' : ''} ${juice.hitStop ? 'hit-stop' : ''} ${juice.flash ? 'flash' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
-          <ArenaBackdrop />
+          <ArenaBackdrop alternate={profile.backdrop === 'title'} />
           <div className="arena-row enemies-row">
             {battle.enemies.map((unit) => {
               const kbdIndex = kbdIndexByUid.get(unit.uid)

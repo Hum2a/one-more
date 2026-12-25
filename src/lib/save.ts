@@ -1,3 +1,4 @@
+import { normalizeProfile, type Profile } from './profile'
 import { normalizeWallet, type Wallet } from '../engine'
 import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { PARTY } from '../game/data'
@@ -46,6 +47,7 @@ export interface SaveProgress {
   personaXp: Record<string, PersonaProgress>
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
+  profile?: Profile
 }
 
 export interface SaveSlot {
@@ -177,6 +179,7 @@ function cloneProgress(progress: SaveProgress): SaveProgress {
     personaXp: structuredClone(progress.personaXp ?? {}),
     thiefXp: structuredClone(progress.thiefXp ?? {}),
     compendium: [...progress.compendium],
+    ...(progress.profile ? { profile: structuredClone(progress.profile) } : {}),
   }
 }
 
@@ -196,6 +199,7 @@ export function normalizeProgress(value: unknown): SaveProgress {
     wave: typeof raw.wave === 'number' && Number.isFinite(raw.wave) ? Math.max(1, Math.floor(raw.wave)) : 1,
     personaXp: normalizePersonaXp(raw.personaXp),
     thiefXp: normalizeThiefXp(raw.thiefXp),
+    ...(raw.profile ? { profile: normalizeProfile(raw.profile) } : {}),
     compendium: Array.isArray(raw.compendium) ? raw.compendium.filter((id): id is string => typeof id === 'string') : [],
   }
 }

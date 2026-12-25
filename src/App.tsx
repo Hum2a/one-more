@@ -1,3 +1,4 @@
+import { ProfileScreen, AchievementNotices } from './screens/meta/ProfileScreen'
 import { HomeScreen } from './screens/home/HomeScreen'
 import { BattleScreen } from './screens/battle/BattleScreen'
 import { PreviewScreen } from './screens/battle/PreviewScreen'
@@ -13,6 +14,7 @@ function AppShell() {
   if (screen === 'preview') return <PreviewScreen />
   if (screen === 'settings') return <SettingsScreen />
   if (screen === 'codex') return <CodexScreen />
+  if (screen === 'profile') return <ProfileScreen />
   if (screen === 'bestiary') return <BestiaryScreen />
   return <BattleScreen />
 }
@@ -22,6 +24,7 @@ export default function App() {
     <SessionProvider>
       <KeyboardProvider>
         <AppShell />
+        <AchievementNotices />
       </KeyboardProvider>
     </SessionProvider>
   )
