@@ -131,6 +131,21 @@ describe('party plates stay inside their columns', () => {
     server?.kill('SIGTERM')
   })
 
+  it('measures real React card renders for an action effect and its expiry', async () => {
+    const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
+    try {
+      await page.goto(`http://127.0.0.1:${port}/?perf=42`, { waitUntil: 'networkidle' })
+      const counts = await page.evaluate(async () => {
+        const { measureArenaRenders } = await import('/scripts/fixtures/arena-render-harness.tsx')
+        return measureArenaRenders()
+      })
+      expect(counts.control).toEqual({ mount: 6, appear: 6, expire: 6 })
+      expect(counts.optimised).toEqual({ mount: 6, appear: 2, expire: 2 })
+    } finally {
+      await page.close()
+    }
+  }, 20000)
+
   it.each(DESKTOP)('fits every party plate at %ix%i', async (width, height) => {
     const page = await browser.newPage({ viewport: { width, height } })
     try {
