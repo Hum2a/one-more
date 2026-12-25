@@ -5,7 +5,7 @@ import { useSession } from '../../ui/SessionProvider'
 import { Shop } from '../shop/Shop'
 
 export function ResultsPanel() {
-  const { battle, mode, wave, bossId, theme, wallet, buy, sell, equip, unequip, team, startBattle, setScreen, shareNote, setShareNote, markAutosave, doAction } = useSession()
+  const { palaceComplete, battle, mode, wave, bossId, theme, wallet, buy, sell, equip, unequip, team, startBattle, setScreen, shareNote, setShareNote, markAutosave, doAction } = useSession()
   if (!battle) return null
   const nextWave = () => {
     markAutosave()
@@ -39,7 +39,7 @@ export function ResultsPanel() {
       )}
       <div className="command-row">
         {battle.phase === 'won' && mode === 'waves' && <button type="button" className="command primary" data-kbd-primary onClick={nextWave}>Wave {wave + 1} →<KeyHint>Enter</KeyHint></button>}
-        <button type="button" className="command primary" data-kbd-primary={battle.phase === 'won' && mode === 'waves' ? undefined : ''} onClick={() => startBattle(mode, mode === 'waves' ? 1 : wave)}>Rematch{battle.phase === 'won' && mode === 'waves' ? null : <KeyHint>Enter</KeyHint>}</button>
+        {mode==='palace' ? <button type="button" className="command primary" disabled={!!battle.pendingLearn} data-kbd-primary onClick={palaceComplete}>Return to Palace map<KeyHint>Enter</KeyHint></button> : <button type="button" className="command primary" data-kbd-primary={battle.phase === 'won' && mode === 'waves' ? undefined : ''} onClick={() => startBattle(mode, mode === 'waves' ? 1 : wave)}>Rematch{battle.phase === 'won' && mode === 'waves' ? null : <KeyHint>Enter</KeyHint>}</button>}
         <button type="button" className="command" onClick={() => setScreen('home')}>Menu<KeyHint>Esc</KeyHint></button>
         <button type="button" className="command" onClick={async () => {
           try {
@@ -55,7 +55,7 @@ export function ResultsPanel() {
         }}>Share result card</button>
       </div>
       {shareNote && <p className="hint-line" role="status">{shareNote}</p>}
-      <Shop wallet={wallet} wave={wave} team={team} onBuy={buy} onSell={sell} onEquip={equip} onUnequip={unequip} />
+      {mode!=='palace' && <Shop wallet={wallet} wave={wave} team={team} onBuy={buy} onSell={sell} onEquip={equip} onUnequip={unequip} />}
     </section>
   )
 }

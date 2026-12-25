@@ -1,3 +1,4 @@
+import { PalaceScreen } from './screens/meta/PalaceScreen'
 import { HomeScreen } from './screens/home/HomeScreen'
 import { BattleScreen } from './screens/battle/BattleScreen'
 import { PreviewScreen } from './screens/battle/PreviewScreen'
@@ -13,6 +14,7 @@ function AppShell() {
   if (screen === 'preview') return <PreviewScreen />
   if (screen === 'settings') return <SettingsScreen />
   if (screen === 'codex') return <CodexScreen />
+  if (screen === 'palace') return <PalaceScreen />
   if (screen === 'bestiary') return <BestiaryScreen />
   return <BattleScreen />
 }

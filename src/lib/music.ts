@@ -1,7 +1,7 @@
 import type { BattleState } from '../engine'
 
-export type MusicScreen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary'
-export type MusicMode = 'quick' | 'waves' | 'boss'
+export type MusicScreen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary' | 'palace'
+export type MusicMode = 'quick' | 'waves' | 'boss' | 'palace'
 
 /** Adaptive music states. Missing package tracks are silence, not a substitute. */
 export const MUSIC_STATES = ['title', 'battle', 'advantage', 'danger', 'boss', 'victory', 'results'] as const

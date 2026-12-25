@@ -1,3 +1,4 @@
+import { completePalaceBattle, normalizePalaceSession, purchasePalaceItem, resolvePalaceRoom, selectPalacePersona, startPalace, startPalaceBattle, syncPalaceBattle, type PalaceSession } from '../modes/palaceSession'
 import { QUICK_SHADOW_POOL, WAVE_TIERS } from '../game/data'
 import { DEFAULT_AUTO_CONFIG, autoStopReason, choosePartyAction, type AutoConfig, type AutoStopReason } from '../engine'
 import { applyAction, buyItem, createBattle, equipItem, normalizeWallet, performEnemyTurn, randomEnemyTeam, sellItem, unequipItem, type Action, type BattleEvent, type BattleState, type Difficulty, type Wallet } from '../engine'
@@ -30,6 +31,7 @@ export function initialAuto(): AutoState {
 
 export interface SessionState {
   screen: Screen
+  palace?: PalaceSession
   mode: Mode
   difficulty: Difficulty
   team: string[]
@@ -63,6 +65,13 @@ export interface SessionState {
 }
 
 export type SessionAction =
+  | {type:'start-palace'; seed:number}
+  | {type:'open-palace'}
+  | {type:'palace-enter'}
+  | {type:'palace-room'; choice:'rest'|'press'|'treasure'}
+  | {type:'palace-persona'; personaId:string}
+  | {type:'palace-buy'; itemId:string}
+  | {type:'palace-complete'}
   | { type: 'set-screen'; screen: Screen }
   | { type: 'set-mode'; mode: Mode }
   | { type: 'set-difficulty'; difficulty: Difficulty }
@@ -186,7 +195,7 @@ function afterEvents(state: SessionState, events: BattleEvent[]): SessionState {
   const unseen = tip && !state.prefs.tipsSeen.includes(tip)
   return {
     ...state,
-    bestiary,
+    bestiary, palace: state.palace && state.mode==='palace' ? syncPalaceBattle(state.palace,state.battle) : state.palace,
     activeTip: unseen ? tip : state.activeTip,
   }
 }
@@ -210,8 +219,28 @@ function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number
 
 export function sessionReducer(state: SessionState, action: SessionAction): ReduceResult {
   switch (action.type) {
+    case 'start-palace': {
+      if (!state.team.length) return {state,events:[]}
+      return {state:{...state,palace:startPalace(action.seed,state.team,state.difficulty),battle:null,screen:'palace',mode:'palace',record:null},events:[]}
+    }
+    case 'open-palace':
+      return {state:{...state,screen:'palace',mode:'palace',battle:null,record:null},events:[]}
+    case 'palace-enter': {
+      if(!state.palace)return {state,events:[]}
+      const palace=startPalaceBattle(state.palace)
+      if(!palace.battle)return {state,events:[]}
+      return {state:{...withMachine(state,emptyMenu()),palace,battle:palace.battle,screen:'battle',mode:'palace',wave:palace.run.floorIndex+1,record:null,auto:initialAuto()},events:[]}
+    }
+    case 'palace-room':
+      return {state:{...state,palace:state.palace?resolvePalaceRoom(state.palace,action.choice):undefined},events:[]}
+    case 'palace-persona':
+      return {state:{...state,palace:state.palace?selectPalacePersona(state.palace,action.personaId):undefined},events:[]}
+    case 'palace-buy':
+      return {state:{...state,palace:state.palace?purchasePalaceItem(state.palace,action.itemId):undefined},events:[]}
+    case 'palace-complete':
+      return {state:{...state,palace:state.palace?completePalaceBattle(state.palace):undefined,battle:null,record:null,screen:'palace',auto:initialAuto()},events:[]}
     case 'set-screen':
-      return { state: { ...state, screen: action.screen, auto: action.screen === 'battle' ? state.auto : { ...state.auto, enabled: false } }, events: [] }
+      return { state: { ...state, screen: action.screen, mode: action.screen==='home'&&state.mode==='palace'?'quick':state.mode, auto: action.screen === 'battle' ? state.auto : { ...state.auto, enabled: false } }, events: [] }
     case 'set-prefs':
       return { state: { ...state, prefs: normalizePrefs({ ...state.prefs, ...action.prefs }) }, events: [] }
     case 'set-bestiary':
@@ -287,7 +316,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     case 'set-pending':
       return { state: { ...state, pending: action.pending, confirm: null }, events: [] }
     case 'go-back': {
-      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary')) {
+      if (!canGoBack(machineOf(state)) && (state.screen === 'settings' || state.screen === 'codex' || state.screen === 'bestiary' || state.screen === 'palace')) {
         return { state: { ...state, screen: 'home' }, events: [] }
       }
       return { state: withMachine(state, popMenu(machineOf(state))), events: [] }
@@ -424,7 +453,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
     }
     case 'apply': {
       const result = commitAction(state, action.action)
-      if (!result.state.battle) return result
+      if (!result.state.battle || result.state.mode === 'palace') return result
       return {
         state: {
           ...result.state,
@@ -439,14 +468,14 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       if (!state.battle || state.battle.phase !== 'enemy') return { state, events: [] }
       const { state: battle, events } = performEnemyTurn(state.battle)
       const record = state.record ? recordStep(state.record, { kind: 'enemy-turn' }, events, state.battle.round) : null
-      return { state: afterEvents({ ...state, battle, record, personaXp: battle.personaXp, thiefXp: battle.thiefXp, compendium: battle.compendium }, events), events }
+      return { state: afterEvents({ ...state, battle, record, personaXp: state.mode==='palace'?state.personaXp:battle.personaXp, thiefXp: state.mode==='palace'?state.thiefXp:battle.thiefXp, compendium: state.mode==='palace'?state.compendium:battle.compendium }, events), events }
     }
     case 'hydrate': {
       const settings = action.settings
       return {
         state: {
           ...state,
-          wallet: action.progress.wallet,
+          wallet: action.progress.wallet, palace: normalizePalaceSession(action.progress.palace),
           team: action.progress.team,
           mode: action.progress.mode,
           difficulty: action.progress.difficulty,

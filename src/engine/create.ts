@@ -66,7 +66,7 @@ export function createBattle(opts: CreateOptions): BattleState {
   if (opts.carry) {
     for (const member of state.party) {
       const saved = opts.carry[member.defId]
-      if (saved) { member.hp = Math.max(1, Math.min(member.maxHp, saved.hp)); member.sp = Math.max(0, Math.min(member.maxSp, saved.sp)) }
+      if (saved) { member.hp = Math.max(opts.allowFallenCarry ? 0 : 1, Math.min(member.maxHp, saved.hp)); member.sp = Math.max(0, Math.min(member.maxSp, saved.sp)) }
     }
   }
   startRound(state, [])

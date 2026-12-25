@@ -7,12 +7,12 @@ export const BATTLE_SPEEDS: readonly BattleSpeed[] = ['1x', '2x', '4x', 'instant
 export const SPEED_LABEL: Record<BattleSpeed, string> = { '1x': '1x', '2x': '2x', '4x': '4x', instant: 'Instant' }
 export const SPEED_STORAGE_KEY = 'one-more:battle-speed'
 
-const MODES: readonly Mode[] = ['quick', 'waves', 'boss']
+const MODES: readonly Mode[] = ['quick', 'waves', 'boss', 'palace']
 
 export type SpeedByMode = Record<Mode, BattleSpeed>
 
 export function defaultSpeeds(): SpeedByMode {
-  return { quick: '1x', waves: '1x', boss: '1x' }
+  return { quick: '1x', waves: '1x', boss: '1x', palace: '1x' }
 }
 
 export function isBattleSpeed(value: unknown): value is BattleSpeed {

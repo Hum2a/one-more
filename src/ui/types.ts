@@ -1,8 +1,8 @@
 import type { Element } from '../game/data'
 
-export type Mode = 'quick' | 'waves' | 'boss'
+export type Mode = 'quick' | 'waves' | 'boss' | 'palace'
 export type Menu = 'main' | 'skills' | 'items' | 'baton'
-export type Screen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary'
+export type Screen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary' | 'palace'
 
 export interface Pending {
   action: 'attack' | 'gun' | 'down-shot' | 'skill' | 'item'
