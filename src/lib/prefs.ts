@@ -5,7 +5,7 @@ import { TIP_IDS } from './codex'
 export const TEXT_SIZES = ['normal', 'large'] as const
 export type TextSize = (typeof TEXT_SIZES)[number]
 
-export const QUALITY_TIERS = ['auto', 'high', 'low'] as const
+export const QUALITY_TIERS = ['auto', 'low', 'medium', 'high'] as const
 export type QualityTier = (typeof QUALITY_TIERS)[number]
 
 export const LANGUAGES = ['en'] as const

@@ -113,7 +113,7 @@ export function SettingsScreen() {
             {QUALITY_TIERS.map((tier) => <option key={tier} value={tier}>{tier[0].toUpperCase() + tier.slice(1)}</option>)}
           </select>
         </label>
-        <p className="save-note">Quality is a placeholder for later art and effect budgets. It is stored now.</p>
+        <p className="save-note">Auto picks a tier from device capabilities. Your selection takes effect immediately.</p>
         <label className="setting-row">
           Language
           <select value={prefs.language} disabled aria-disabled="true">

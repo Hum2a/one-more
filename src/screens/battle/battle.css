@@ -196,3 +196,22 @@
   }
   .app.battle:not(.preview-screen) footer { display: none; }
 }
+
+/* Runtime 2D budgets; the renderer reads QUALITY_BUDGETS for 3D equivalents. */
+:root[data-quality='low'] .app.battle .battle-banner,
+:root[data-quality='low'] .app.battle .damage-popup {
+  text-shadow: none;
+  filter: none;
+}
+:root[data-quality='low'] .app.battle .arena-unit,
+:root[data-quality='low'] .app.battle .arena-unit * {
+  box-shadow: none !important;
+  filter: none !important;
+}
+:root[data-quality='low'] .app.battle .arena-unit::before,
+:root[data-quality='low'] .app.battle .arena-unit::after {
+  animation: none !important;
+}
+:root[data-quality='medium'] .app.battle .arena-unit {
+  filter: none;
+}
