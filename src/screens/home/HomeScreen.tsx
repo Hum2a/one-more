@@ -13,6 +13,7 @@ import { SpeedControl } from '../battle/SpeedControl'
 import { SaveSlots } from './SaveSlots'
 import { InstallButton } from './InstallButton'
 import { isFlagOn } from '../../lib/flags'
+import { SoloReplaysButton } from '../replays/SoloReplays'
 
 export function HomeScreen() {
   const {
@@ -34,6 +35,7 @@ export function HomeScreen() {
           <button type="button" className="ghost-btn" onClick={() => setScreen('codex')}>Codex</button>
           <button type="button" className="ghost-btn" onClick={() => setScreen('bestiary')}>Bestiary</button>
           <button type="button" className="ghost-btn" onClick={() => startTutorial()}>{prefs.tutorialDone ? 'Guided battle' : 'First battle'}</button>
+          {isFlagOn('multiplayer') && <SoloReplaysButton />}
           {isFlagOn('multiplayer') && <button type="button" className="ghost-btn" onClick={() => setScreen('hotseat')}>Local PvP</button>}
         </nav>
         <InstallButton />
