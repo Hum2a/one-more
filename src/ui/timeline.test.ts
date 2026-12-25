@@ -52,6 +52,43 @@ describe('presentation timeline', () => {
     expect(frames.size).toBe(0)
   })
 
+  it('uses actual scheduling time and preserves elapsed time when speed changes', () => {
+    const { timeline, advance } = harness()
+    const first = vi.fn()
+    const second = vi.fn()
+    timeline.schedule('a', 'text', 100, first)
+    advance(40)
+    timeline.schedule('b', 'audio', 100, second)
+    timeline.setSpeed(2)
+    advance(30)
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).not.toHaveBeenCalled()
+    advance(20)
+    expect(second).toHaveBeenCalledOnce()
+  })
+
+  it('runs same-frame callbacks in chronological order and honours cancellation', () => {
+    const { timeline, advance } = harness()
+    const output: string[] = []
+    timeline.schedule('late', 'text', 200, () => output.push('late'))
+    timeline.schedule('early', 'motion', 100, () => { output.push('early'); timeline.cancel('late') })
+    timeline.schedule('turn', 'turn', 150, () => output.push('turn'))
+    advance(250)
+    expect(output).toEqual(['early', 'turn'])
+  })
+
+  it('cancels cosmetic cues without skipping an authorised turn', () => {
+    const { timeline, advance } = harness()
+    const cosmetic = vi.fn()
+    const turn = vi.fn()
+    timeline.schedule('audio', 'audio', 90, cosmetic)
+    timeline.schedule('turn', 'turn', 100, turn)
+    timeline.cancelTrack('audio')
+    advance(100)
+    expect(cosmetic).not.toHaveBeenCalled()
+    expect(turn).toHaveBeenCalledOnce()
+  })
+
   it('disposes pending callbacks on unmount', () => {
     const { timeline, advance } = harness()
     const done = vi.fn()

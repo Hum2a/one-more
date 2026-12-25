@@ -15,76 +15,96 @@ export type TimelineTrack = 'motion' | 'vfx' | 'text' | 'audio' | 'camera' | 'tu
 
 interface Cue {
   track: TimelineTrack
-  remaining: number
+  due: number
   callback: () => void
 }
 
-/** One requestAnimationFrame loop for all pending presentation cues. */
+/** One requestAnimationFrame loop, using virtual time rather than wall-clock delays. */
 export class PresentationTimeline {
   private cues = new Map<string, Cue>()
   private frame: number | null = null
-  private last = 0
+  private anchor: number
+  private elapsed = 0
   private speed = 1
   private paused = false
 
   private clock: FrameClock
 
-  constructor(clock: FrameClock) { this.clock = clock }
+  constructor(clock: FrameClock) { this.clock = clock; this.anchor = clock.now() }
+
+  private time(now = this.clock.now()): number {
+    return this.elapsed + (this.paused ? 0 : Math.max(0, now - this.anchor) * this.speed)
+  }
 
   schedule(key: string, track: TimelineTrack, durationMs: number, callback: () => void): void {
     this.cancel(key)
     if (durationMs <= 0) { callback(); return }
-    this.cues.set(key, { track, remaining: durationMs, callback })
+    this.cues.set(key, { track, due: this.time() + durationMs, callback })
     this.arm()
   }
 
   setSpeed(multiplier: number): void {
-    if (multiplier <= 0 && multiplier !== Infinity) throw new RangeError('Speed must be positive')
+    if (!(multiplier > 0)) throw new RangeError('Speed must be positive')
     if (multiplier === Infinity) { this.skip(); return }
+    const now = this.clock.now()
+    this.elapsed = this.time(now)
+    this.anchor = now
     this.speed = multiplier
   }
 
   setPaused(paused: boolean): void {
+    if (paused === this.paused) return
+    const now = this.clock.now()
+    this.elapsed = this.time(now)
+    this.anchor = now
     this.paused = paused
     if (paused && this.frame !== null) { this.clock.cancel(this.frame); this.frame = null }
-    this.last = this.clock.now()
     if (!paused) this.arm()
   }
 
   cancel(key: string): void {
     this.cues.delete(key)
-    if (!this.cues.size && this.frame !== null) { this.clock.cancel(this.frame); this.frame = null }
+    this.cancelIdleFrame()
+  }
+
+  cancelTrack(track: TimelineTrack): void {
+    for (const [key, cue] of this.cues) if (cue.track === track) this.cues.delete(key)
+    this.cancelIdleFrame()
   }
 
   skip(track?: TimelineTrack): void {
-    const due = [...this.cues].filter(([, cue]) => !track || cue.track === track)
-    for (const [key] of due) this.cues.delete(key)
-    if (!this.cues.size && this.frame !== null) { this.clock.cancel(this.frame); this.frame = null }
-    for (const [, cue] of due) cue.callback()
+    this.runDue([...this.cues].filter(([, cue]) => !track || cue.track === track))
+    this.cancelIdleFrame()
   }
 
   dispose(): void {
     this.cues.clear()
-    if (this.frame !== null) this.clock.cancel(this.frame)
-    this.frame = null
+    this.cancelIdleFrame()
+  }
+
+  private cancelIdleFrame(): void {
+    if (!this.cues.size && this.frame !== null) { this.clock.cancel(this.frame); this.frame = null }
   }
 
   private arm(): void {
     if (this.paused || this.frame !== null || !this.cues.size) return
-    this.last = this.clock.now()
     this.frame = this.clock.request(this.tick)
+  }
+
+  private runDue(due: [string, Cue][]): void {
+    due.sort((a, b) => a[1].due - b[1].due)
+    for (const [key, cue] of due) {
+      // A previous callback may cancel or replace another due cue.
+      if (this.cues.get(key) !== cue) continue
+      this.cues.delete(key)
+      cue.callback()
+    }
   }
 
   private tick = (now: number): void => {
     this.frame = null
-    const elapsed = Math.max(0, now - this.last) * this.speed
-    this.last = now
-    const due: Cue[] = []
-    for (const [key, cue] of this.cues) {
-      cue.remaining -= elapsed
-      if (cue.remaining <= 0) { this.cues.delete(key); due.push(cue) }
-    }
-    for (const cue of due) cue.callback()
+    const time = this.time(now)
+    this.runDue([...this.cues].filter(([, cue]) => cue.due <= time))
     this.arm()
   }
 }
