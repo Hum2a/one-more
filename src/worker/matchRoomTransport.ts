@@ -32,7 +32,7 @@ export class MatchRoomTransport {
   constructor(state: TransportState) { this.state = structuredClone(state) }
   static create(config: HotseatConfig, accountIds: [string, string], mode: 'casual' | 'ranked', nowMs: number): MatchRoomTransport {
     if (accountIds[0] === accountIds[1] || !accountIds[0] || !accountIds[1]) throw new Error('Invalid seat identities')
-    const seat = (accountId: string): Seat => ({ accountId, handshaken: false, tokens: TOKEN_CAPACITY, refilledAtMs: nowMs })
+    const seat = (accountId: string): Seat => ({ accountId, handshaken: false, disconnectedAtMs: nowMs, tokens: TOKEN_CAPACITY, refilledAtMs: nowMs })
     return new MatchRoomTransport({ match: MatchRoomCore.create(config, nowMs).serialize(), seats: { p1: seat(accountIds[0]), p2: seat(accountIds[1]) }, mode })
   }
   serialize(): TransportState { return structuredClone(this.state) }
