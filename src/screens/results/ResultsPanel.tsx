@@ -40,6 +40,7 @@ export function ResultsPanel() {
       <div className="command-row">
         {battle.phase === 'won' && mode === 'waves' && <button type="button" className="command primary" data-kbd-primary onClick={nextWave}>Wave {wave + 1} →<KeyHint>Enter</KeyHint></button>}
         <button type="button" className="command primary" data-kbd-primary={battle.phase === 'won' && mode === 'waves' ? undefined : ''} onClick={() => startBattle(mode, mode === 'waves' ? 1 : wave)}>Rematch{battle.phase === 'won' && mode === 'waves' ? null : <KeyHint>Enter</KeyHint>}</button>
+        <button type="button" className="command" onClick={() => setScreen('shop')}>Shop</button>
         <button type="button" className="command" onClick={() => setScreen('home')}>Menu<KeyHint>Esc</KeyHint></button>
         <button type="button" className="command" onClick={async () => {
           try {

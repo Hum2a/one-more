@@ -1,3 +1,4 @@
+import { ShopScreen } from './screens/shop/ShopScreen'
 import { HomeScreen } from './screens/home/HomeScreen'
 import { BattleScreen } from './screens/battle/BattleScreen'
 import { PreviewScreen } from './screens/battle/PreviewScreen'
@@ -14,6 +15,7 @@ function AppShell() {
   let content
   if (screen === 'home') content = <HomeScreen />
   else if (screen === 'preview') content = <PreviewScreen />
+  else if (screen === 'shop') content = <ShopScreen />
   else if (screen === 'settings') content = <SettingsScreen />
   else if (screen === 'codex') content = <CodexScreen />
   else if (screen === 'bestiary') content = <BestiaryScreen />

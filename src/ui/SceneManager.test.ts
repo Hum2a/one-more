@@ -6,6 +6,8 @@ describe('scene transition registry', () => {
     expect(transitionFor('home', 'preview')).toBe('diagonal')
     expect(transitionFor('preview', 'battle')).toBe('shutter')
     expect(transitionFor('battle', 'results')).toBe('shatter')
+    expect(transitionFor('results', 'shop')).toBe('shutter')
+    expect(transitionFor('shop', 'results')).toBe('shatter')
     expect(transitionFor('settings', 'home')).toBe('fade')
   })
 })

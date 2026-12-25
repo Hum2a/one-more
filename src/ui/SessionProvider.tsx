@@ -113,7 +113,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const getSpeed = useCallback((): BattleSpeed => stateRef.current.speeds[stateRef.current.mode], [])
   const getBattle = useCallback(() => stateRef.current.battle, [])
   const getEffectsOn = useCallback(() => stateRef.current.prefs.effectsOn, [])
-  const { popups, banner, anim, juice, showEvents, clearAnim, skip: clearFx, scheduleTurn } = useBattleFx(getSpeed, getBattle, getEffectsOn)
+  const { popups, banner, anim, juice, showEvents, clearAnim, skip: clearFx, scheduleTurn, setPlaybackSpeed } = useBattleFx(getSpeed, getBattle, getEffectsOn)
 
   const dispatch = useCallback((action: Parameters<typeof sessionReducer>[1]) => {
     const next = sessionReducer(stateRef.current, action)
@@ -124,7 +124,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [showEvents, clearAnim])
 
   useEffect(() => { setMuted(state.muted) }, [state.muted])
-  useEffect(() => { writeSpeeds(state.speeds) }, [state.speeds])
+  useEffect(() => { writeSpeeds(state.speeds); setPlaybackSpeed(state.speeds[state.mode]) }, [state.speeds, state.mode, setPlaybackSpeed])
   useEffect(() => {
     document.documentElement.dataset.textSize = state.prefs.textSize
     document.documentElement.dataset.quality = state.prefs.quality
@@ -139,8 +139,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [state.theme])
   useEffect(() => { if (state.musicOn) startMusic(); else stopMusic() }, [state.musicOn])
   useEffect(() => {
-    syncMusic({ screen: state.screen, mode: state.mode, battle: state.battle })
-  }, [state.screen, state.mode, state.battle, state.musicOn])
+    syncMusic({ screen: state.screen === 'shop' ? state.shopReturn : state.screen, mode: state.mode, battle: state.battle })
+  }, [state.screen, state.shopReturn, state.mode, state.battle, state.musicOn])
   useEffect(() => () => stopMusic(), [])
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -205,9 +205,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const battle = state.battle
-    if (!battle || battle.phase !== 'enemy') return
+    if (!battle || battle.phase !== 'enemy' || state.screen !== 'battle') return
     return scheduleTurn('enemy-turn', 1250, () => dispatch({ type: 'enemy-turn' }))
-  }, [state.battle, state.speeds, state.mode, dispatch, scheduleTurn])
+  }, [state.battle, state.speeds, state.mode, state.screen, dispatch, scheduleTurn])
 
   // Auto-battle: one party move per tick. Enemy turns keep their own timer above.
   useEffect(() => {
@@ -288,6 +288,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [dispatch])
 
   const skipFx = useCallback(() => {
+    clearFx()
     if (stateRef.current.battle?.phase === 'enemy') dispatch({ type: 'enemy-turn' })
     clearFx()
   }, [dispatch, clearFx])

@@ -29,6 +29,7 @@ export function HomeScreen() {
         <p className="tagline">Hit the weakness. Pass the baton.<br />Finish with an All-Out Attack.</p>
         <HelpButton />
         <nav className="home-nav" aria-label="Game pages">
+          <button type="button" className="ghost-btn" onClick={() => setScreen('shop')}>Shop</button>
           <button type="button" className="ghost-btn" onClick={() => setScreen('settings')}>Settings</button>
           <button type="button" className="ghost-btn" onClick={() => setScreen('codex')}>Codex</button>
           <button type="button" className="ghost-btn" onClick={() => setScreen('bestiary')}>Bestiary</button>

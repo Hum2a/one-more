@@ -1,20 +1,21 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { PresentationTimeline, browserFrameClock } from './timeline'
 
-export type Scene = 'home' | 'preview' | 'battle' | 'results' | 'settings' | 'codex' | 'bestiary'
+export type Scene = 'home' | 'preview' | 'battle' | 'results' | 'settings' | 'codex' | 'bestiary' | 'shop'
 export type SceneTransition = 'diagonal' | 'shutter' | 'shatter' | 'fade'
 
 /** A registry that 3D scenes can use to choose a pre-warm strategy. */
 export function transitionFor(from: Scene, to: Scene): SceneTransition {
   if (from === 'home' && to === 'preview') return 'diagonal'
   if (from === 'preview' && to === 'battle') return 'shutter'
+  if (to === 'shop') return 'shutter'
   if (to === 'results') return 'shatter'
   return 'fade'
 }
 
 const LABELS: Record<Scene, string> = {
   home: 'Main menu', preview: 'Team selection', battle: 'Combat', results: 'Outcome',
-  settings: 'Preferences', codex: 'Reference', bestiary: 'Enemy guide',
+  settings: 'Preferences', codex: 'Reference', bestiary: 'Enemy guide', shop: 'Item shop',
 }
 
 /** One host for all top-level screen changes, without remounting session state. */
@@ -33,8 +34,10 @@ export function SceneManager({ scene, children }: { scene: Scene; children: Reac
     const kind = transitionFor(from, scene)
     window.dispatchEvent(new CustomEvent('one-more:scene-enter', { detail: { from, to: scene, transition: kind } }))
     if (reduced) {
-      setTransition(null)
-      focusScene()
+      if (transition !== null) {
+        focusPending.current = true
+        setTransition(null)
+      } else focusScene()
       return
     }
     focusPending.current = true
