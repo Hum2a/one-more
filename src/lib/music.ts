@@ -1,6 +1,6 @@
 import type { BattleState } from '../engine'
 
-export type MusicScreen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary'
+export type MusicScreen = 'home' | 'preview' | 'battle' | 'settings' | 'codex' | 'bestiary' | 'compendium'
 export type MusicMode = 'quick' | 'waves' | 'boss'
 
 /** Adaptive music states. Missing package tracks are silence, not a substitute. */

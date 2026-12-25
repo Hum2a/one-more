@@ -21,6 +21,11 @@
   border: 2px solid #2c2c3a; border-radius: 4px; font-size: 1rem;
 }
 .codex-list, .bestiary-list { display: grid; gap: 12px; }
+.compendium-layout { display: grid; gap: 12px; align-items: start; }
+.compendium-choice { display: flex; justify-content: space-between; gap: 12px; width: 100%; color: var(--ink); text-align: left; cursor: pointer; }
+.compendium-choice[aria-pressed='true'] { border-color: var(--highlight); }
+.compendium-art { display: block; width: min(100%, 240px); height: 240px; object-fit: contain; }
+@media (min-width: 768px) { .compendium-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .codex-card {
   background: var(--panel); border: 2px solid #2c2c3a; border-radius: 8px; padding: 14px;
 }

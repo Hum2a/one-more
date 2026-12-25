@@ -1,0 +1,59 @@
+import { useState } from 'react'
+import { ELEMENT_LABEL, SKILLS } from '../../game/data'
+import { P5ArtImage } from '../../components/P5ArtImage'
+import { HomeBackdrop } from '../../components/combat'
+import { COMPENDIUM_IDS, compendiumCompletion, compendiumEntry } from '../../lib/compendium'
+import { resolvePersonaArt } from '../../lib/p5Art'
+import { useSession } from '../../ui/SessionProvider'
+
+export function CompendiumScreen() {
+  const { theme, setScreen, compendium, battle } = useSession()
+  const [filter, setFilter] = useState('')
+  const [selected, setSelected] = useState<string | null>(null)
+  const [ownedOnly, setOwnedOnly] = useState(false)
+  const stock = battle?.party.find((unit) => unit.defId === 'joker')?.personaStock?.map((persona) => persona.id) ?? []
+  const completion = compendiumCompletion(compendium)
+  const query = filter.trim().toLocaleLowerCase()
+  const entries = COMPENDIUM_IDS.map((id) => compendiumEntry(id, compendium, stock)).filter((entry) => entry !== null)
+    .filter((entry) => (!ownedOnly || entry.owned) && (!query || [entry.persona.name, entry.persona.role,
+      ...Object.keys(entry.persona.affinities), ...entry.persona.skills.map((id) => SKILLS[id]?.name ?? id)]
+      .some((value) => value.toLocaleLowerCase().includes(query))))
+  const detail = selected ? compendiumEntry(selected, compendium, stock) : null
+
+  return <main className="app meta" data-theme={theme}>
+    <HomeBackdrop />
+    <header className="hero">
+      <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
+      <p className="kicker">Persona record</p>
+      <h1>COMPENDIUM</h1>
+      <p className="tagline">{completion.owned} of {completion.total} entries recruited.</p>
+    </header>
+    <label className="codex-search">Filter by name, role, affinity or skill
+      <input value={filter} onChange={(event) => setFilter(event.target.value)} type="search" />
+    </label>
+    <label className="setting-check"><input type="checkbox" checked={ownedOnly} onChange={(event) => setOwnedOnly(event.target.checked)} /> Owned only</label>
+    <div className="compendium-layout">
+      <section className="codex-list" aria-label="Persona entries">
+        {entries.length === 0 && <p className="save-note">No matching entries.</p>}
+        {entries.map(({ persona, owned, inStock }) => <button key={persona.id} type="button" className="codex-card compendium-choice" aria-pressed={selected === persona.id} onClick={() => setSelected(persona.id)}>
+          <strong>{owned ? persona.name : '???'}</strong><span>{owned ? persona.role : 'Unregistered'} · {inStock ? 'In stock' : 'Stored'}</span>
+        </button>)}
+      </section>
+      <section className="codex-card compendium-detail" aria-label="Persona details">
+        {!detail && <p>Select an entry to inspect it.</p>}
+        {detail && <>
+          <h2>{detail.owned ? detail.persona.name : 'Unknown Persona'}</h2>
+          {detail.owned && <>
+            <P5ArtImage src={resolvePersonaArt(detail.persona.name)} alt={detail.persona.name} className="compendium-art" />
+            <p>{detail.persona.role} · {detail.source}</p>
+            <p>Stats: {Object.entries(detail.persona.stats).map(([key, value]) => `${key.toUpperCase()} ${value}`).join(' · ')}</p>
+            <p>Affinities: {Object.entries(detail.persona.affinities).map(([key, value]) => `${ELEMENT_LABEL[key as keyof typeof ELEMENT_LABEL]} ${value}`).join(' · ') || 'None'}</p>
+            <p>Skills: {detail.persona.skills.map((id) => SKILLS[id]?.name ?? id).join(' · ')}</p>
+          </>}
+          {!detail.owned && <p>Recruit this Persona during a Hold Up to record it.</p>}
+        </>}
+      </section>
+    </div>
+    <footer>Unofficial fan project, not affiliated with Atlus.</footer>
+  </main>
+}
