@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import type { ScenePresentation } from './presentation'
 
 /** A presentation-only canvas. The battle HUD and unit controls stay in the DOM. */
-export default function BattleScene3D() {
+export default function BattleScene3D({ presentation, onPick }: { presentation: ScenePresentation; onPick: (uid: string) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
+  const sceneRef = useRef<import('./sceneController').SceneController | null>(null)
+  const latestRef = useRef({ presentation, onPick })
+  latestRef.current = { presentation, onPick }
+
+  useEffect(() => { sceneRef.current?.update(presentation) }, [presentation])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -11,7 +17,12 @@ export default function BattleScene3D() {
     let cancelled = false
     let dispose: (() => void) | undefined
     import('./sceneController').then(({ createScene }) => {
-      if (!cancelled) dispose = createScene(canvas, () => setFailed(true))
+      if (!cancelled) {
+        const scene = createScene(canvas, () => setFailed(true), (uid) => latestRef.current.onPick(uid))
+        sceneRef.current = scene
+        scene.update(latestRef.current.presentation)
+        dispose = () => { sceneRef.current = null; scene.dispose() }
+      }
     }).catch(() => { if (!cancelled) setFailed(true) })
     return () => { cancelled = true; dispose?.() }
   }, [failed])

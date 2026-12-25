@@ -1,6 +1,14 @@
 {
   "overrides": [
     {
+      "files": ["src/scene3d/**/*.ts", "src/scene3d/**/*.tsx"],
+      "rules": {
+        "no-restricted-imports": ["error", {
+          "patterns": [{ "group": ["**/engine/**", "**/ui/SessionProvider"], "message": "Pass plain presentation data into the 3D scene." }]
+        }]
+      }
+    },
+    {
       "files": ["src/engine/**/*.ts"],
       "rules": {
         "no-restricted-imports": [

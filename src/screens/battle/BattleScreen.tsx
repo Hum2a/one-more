@@ -16,6 +16,7 @@ import { SkipButton, SpeedControl } from './SpeedControl'
 import { AutoControls, AutoHud } from './AutoControls'
 import { CommandMenu } from './CommandMenu'
 import { isTargetable } from './targeting'
+import type { ScenePresentation } from '../../scene3d/presentation'
 import { ResultsPanel } from '../results/ResultsPanel'
 import { TipToast, TutorialCoach } from '../meta/TutorialCoach'
 
@@ -66,6 +67,23 @@ export function BattleScreen() {
     for (const unit of [...battle.enemies, ...battle.party]) {
       if (targetable(unit)) kbdIndexByUid.set(unit.uid, cursor++)
     }
+  }
+  const presentation: ScenePresentation = {
+    units: [...battle.enemies, ...battle.party].map((unit, index) => ({
+      uid: unit.uid,
+      side: unit.side,
+      index: unit.side === 'enemy' ? index : index - battle.enemies.length,
+      count: unit.side === 'enemy' ? battle.enemies.length : battle.party.length,
+      alive: unit.hp > 0 && !unit.fled,
+      down: unit.down,
+      active: unit.uid === active.uid,
+      targetable: targetable(unit),
+      accent: unit.accent,
+      artUrl: null,
+    })),
+    actorUid: anim?.actorUid,
+    targetUids: anim?.targetUids ?? [],
+    animationKey: anim?.key,
   }
   const unitClick = (unit: Combatant) => {
     if (menu === 'baton' && targetable(unit)) { doAction({ type: 'baton', targetUid: unit.uid }); return }
@@ -165,7 +183,10 @@ export function BattleScreen() {
           return <p key={enemy.uid} className="boss-note">{script.telegraph.text}</p>
         })}
         <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${juice.shake || (anim && ['weak', 'crit'].includes(anim.impact ?? anim.kind)) ? 'shake' : ''} ${juice.hitStop ? 'hit-stop' : ''} ${juice.flash ? 'flash' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
-          {rendererName() === '3d' && <Suspense fallback={null}><BattleScene3D /></Suspense>}
+          {rendererName() === '3d' && <Suspense fallback={null}><BattleScene3D presentation={presentation} onPick={(uid) => {
+            const unit = [...battle.enemies, ...battle.party].find((candidate) => candidate.uid === uid)
+            if (unit) unitClick(unit)
+          }} /></Suspense>}
           <ArenaBackdrop />
           <div className="arena-row enemies-row">
             {battle.enemies.map((unit) => {
