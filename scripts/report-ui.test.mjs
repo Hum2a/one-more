@@ -24,12 +24,35 @@ async function waitForServer(url, child) {
   throw new Error('Synthetic report fixture server did not start')
 }
 
+async function openFixture(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
+  page.setDefaultTimeout(6000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('requestfailed', (request) => errors.push(`request failed: ${new URL(request.url()).pathname}`))
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  async function diagnostic(error) {
+    const body = await page.locator('body').textContent({ timeout: 1000 }).catch(() => '')
+    throw new Error(`${error.message}
+Fixture errors: ${errors.join('; ').slice(0, 1000)}
+Fixture body: ${body?.slice(0, 1200)}`)
+  }
+  try {
+    const response = await page.goto(url)
+    if (!response?.ok()) throw new Error(`Fixture navigation HTTP ${response?.status()}`)
+    await page.getByRole('heading', { name: 'Synthetic moderation UI fixture' }).waitFor()
+    return { page, diagnostic }
+  } catch (error) {
+    try { await diagnostic(error) } finally { await page.close() }
+  }
+}
+
 describe('synthetic in-browser moderation workflow', () => {
   let server, browser, url
   beforeAll(async () => {
     const port = await freePort()
     url = `http://127.0.0.1:${port}/scripts/fixtures/report-ui-harness.html`
-    server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], {
+    server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--config', 'scripts/fixtures/report-ui-vite.config.ts'], {
       cwd: root, stdio: ['ignore', 'ignore', 'ignore'],
     })
     const { chromium } = await import('playwright')
@@ -42,9 +65,8 @@ describe('synthetic in-browser moderation workflow', () => {
   })
 
   it('remains disabled until explicit injection/enablement; non-reviewers cannot see queue data', async () => {
-    const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
+    const { page, diagnostic } = await openFixture(browser, url)
     try {
-      await page.goto(url)
       await page.getByRole('heading', { name: 'Synthetic moderation UI fixture' }).waitFor()
       expect(await page.getByRole('region', { name: 'Report a match participant' }).count()).toBe(0)
       await page.getByLabel('Enable fixture').check()
@@ -57,13 +79,12 @@ describe('synthetic in-browser moderation workflow', () => {
       await page.getByLabel('Synthetic identity').selectOption('signed-out')
       await page.getByText('Sign in again to continue.').first().waitFor()
       expect(await page.getByRole('button', { name: 'Submit report' }).count()).toBe(0)
-    } finally { await page.close() }
+    } catch (error) { await diagnostic(error) } finally { await page.close() }
   }, 20000)
 
   it('submits a real domain record, renders untrusted details as text and requires resolution confirmation', async () => {
-    const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
+    const { page, diagnostic } = await openFixture(browser, url)
     try {
-      await page.goto(url)
       await page.getByLabel('Enable fixture').check()
       await page.getByLabel('Reason').selectOption('harassment')
       await page.getByLabel('Details (optional)').fill('<img src=x onerror=alert(1)>')
@@ -82,13 +103,12 @@ describe('synthetic in-browser moderation workflow', () => {
       await page.getByText('Report escalated for separate review.', { exact: false }).waitFor()
       const violations = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
       expect(violations).toEqual([])
-    } finally { await page.close() }
+    } catch (error) { await diagnostic(error) } finally { await page.close() }
   }, 20000)
 
   it('clears a loaded queue on role revocation and does not resolve an unauthorized request', async () => {
-    const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
+    const { page, diagnostic } = await openFixture(browser, url)
     try {
-      await page.goto(url)
       await page.getByLabel('Enable fixture').check()
       await page.getByLabel('Details (optional)').fill('Synthetic private report')
       await page.getByRole('button', { name: 'Submit report' }).click()
@@ -103,6 +123,6 @@ describe('synthetic in-browser moderation workflow', () => {
       await page.getByRole('button', { name: 'Refresh queue' }).click()
       await page.getByText('Moderator access is required.').waitFor()
       expect(await page.getByRole('article').count()).toBe(0)
-    } finally { await page.close() }
+    } catch (error) { await diagnostic(error) } finally { await page.close() }
   }, 20000)
 })
