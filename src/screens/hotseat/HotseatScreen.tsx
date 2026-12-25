@@ -7,6 +7,7 @@ import {
   redactHotseatFor,
   type HotseatState,
 } from '../../multiplayer'
+import { PARTY } from '../../game/data'
 import './hotseat.css'
 
 const DEFAULT_P1 = ['joker', 'skull', 'panther', 'mona']
@@ -28,6 +29,20 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
     createHotseatMatch({ seed: initialSeed, p1Team: DEFAULT_P1, p2Team: DEFAULT_P2 }),
   )
   const [secondsLeft, setSecondsLeft] = useState(HOTSEAT_TURN_SECONDS)
+  const [setup, setSetup] = useState<'pick-p1' | 'pass-to-p2' | 'pick-p2' | 'play'>('pick-p1')
+  const [p1Team, setP1Team] = useState<string[]>([])
+  const [p2Team, setP2Team] = useState<string[]>([])
+
+  const pickTeam = setup === 'pick-p1' ? p1Team : p2Team
+  const togglePick = (id: string) => {
+    const setter = setup === 'pick-p1' ? setP1Team : setP2Team
+    setter((team) => team.includes(id) ? team.filter((item) => item !== id) : team.length < 4 ? [...team, id] : team)
+  }
+  const startMatch = () => {
+    if (p1Team.length !== 4 || p2Team.length !== 4) return
+    setState(createHotseatMatch({ seed, p1Team, p2Team }))
+    setSetup('play')
+  }
 
   const view = redactHotseatFor(state, state.activePlayer)
   const actor = view.selfUnits.find((u) => u.hp > 0)
@@ -38,7 +53,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
   }, [state.stateVersion, state.activePlayer, view.turnSeconds])
 
   useEffect(() => {
-    if (state.winner !== null || state.handedOff) return
+    if (setup !== 'play' || state.winner !== null || state.handedOff) return
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
@@ -49,12 +64,12 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
       })
     }, 1000)
     return () => window.clearInterval(timer)
-  }, [state.winner, state.handedOff, state.stateVersion, view.turnSeconds])
+  }, [setup, state.winner, state.handedOff, state.stateVersion, view.turnSeconds])
 
   const startRematch = () => {
     const nextSeed = (seed + 1) >>> 0
     setSeed(nextSeed)
-    setState(createHotseatMatch({ seed: nextSeed, p1Team: DEFAULT_P1, p2Team: DEFAULT_P2 }))
+    setState(createHotseatMatch({ seed: nextSeed, p1Team, p2Team }))
   }
 
   return (
@@ -62,12 +77,10 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
       <header className="hotseat-header">
         <div>
           <h1 className="text-lg font-bold tracking-wide">Hot-Seat PvP</h1>
-          <p className="text-xs text-white/70">
-            Round {view.round} / {view.maxRounds} · Active: {view.activePlayer.toUpperCase()}
-          </p>
+          {setup === 'play' && <p>Round {view.round} / {view.maxRounds} · Active: {view.activePlayer.toUpperCase()}</p>}
         </div>
         <div className="flex items-center gap-2">
-          {!state.handedOff && state.winner === null && (
+          {setup === 'play' && !state.handedOff && state.winner === null && (
             <span aria-live="polite" className="rounded bg-white/10 px-3 py-1.5 font-mono text-sm">
               {secondsLeft}s
             </span>
@@ -82,7 +95,26 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
         </div>
       </header>
 
-      {state.winner !== null ? (
+      {setup === 'pick-p1' || setup === 'pick-p2' ? (
+        <section className="hotseat-picker" aria-label={`${setup === 'pick-p1' ? 'P1' : 'P2'} team selection`}>
+          <h2>{setup === 'pick-p1' ? 'P1' : 'P2'}: choose four units</h2>
+          <p>Selected {pickTeam.length} of 4. Your choices stay hidden during the handoff.</p>
+          <div className="hotseat-pick-grid">
+            {PARTY.map((unit) => <button key={unit.id} type="button" aria-pressed={pickTeam.includes(unit.id)} onClick={() => togglePick(unit.id)}>
+              {unit.name} {pickTeam.includes(unit.id) ? '✓' : ''}
+            </button>)}
+          </div>
+          <button type="button" disabled={pickTeam.length !== 4} onClick={() => setup === 'pick-p1' ? setSetup('pass-to-p2') : startMatch()}>
+            {setup === 'pick-p1' ? 'Lock P1 team and pass device' : 'Start match'}
+          </button>
+        </section>
+      ) : setup === 'pass-to-p2' ? (
+        <section className="hotseat-gate" aria-label="Pass device for team selection">
+          <h2>Pass to P2</h2>
+          <p>P1 team is locked. P2 should confirm when they have the device.</p>
+          <button type="button" onClick={() => setSetup('pick-p2')}>P2 Ready</button>
+        </section>
+      ) : state.winner !== null ? (
         <section
           aria-live="assertive"
           className="hotseat-result"
@@ -95,6 +127,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
             Seed {view.replaySeed} · Hash {hashHotseatState(state)}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
+            <button type="button" onClick={() => { setP1Team([]); setP2Team([]); setSetup('pick-p1') }}>New teams</button>
             <button
               type="button"
               onClick={startRematch}
