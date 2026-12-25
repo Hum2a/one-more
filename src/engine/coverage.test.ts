@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { applyLoadout, compareGear, equippedItems, itemOf } from './equipment'
 import { applySavedProgress, awardBattleXp, resolveLearn } from './xp'
 import { createBattle } from './create'
-import { PARTY, SHADOWS } from '../game/data'
+
+const BASE_OPTS = { partyIds: ['joker', 'skull', 'panther', 'mona'], enemyIds: ['jack-frost'] }
 
 describe('coverage: equipment edge cases', () => {
   it('handles undefined loadouts, missing candidates, and stat comparisons', () => {
@@ -16,7 +17,7 @@ describe('coverage: equipment edge cases', () => {
   })
 
   it('applies undefined loadout as a no-op and keeps existing passives', () => {
-    const state = createBattle({ party: PARTY, enemies: [SHADOWS[0]!], seed: 7 })
+    const state = createBattle({ ...BASE_OPTS, seed: 7 })
     const unit = state.party[0]!
     expect(applyLoadout(unit, undefined)).toBe(unit)
     unit.maxHp = 0
@@ -31,7 +32,7 @@ describe('coverage: equipment edge cases', () => {
 
 describe('coverage: xp and learn edge cases', () => {
   it('handles resolveLearn branches for missing pending, missing owner, bad forget id, free slot, and skip', () => {
-    const state = createBattle({ party: PARTY, enemies: [SHADOWS[0]!], seed: 11 })
+    const state = createBattle({ ...BASE_OPTS, seed: 11 })
     const events: Parameters<typeof resolveLearn>[1] = []
     expect(resolveLearn(state, events)).toBe(false)
 
@@ -54,8 +55,7 @@ describe('coverage: xp and learn edge cases', () => {
 
   it('applies saved progress and skips duplicate XP awards', () => {
     const state = createBattle({
-      party: PARTY,
-      enemies: [SHADOWS[0]!],
+      ...BASE_OPTS,
       seed: 13,
       thiefXp: { skull: { id: 'skull', level: 3, xp: 20 } },
     })
