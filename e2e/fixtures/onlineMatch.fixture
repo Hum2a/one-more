@@ -1,0 +1,29 @@
+/** Test-only bridge. Never ships as a Vite entry. The server adapter lives in
+ * the Playwright process and uses synthetic account IDs; no real WSS. */
+import { createRoot } from 'react-dom/client'
+import { OnlineMatchScreen } from '../../src/screens/online/OnlineMatchScreen'
+import type { MatchSocket } from '../../src/multiplayer/browserMatchDriver'
+
+interface FixtureHost {
+  connect(): Promise<string>
+  send(id: string, raw: string): Promise<void>
+  close(id: string): Promise<void>
+  receive(id: string, message?: string, closeCode?: number): void
+}
+const host=window as unknown as FixtureHost
+const sockets=new Map<string,BridgeSocket>()
+class BridgeSocket implements MatchSocket {
+  readyState=0
+  onopen: ((event:Event)=>void)|null=null
+  onmessage: ((event:MessageEvent)=>void)|null=null
+  onclose: ((event:CloseEvent)=>void)|null=null
+  onerror: ((event:Event)=>void)|null=null
+  id?:string
+  constructor(){void host.connect().then(id=>{this.id=id;if(this.readyState===3){void host.close(id);return} sockets.set(id,this);this.readyState=1;this.onopen?.(new Event('open'))}).catch(()=>{this.readyState=3;this.onclose?.({code:1006} as CloseEvent)})}
+  send(raw:string){if(!this.id||this.readyState!==1)throw new Error('socket closed');void host.send(this.id,raw).catch(()=>this.onerror?.(new Event('error')))}
+  close(code=1000){if(this.readyState===3)return;this.readyState=3;if(this.id){sockets.delete(this.id);void host.close(this.id)}this.onclose?.({code} as CloseEvent)}
+}
+host.receive=(id,msg,closeCode)=>{const socket=sockets.get(id);if(!socket)return;if(msg!==undefined)socket.onmessage?.({data:msg} as MessageEvent);if(closeCode!==undefined)socket.close(closeCode)}
+const root=createRoot(document.getElementById('root')!)
+const enabled=new URLSearchParams(location.search).get('enabled')!=='0'
+root.render(<OnlineMatchScreen enabled={enabled} createSocket={()=>new BridgeSocket()} onExit={()=>root.unmount()} onRematch={()=>{document.body.dataset.rematch='requested'}}/>)

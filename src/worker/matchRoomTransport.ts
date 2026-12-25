@@ -44,7 +44,16 @@ export class MatchRoomTransport {
         if (envelope.target !== 'all' && envelope.target !== player) continue
         const seat = this.state.seats[player]
         if (!seat.socketId || (!seat.handshaken && envelope.message.type !== 'welcome' && envelope.message.type !== 'reject' && envelope.message.type !== 'error')) continue
-        result.push({ socketId: seat.socketId, message: envelope.message, ...(envelope.closeCode ? { closeCode: envelope.closeCode } : {}) })
+        let message = envelope.message
+        if (message.type === 'welcome' || message.type === 'snapshot' || message.type === 'events') {
+          const peer = this.state.seats[player === 'p1' ? 'p2' : 'p1']
+          const paused = this.state.pausedAtMs !== undefined
+          const snapshot = { ...message.snapshot, payload: { ...message.snapshot.payload, connection: { peerConnected: peer.handshaken, paused } } }
+          // A paused casual deadline must never appear to be actively counting down.
+          if (paused) { delete snapshot.timerDeadlineMs; message = { ...message, snapshot }; delete message.timerDeadlineMs }
+          else message = { ...message, snapshot }
+        }
+        result.push({ socketId: seat.socketId, message, ...(envelope.closeCode ? { closeCode: envelope.closeCode } : {}) })
       }
     }
     return result
