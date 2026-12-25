@@ -7,6 +7,7 @@ import {
   redactHotseatFor,
   type HotseatState,
 } from '../../multiplayer'
+import './hotseat.css'
 
 const DEFAULT_P1 = ['joker', 'skull', 'panther', 'mona']
 const DEFAULT_P2 = ['fox', 'queen', 'noir', 'crow']
@@ -57,8 +58,8 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4 text-white">
-      <header className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/20 bg-black/70 p-3">
+    <main className="hotseat app">
+      <header className="hotseat-header">
         <div>
           <h1 className="text-lg font-bold tracking-wide">Hot-Seat PvP</h1>
           <p className="text-xs text-white/70">
@@ -84,7 +85,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
       {state.winner !== null ? (
         <section
           aria-live="assertive"
-          className="flex flex-col items-center gap-4 rounded-xl border border-white/20 bg-black/80 p-8 text-center"
+          className="hotseat-result"
         >
           <h2 className="text-2xl font-bold">
             {state.winner === 'draw' ? 'Draw' : `${state.winner.toUpperCase()} wins`}
@@ -113,7 +114,7 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
       ) : state.handedOff ? (
         <section
           aria-label="Pass device privacy screen"
-          className="flex flex-col items-center gap-4 rounded-xl border border-white/20 bg-black/90 p-10 text-center"
+          className="hotseat-gate"
         >
           <h2 className="text-2xl font-bold">Pass to {view.activePlayer.toUpperCase()}</h2>
           <p className="max-w-sm text-sm text-white/75">
@@ -129,8 +130,8 @@ export function HotseatScreen({ onExit, initialSeed = 1337 }: HotseatScreenProps
           </button>
         </section>
       ) : (
-        <section className="flex flex-col gap-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+        <section className="hotseat-play">
+          <div className="hotseat-teams">
             <div className="rounded-lg border border-white/20 bg-black/70 p-3">
               <h2 className="mb-2 text-sm font-bold uppercase tracking-wider">Your team ({view.activePlayer.toUpperCase()})</h2>
               <ul className="flex flex-col gap-2">
