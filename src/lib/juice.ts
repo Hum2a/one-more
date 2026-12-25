@@ -136,10 +136,15 @@ export function recordFlash(historyMs: number[], nowMs: number, windowMs = FLASH
 export function vibrateIfAllowed(pattern: number[], vibrateFn?: (pattern: number[]) => boolean): boolean {
   if (!pattern.length) return false
   if (vibrateFn) return vibrateFn(pattern)
-  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return false
+  if (typeof navigator === 'undefined') return false
+  let played = false
   try {
-    return navigator.vibrate(pattern)
-  } catch {
-    return false
-  }
+    for (const pad of navigator.getGamepads?.() ?? []) {
+      const actuator = (pad as (Gamepad & { vibrationActuator?: { playEffect: (kind: string, options: { duration: number; strongMagnitude: number; weakMagnitude: number }) => Promise<unknown> } }) | null)?.vibrationActuator
+      if (!actuator) continue
+      void actuator.playEffect('dual-rumble', { duration: Math.min(500, pattern.reduce((sum, ms) => sum + ms, 0)), strongMagnitude: 0.55, weakMagnitude: 0.35 }).catch(() => {})
+      played = true
+    }
+  } catch { /* disconnected controller */ }
+  try { return (typeof navigator.vibrate === 'function' && navigator.vibrate(pattern)) || played } catch { return played }
 }

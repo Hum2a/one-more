@@ -12,9 +12,12 @@ import {
   type ShortcutIntent,
 } from './keyboard'
 import { useShowKeyHints } from './useLayout'
+import { BINDING_ACTIONS, DEFAULT_BINDINGS, bindingForHint, resolveBoundKey, type BindingAction } from './keybindings'
+import { gamepadPrompt, readGamepadInputs, type GamepadInput } from './gamepad'
 
 interface KeyboardUi {
   showHints: boolean
+  hint: (label: string) => string
   engaged: boolean
   index: number
   helpOpen: boolean
@@ -27,6 +30,7 @@ const KeyboardContext = createContext<KeyboardUi | null>(null)
 
 const idleUi: KeyboardUi = {
   showHints: false,
+  hint: (label) => label,
   engaged: false,
   index: 0,
   helpOpen: false,
@@ -40,9 +44,9 @@ export function useKeyboardUi(): KeyboardUi {
 }
 
 export function KeyHint({ children }: { children: string }) {
-  const { showHints } = useKeyboardUi()
+  const { showHints, hint } = useKeyboardUi()
   if (!showHints) return null
-  return <kbd className="key-hint" aria-hidden="true">{children}</kbd>
+  return <kbd className="key-hint" aria-hidden="true">{hint(children)}</kbd>
 }
 
 export function HelpButton() {
@@ -73,6 +77,8 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
   const [helpOpen, setHelpOpen] = useState(false)
   const [index, setIndex] = useState(0)
   const [engaged, setEngaged] = useState(false)
+  const [controllerConnected, setControllerConnected] = useState(false)
+  const [controllerId, setControllerId] = useState('')
   const indexRef = useRef(0)
   const helpRef = useRef(false)
   const engagedRef = useRef(false)
@@ -130,7 +136,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         escapeChance: battleNow ? escapeChance(battleNow) : 0,
       })
       const intent = resolveShortcut({
-        key: event.key,
+        key: resolveBoundKey(event.key, api.prefs.keybindings),
         repeat: event.repeat,
         mod: event.ctrlKey || event.metaKey || event.altKey,
         shift: event.shiftKey,
@@ -258,19 +264,86 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  useEffect(() => {
+    if (typeof navigator.getGamepads !== 'function') return
+    const held = new Map<GamepadInput, number>()
+    let connected = false
+    const focusStep = (delta: number) => {
+      const modal = document.querySelector('[aria-modal="true"]')
+      const root = modal ?? document.querySelector('main') ?? document.body
+      const nodes = [...root.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]')]
+        .filter((node) => node.getClientRects().length > 0)
+      if (!nodes.length) return
+      const index = nodes.indexOf(document.activeElement as HTMLElement)
+      nodes[(index + delta + nodes.length) % nodes.length].focus()
+    }
+    const poll = () => {
+      const pad = [...navigator.getGamepads()].find((entry) => entry?.connected)
+      if (Boolean(pad) !== connected) {
+        connected = Boolean(pad)
+        setControllerConnected(connected)
+        setControllerId(pad?.id ?? '')
+        held.clear()
+      }
+      if (!pad) return
+      const api = sessionRef.current
+      const inputs = readGamepadInputs(pad, api.prefs.gamepadBindings)
+      const now = performance.now()
+      for (const input of inputs) {
+        const last = held.get(input)
+        const moving = input === 'up' || input === 'down' || input === 'left' || input === 'right'
+        if (last != null && (!moving || now - last < 170)) continue
+        held.set(input, now)
+        const inList = document.querySelector('[data-kbd-list]') != null && api.screen !== 'settings' && document.querySelector('[aria-modal="true"]') == null
+        if (moving && !inList) {
+          const focused = document.activeElement
+          if ((input === 'left' || input === 'right') && focused instanceof HTMLSelectElement) {
+            const next = Math.max(0, Math.min(focused.options.length - 1, focused.selectedIndex + (input === 'left' ? -1 : 1)))
+            if (next !== focused.selectedIndex) { focused.selectedIndex = next; focused.dispatchEvent(new Event('change', { bubbles: true })) }
+          } else if ((input === 'left' || input === 'right') && focused instanceof HTMLInputElement && focused.type === 'range') {
+            focused.stepUp(input === 'right' ? 1 : -1)
+            focused.dispatchEvent(new Event('input', { bubbles: true }))
+            focused.dispatchEvent(new Event('change', { bubbles: true }))
+          } else focusStep(input === 'up' || input === 'left' ? -1 : 1)
+          continue
+        }
+        if (input === 'confirm' && document.activeElement instanceof HTMLElement && !inList) {
+          const active = document.activeElement
+          if (active.matches('button, input[type="checkbox"], input[type="radio"]')) { active.click(); continue }
+          if (active.matches('input[type="range"]')) continue
+        }
+        const key = moving
+          ? { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[input]
+          : api.prefs.keybindings[input as BindingAction]
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+      }
+      for (const heldInput of held.keys()) if (!inputs.includes(heldInput)) held.delete(heldInput)
+    }
+    const timer = window.setInterval(poll, 40)
+    return () => window.clearInterval(timer)
+  }, [])
+
   const value = useMemo<KeyboardUi>(() => ({
-    showHints,
+    showHints: showHints || controllerConnected,
+    hint: (label) => {
+      const keyboard = bindingForHint(label, session.prefs.keybindings)
+      if (!controllerConnected) return keyboard
+      const action = BINDING_ACTIONS.find((id) => DEFAULT_BINDINGS[id].toLowerCase() === label.toLowerCase() || (label === 'Esc' && id === 'back'))
+      const button = action ? session.prefs.gamepadBindings[action] : -1
+      return button >= 0 ? `${keyboard} · ${gamepadPrompt(button, controllerId)}` : keyboard
+    },
     engaged,
     index,
     helpOpen,
     openHelp: () => { helpRef.current = true; setHelpOpen(true) },
     closeHelp: () => { helpRef.current = false; setHelpOpen(false) },
     current: (itemIndex: number) => engaged && itemIndex === index,
-  }), [showHints, engaged, index, helpOpen])
+  }), [showHints, engaged, index, helpOpen, session.prefs.keybindings, session.prefs.gamepadBindings, controllerConnected, controllerId])
 
   return (
     <KeyboardContext.Provider value={value}>
       {children}
+      {controllerConnected && <p className="controller-status" role="status" aria-label="Controller connected">Controller connected · {gamepadPrompt(0, controllerId)} confirm · {gamepadPrompt(1, controllerId)} back · directional pad to move</p>}
       {helpOpen && <HelpOverlay onClose={() => { helpRef.current = false; setHelpOpen(false) }} />}
     </KeyboardContext.Provider>
   )
@@ -278,6 +351,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
 
 function HelpOverlay({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement | null>(null)
+  const bindings = useSession().prefs.keybindings
   useEffect(() => {
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
     closeRef.current?.focus()
@@ -299,7 +373,7 @@ function HelpOverlay({ onClose }: { onClose: () => void }) {
         <ul>
           {SHORTCUT_HELP.map((row) => (
             <li key={row.keys}>
-              <kbd>{row.keys}</kbd>
+              <kbd>{row.keys.replace(/1 – 8|Enter|Esc|\b[ABIFKTMHS]\b/g, (key) => key === '1 – 8' ? Array.from({ length: 8 }, (_, i) => bindings[['attack', 'gun', 'down-shot', 'persona', 'item', 'guard', 'baton', 'escape'][i] as keyof typeof bindings]).join(' / ') : bindingForHint(key, bindings))}</kbd>
               <span>{row.action}</span>
             </li>
           ))}
