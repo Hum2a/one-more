@@ -1,0 +1,14 @@
+# Account/session domain (MP 06)
+
+`src/worker/accountService.ts` provides the account domain boundary. It is server-only, and not routed by the static Worker.
+
+- Account identity: a randomly generated stable account ID. Guest upgrade preserves this ID, so save data, online room membership and rankings can key on it. Display names are labels only, never principals.
+- Session: cryptographic 32-byte random bearer, SHA-256 digest persisted, seven-day expiry, expiry enforced during every authenticated operation. Upgrade rotates all guest sessions; sign-out revokes one or all sessions; maximum eight live devices. Never expose digests in exports.
+- Identity provider: only an injected trusted verifier returns a principal after validating issuer, audience, subject, nonce, expiry and one-use proof. Raw request claims must not become linked subjects. A uniqueness constraint on issuer + subject is required; conflicting upgrade rejects atomically instead of merging accounts. Guest creation and sign-in require abuse controls at the HTTP boundary.
+- Storage: `AccountStore.transact` is a serializable transaction contract for account mutations, identity linking, session rotation and revocation together. Its callback is synchronous, does no external I/O, and must either commit entirely or roll back. A production adapter must use indexed, bounded rows (not load all users into memory), uniqueness constraints, and expiry cleanup. The fixture is synthetic and not a deployment adapter.
+- Other domains: call `authenticate` server-side on the supplied session credential to obtain the server-owned accountId; ignore IDs submitted by the browser. All save rows, lobby invitations, reports, and rankings must be scoped to that principal. Account deletion requires revoking sessions and cascading deletion/anonymization of all dependent data as one coordinated operation. `deleteAccountIdentity` only deletes the identity/profile/session domain and must not be presented as full account deletion.
+- Transport: future HTTPS routes require Secure HttpOnly SameSite cookies, CSRF checks for unsafe requests, explicit same-origin policy, request size limits, rate limits and proof verification. No tokens in logs, URLs, replays, localStorage or analytics. Add device removal, privacy/storage notice, and user-facing export/delete flows before feature enablement.
+
+## Rollout status
+
+No Worker routes, database bindings, provider credentials, migrations, or remote auth operations added. This is a testable domain core, **not** an enabled online authentication feature. Remaining #103 acceptance: a production-grade atomic persistence adapter, real verified provider integration, rate limiting/profanity policy, account/device UI, full dependent data export/deletion and two-device guest upgrade integration. Controlled local test deployment only after the owner selects the provider and explicitly authorizes binding setup.
