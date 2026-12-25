@@ -4,7 +4,7 @@
       "files": ["src/scene3d/**/*.ts", "src/scene3d/**/*.tsx"],
       "rules": {
         "no-restricted-imports": ["error", {
-          "patterns": [{ "group": ["**/engine/**", "**/ui/SessionProvider"], "message": "Pass plain presentation data into the 3D scene." }]
+          "patterns": [{ "group": ["**/engine", "**/engine/**", "**/ui/SessionProvider"], "message": "Pass plain presentation data into the 3D scene." }]
         }]
       }
     },
@@ -26,7 +26,7 @@
             ],
             "patterns": [
               {
-                "group": ["**/lib/**", "**/components/**", "**/App.tsx"],
+                "group": ["**/lib/**", "**/components/**", "**/scene3d", "**/scene3d/**", "**/App.tsx"],
                 "message": "The battle engine cannot import UI, audio, or app modules."
               }
             ]

@@ -5,6 +5,7 @@ import { SHOTS, advanceShot, cinematicPose, idleShot } from './cinematics'
 import { MAX_PARTICLES, allOutPhase, effectFor, effectPoints } from './vfx'
 import { activePostFlags, createPostEffects } from './postEffects'
 import { fitsTextureBudget, textureBytes } from './textureBudget'
+import { pickTarget } from './targeting'
 
 /** Owns all GPU resources created by the 3D foundation. No battle state lives here. */
 export interface SceneController { update: (presentation: ScenePresentation) => void; dispose: () => void }
@@ -180,6 +181,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   let lossTimer: number | undefined
 
   let current: ScenePresentation | null = null
+  let hoveredUid: string | null = null
   let clock = idleShot()
   let lastTime: number | undefined
   const draw = (time: number) => {
@@ -200,6 +202,10 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
         mesh.quaternion.copy(camera.quaternion)
         if (mesh.userData.down) mesh.rotateZ(-Math.PI / 3)
       }
+    }
+    for (const [uid, mesh] of unitMeshes) {
+      const isActionUnit = uid === current?.actorUid || current?.targetUids.includes(uid)
+      mesh.material.emissive.set(uid === hoveredUid ? '#a37825' : isActionUnit ? '#444444' : '#000000')
     }
     effectGeometry.setDrawRange(0, 0)
     apparition.visible = false
@@ -284,16 +290,38 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     resize()
   }
   const onVisibility = () => { lastTime = undefined; if (!document.hidden) invalidate() }
-  const onPointer = (event: PointerEvent) => {
+  const targetAt = (event: PointerEvent): string | null => {
+    if (!current || lost || disposed) return null
+    // DOM units are authoritative and retain hit targets, keyboard, controller and accessibility.
+    const domUnit = event.target instanceof Element ? event.target.closest('[data-unit-uid]') : null
+    if (domUnit) return pickTarget(current.units, domUnit.getAttribute('data-unit-uid') ?? undefined)
+    if (event.target !== canvas) return null
     const rect = canvas.getBoundingClientRect()
+    if (!rect.width || !rect.height) return null
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
+    scene.updateMatrixWorld(true)
+    camera.updateMatrixWorld(true)
     raycaster.setFromCamera(pointer, camera)
-    const hit = raycaster.intersectObjects([...unitMeshes.values()])[0]
-    if (hit?.object.userData.targetable) onPick(hit.object.userData.uid as string)
+    const nearest = raycaster.intersectObjects([...unitMeshes.values()])[0]
+    return pickTarget(current.units, nearest?.object.userData.uid as string | undefined)
   }
+  const setHovered = (uid: string | null) => {
+    if (hoveredUid === uid) return
+    hoveredUid = uid
+    canvas.style.cursor = uid ? 'crosshair' : ''
+    invalidate()
+  }
+  const onHover = (event: PointerEvent) => setHovered(targetAt(event))
+  const onLeave = () => setHovered(null)
+  const onPointer = (event: PointerEvent) => {
+    const uid = targetAt(event)
+    if (uid) onPick(uid)
+  }
+  const arenaElement = canvas.parentElement
   const update = (presentation: ScenePresentation) => {
     const tierChanged = current?.lowQuality !== presentation.lowQuality
     current = presentation
+    if (hoveredUid && !pickTarget(presentation.units, hoveredUid)) setHovered(null)
     if (tierChanged) resize()
     const { arena, effectsOn, units, actorUid, targetUids } = presentation
     updateSummon(presentation.effectsOn && !presentation.reducedMotion && !presentation.lowQuality ? presentation.summonArt ?? null : null)
@@ -360,6 +388,8 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   const observer = new ResizeObserver(resize)
   observer.observe(canvas)
   canvas.addEventListener('pointerup', onPointer)
+  arenaElement?.addEventListener('pointermove', onHover)
+  arenaElement?.addEventListener('pointerleave', onLeave)
   canvas.addEventListener('webglcontextlost', onLost)
   canvas.addEventListener('webglcontextrestored', onRestored)
   document.addEventListener('visibilitychange', onVisibility)
@@ -371,6 +401,8 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     if (frame) cancelAnimationFrame(frame)
     observer.disconnect()
     canvas.removeEventListener('pointerup', onPointer)
+    arenaElement?.removeEventListener('pointermove', onHover)
+    arenaElement?.removeEventListener('pointerleave', onLeave)
     canvas.removeEventListener('webglcontextlost', onLost)
     canvas.removeEventListener('webglcontextrestored', onRestored)
     document.removeEventListener('visibilitychange', onVisibility)
