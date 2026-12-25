@@ -25,7 +25,8 @@ async function waitForServer(url, child) {
 }
 
 async function openFixture(browser, url) {
-  const page = await browser.newPage({ viewport: { width: 430, height: 932 } })
+  const context = await browser.newContext({ viewport: { width: 430, height: 932 } })
+  const page = await context.newPage()
   page.setDefaultTimeout(6000)
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -41,9 +42,9 @@ Fixture body: ${body?.slice(0, 1200)}`)
     const response = await page.goto(url)
     if (!response?.ok()) throw new Error(`Fixture navigation HTTP ${response?.status()}`)
     await page.getByRole('heading', { name: 'Synthetic moderation UI fixture' }).waitFor()
-    return { page, diagnostic }
+    return { page, context, diagnostic }
   } catch (error) {
-    try { await diagnostic(error) } finally { await page.close() }
+    try { await diagnostic(error) } finally { await context.close() }
   }
 }
 
@@ -65,25 +66,25 @@ describe('synthetic in-browser moderation workflow', () => {
   })
 
   it('remains disabled until explicit injection/enablement; non-reviewers cannot see queue data', async () => {
-    const { page, diagnostic } = await openFixture(browser, url)
+    const { page, context, diagnostic } = await openFixture(browser, url)
     try {
       await page.getByRole('heading', { name: 'Synthetic moderation UI fixture' }).waitFor()
       expect(await page.getByRole('region', { name: 'Report a match participant' }).count()).toBe(0)
       await page.getByLabel('Enable fixture').check()
       await page.getByRole('button', { name: 'Submit report' }).waitFor()
       await page.getByText('Moderator access is required.').waitFor()
-      expect(await page.getByLabel('Participant').locator('option').allTextContents()).toEqual(['Opponent'])
+      expect(await page.getByRole('combobox', { name: 'Participant', exact: true }).locator('option').allTextContents()).toEqual(['Opponent'])
       expect(await page.getByLabel('Synthetic request history').textContent()).not.toContain('queue')
       const violations = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
       expect(violations).toEqual([])
       await page.getByLabel('Synthetic identity').selectOption('signed-out')
       await page.getByText('Sign in again to continue.').first().waitFor()
       expect(await page.getByRole('button', { name: 'Submit report' }).count()).toBe(0)
-    } catch (error) { await diagnostic(error) } finally { await page.close() }
+    } catch (error) { await diagnostic(error) } finally { await context.close() }
   }, 20000)
 
   it('submits a real domain record, renders untrusted details as text and requires resolution confirmation', async () => {
-    const { page, diagnostic } = await openFixture(browser, url)
+    const { page, context, diagnostic } = await openFixture(browser, url)
     try {
       await page.getByLabel('Enable fixture').check()
       await page.getByLabel('Reason').selectOption('harassment')
@@ -103,11 +104,11 @@ describe('synthetic in-browser moderation workflow', () => {
       await page.getByText('Report escalated for separate review.', { exact: false }).waitFor()
       const violations = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
       expect(violations).toEqual([])
-    } catch (error) { await diagnostic(error) } finally { await page.close() }
+    } catch (error) { await diagnostic(error) } finally { await context.close() }
   }, 20000)
 
   it('clears a loaded queue on role revocation and does not resolve an unauthorized request', async () => {
-    const { page, diagnostic } = await openFixture(browser, url)
+    const { page, context, diagnostic } = await openFixture(browser, url)
     try {
       await page.getByLabel('Enable fixture').check()
       await page.getByLabel('Details (optional)').fill('Synthetic private report')
@@ -125,6 +126,6 @@ describe('synthetic in-browser moderation workflow', () => {
       await page.getByRole('button', { name: 'Refresh queue' }).click()
       await page.getByText('Moderator access is required.').waitFor()
       expect(await page.getByRole('article').count()).toBe(0)
-    } catch (error) { await diagnostic(error) } finally { await page.close() }
+    } catch (error) { await diagnostic(error) } finally { await context.close() }
   }, 20000)
 })
