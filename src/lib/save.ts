@@ -1,3 +1,4 @@
+import { PERSONA_BY_ID, SKILLS } from '../game/data'
 import { normalizeWallet, type Wallet } from '../engine'
 import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { PARTY } from '../game/data'
@@ -48,6 +49,9 @@ export interface SaveProgress {
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
   teamPresets: TeamPreset[]
+  jokerPersonaId?: string
+  jokerStockIds?: string[]
+  jokerSkillIds?: string[]
 }
 
 export interface SaveSlot {
@@ -195,7 +199,10 @@ export function normalizeProgress(value: unknown): SaveProgress {
     : fallback.team
   return {
     wallet: normalizeWallet(raw.wallet),
-    team: team.length === 4 ? team : fallback.team,
+    team: team.length >= 1 ? [...new Set(team)] : fallback.team,
+    ...(team.includes('joker') && typeof raw.jokerPersonaId === 'string' && Object.hasOwn(PERSONA_BY_ID, raw.jokerPersonaId) ? { jokerPersonaId: raw.jokerPersonaId } : {}),
+    ...(team.includes('joker') && Array.isArray(raw.jokerStockIds) && raw.jokerStockIds.length > 0 && raw.jokerStockIds.every(id=>typeof id==='string' && Object.hasOwn(PERSONA_BY_ID,id)) ? { jokerStockIds: [...new Set(raw.jokerStockIds)] } : {}),
+    ...(team.includes('joker') && raw.jokerPersonaId && Array.isArray(raw.jokerSkillIds) && raw.jokerSkillIds.length >= 1 && raw.jokerSkillIds.length <= 8 && raw.jokerSkillIds.every(id=>typeof id==='string' && Object.hasOwn(SKILLS,id)) ? { jokerSkillIds: [...new Set(raw.jokerSkillIds)] } : {}),
     mode: MODES.includes(raw.mode as GameMode) ? raw.mode as GameMode : fallback.mode,
     difficulty: DIFFICULTIES.includes(raw.difficulty as GameDifficulty) ? raw.difficulty as GameDifficulty : fallback.difficulty,
     bossId: BOSSES.includes(raw.bossId as BossId) ? raw.bossId as BossId : fallback.bossId,

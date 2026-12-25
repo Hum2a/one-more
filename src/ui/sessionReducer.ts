@@ -35,6 +35,9 @@ export interface SessionState {
   difficulty: Difficulty
   team: string[]
   teamPresets: TeamPreset[]
+  jokerPersonaId?: string
+  jokerStockIds?: string[]
+  jokerSkillIds?: string[]
   battle: BattleState | null
   wave: number
   menu: Menu
@@ -69,7 +72,8 @@ export type SessionAction =
   | { type: 'set-mode'; mode: Mode }
   | { type: 'set-difficulty'; difficulty: Difficulty }
   | { type: 'toggle-team'; id: string }
-  | { type: 'set-team-and-wallet'; team: string[]; wallet: Wallet }
+  | { type: 'set-team-and-wallet'; team: string[]; wallet: Wallet; jokerPersonaId?: string; jokerStockIds?: string[]; jokerSkillIds?: string[] }
+  | { type: 'set-joker-loadout'; jokerPersonaId?: string; jokerStockIds?: string[]; jokerSkillIds?: string[] }
   | { type: 'save-team-preset'; preset: TeamPreset }
   | { type: 'delete-team-preset'; name: string }
   | { type: 'set-boss'; bossId: 'satan' | 'satanael' }
@@ -268,10 +272,12 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       const team = state.team.includes(action.id)
         ? state.team.filter((t) => t !== action.id)
         : state.team.length < 4 ? [...state.team, action.id] : state.team
-      return { state: { ...state, team }, events: [] }
+      return { state: { ...state, team, ...(team.includes('joker') ? {} : { jokerPersonaId: undefined, jokerStockIds: undefined, jokerSkillIds: undefined }) }, events: [] }
     }
+    case 'set-joker-loadout':
+      return { state: { ...state, jokerPersonaId: action.jokerPersonaId, jokerStockIds: action.jokerStockIds, jokerSkillIds: action.jokerSkillIds }, events: [] }
     case 'set-team-and-wallet':
-      return { state: { ...state, team: [...action.team], wallet: action.wallet }, events: [] }
+      return { state: { ...state, team: [...action.team], wallet: action.wallet, jokerPersonaId: action.jokerPersonaId, jokerStockIds: action.jokerStockIds, jokerSkillIds: action.jokerSkillIds }, events: [] }
     case 'save-team-preset':
       return { state: { ...state, teamPresets: normalizeTeamPresets([...state.teamPresets.filter((preset) => preset.name !== action.preset.name), action.preset]) }, events: [] }
     case 'delete-team-preset':
@@ -346,6 +352,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
       const enemyIds = enemyIdsFor(state, action.mode, action.wave, action.seed)
       const setup: BattleSetup = {
         seed: action.seed, partyIds: [...state.team], enemyIds, difficulty: state.difficulty,
+        jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
+        loadouts: structuredClone(state.wallet.loadouts), personaXp: structuredClone(state.personaXp), thiefXp: structuredClone(state.thiefXp), compendium: [...state.compendium],
         items: { ...state.wallet.items }, carry: action.carry, recruited: action.recruited ?? [],
       }
       const battle = createBattle({
@@ -356,6 +364,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         carry: action.carry,
         items: state.wallet.items,
         recruited: action.recruited ?? [],
+        jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
         loadouts: state.wallet.loadouts,
         personaXp: state.personaXp,
         thiefXp: state.thiefXp,
@@ -460,7 +469,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
           ...state,
           wallet: action.progress.wallet,
           team: action.progress.team,
-          teamPresets: action.progress.teamPresets ?? [],
+          teamPresets: action.progress.teamPresets ?? [], jokerPersonaId: action.progress.jokerPersonaId, jokerStockIds: action.progress.jokerStockIds, jokerSkillIds: action.progress.jokerSkillIds,
           mode: action.progress.mode,
           difficulty: action.progress.difficulty,
           bossId: action.progress.bossId,

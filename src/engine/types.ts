@@ -167,6 +167,9 @@ export interface CreateOptions {
   items?: Record<string, number>
   recruited?: BattleState['recruited']
   loadouts?: Record<string, EquipmentLoadout>
+  jokerPersonaId?: string
+  jokerStockIds?: string[]
+  jokerSkillIds?: string[]
   personaXp?: Record<string, PersonaProgress>
   thiefXp?: Record<string, ThiefProgress>
   compendium?: string[]

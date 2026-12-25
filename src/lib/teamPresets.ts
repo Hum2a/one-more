@@ -26,7 +26,7 @@ export function normalizeTeamPresets(value: unknown): TeamPreset[] {
 /** Apply a shared equipment plan only when every listed item is owned. */
 export function applyTeamEquipment(wallet: Wallet, code: TeamCode): Wallet {
   let next = structuredClone(wallet)
-  for (const ownerId of Object.keys(next.loadouts)) {
+  for (const ownerId of code.team) {
     for (const slot of SLOTS) next = unequipItem(next, ownerId, slot)
   }
   for (const ownerId of code.team) {

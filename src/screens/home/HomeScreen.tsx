@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ELEMENT_LABEL, PARTY } from '../../game/data'
+import { ELEMENT_LABEL, PARTY, JOKER_PERSONAS, SKILLS } from '../../game/data'
 import type { Difficulty } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { HelpButton, KeyHint } from '../../lib/useKeyboard'
@@ -18,7 +18,7 @@ import { MAX_TEAM_PRESETS } from '../../lib/teamPresets'
 
 export function HomeScreen() {
   const {
-    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, applyTeamCode, teamPresets, saveTeamPreset, deleteTeamPreset, startBattle, wave,
+    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, applyTeamCode, teamPresets, jokerPersonaId, jokerStockIds, jokerSkillIds, personaXp, setJokerLoadout, saveTeamPreset, deleteTeamPreset, startBattle, wave,
     setScreen, startTutorial, prefs,
   } = useSession()
   const finePointer = useFinePointer()
@@ -28,7 +28,7 @@ export function HomeScreen() {
 
   function currentTeamCode() {
     const loadouts = Object.fromEntries(team.filter((id) => wallet.loadouts[id]).map((id) => [id, wallet.loadouts[id]]))
-    return parseTeamCode(encodeTeamCode(team, loadouts))
+    return parseTeamCode(encodeTeamCode(team, loadouts, team.includes('joker') ? jokerPersonaId : undefined, team.includes('joker') ? jokerStockIds : undefined, team.includes('joker') ? jokerSkillIds : undefined))
   }
 
   function importTeam() {
@@ -110,7 +110,7 @@ export function HomeScreen() {
       <SaveSlots />
 
       <section className="home-team" aria-label="Team select">
-        <h2>Phantom Thieves <span className="hint">pick 4 ({team.length}/4)</span></h2>
+        <h2>Phantom Thieves <span className="hint">pick 1–4 ({team.length}/4)</span></h2>
         <div className="team-grid">
           {PARTY.map((unit) => {
             const weak = Object.entries(unit.affinities).filter(([, v]) => v === 'weak').map(([k]) => ELEMENT_LABEL[k as keyof typeof ELEMENT_LABEL])
@@ -128,16 +128,40 @@ export function HomeScreen() {
 
       <section className="home-team" aria-label="Team code">
         <h2>Team presets and code</h2>
+        {team.includes('joker') && <fieldset><legend>Wild Card loadout</legend>
+          <label htmlFor="opening-persona">Starting Persona</label>
+          <select id="opening-persona" value={jokerPersonaId ?? (jokerStockIds?.[0] ?? 'arsene')} onChange={e => setJokerLoadout(e.target.value, jokerStockIds)}>
+            {JOKER_PERSONAS.filter(p => !jokerStockIds || jokerStockIds.includes(p.id)).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <p>Select the available starting stock (at least one Persona). Skills follow your learned Persona progress.</p>
+          {JOKER_PERSONAS.map(p => {
+            const stock = jokerStockIds ?? JOKER_PERSONAS.map(v => v.id)
+            return <label key={p.id} style={{display:'block'}}><input type="checkbox" checked={stock.includes(p.id)} disabled={stock.length===1 && stock.includes(p.id)} onChange={e => {
+              const next = e.target.checked ? [...stock,p.id] : stock.filter(id=>id!==p.id)
+              setJokerLoadout(jokerPersonaId && next.includes(jokerPersonaId) ? jokerPersonaId : next[0], next)
+            }} /> {p.name} — {p.skills.join(', ')}</label>
+          })}
+          {(() => {
+            const current = jokerPersonaId ?? jokerStockIds?.[0] ?? 'arsene'
+            const learned = personaXp[current]?.skills ?? JOKER_PERSONAS.find(p => p.id === current)?.skills ?? []
+            const selected = jokerSkillIds?.filter(id=>learned.includes(id)) ?? learned
+            return <fieldset><legend>Opening Persona skills</legend>{learned.map(id=><label key={id} style={{display:'block'}}><input type="checkbox" checked={selected.includes(id)} disabled={selected.length===1 && selected.includes(id)} onChange={e=>{
+              const next = e.target.checked ? [...selected,id] : selected.filter(v=>v!==id)
+              setJokerLoadout(current,jokerStockIds,next)
+            }}/>{SKILLS[id]?.name ?? id}</label>)}<button type="button" className="ghost-btn" onClick={()=>setJokerLoadout(current,jokerStockIds)}>Use all learned skills</button></fieldset>
+          })()}
+          <button type="button" className="ghost-btn" onClick={() => setJokerLoadout(undefined,undefined)}>Reset stock</button>
+        </fieldset>}
         <p>Codes contain roster and equipment IDs only. Import requires you to own the equipment.</p>
         <label htmlFor="team-code">Code</label>
         <textarea id="team-code" value={teamCode} onChange={(event) => setTeamCode(event.target.value)} rows={3} />
         <div>
-          <button type="button" className="ghost-btn" disabled={team.length !== 4} onClick={() => { setTeamCode(JSON.stringify(currentTeamCode())); setTeamCodeMessage('Team code ready to copy.') }}>Create code</button>
+          <button type="button" className="ghost-btn" disabled={team.length === 0} onClick={() => { setTeamCode(JSON.stringify(currentTeamCode())); setTeamCodeMessage('Team code ready to copy.') }}>Create code</button>
           <button type="button" className="ghost-btn" onClick={importTeam}>Import code</button>
         </div>
         <label htmlFor="preset-name">Preset name</label>
         <input id="preset-name" maxLength={32} value={presetName} onChange={(event) => setPresetName(event.target.value)} />
-        <button type="button" className="ghost-btn" disabled={team.length !== 4 || !presetName.trim() || (teamPresets.length >= MAX_TEAM_PRESETS && !teamPresets.some((preset) => preset.name === presetName.trim()))} onClick={() => { saveTeamPreset(presetName.trim(), currentTeamCode()); setTeamCodeMessage('Preset saved with your game data.') }}>Save preset</button>
+        <button type="button" className="ghost-btn" disabled={team.length === 0 || !presetName.trim() || (teamPresets.length >= MAX_TEAM_PRESETS && !teamPresets.some((preset) => preset.name === presetName.trim()))} onClick={() => { saveTeamPreset(presetName.trim(), currentTeamCode()); setTeamCodeMessage('Preset saved with your game data.') }}>Save preset</button>
         <ul>
           {teamPresets.map((preset) => <li key={preset.name}>
             <span>{preset.name}</span>{' '}
@@ -148,8 +172,8 @@ export function HomeScreen() {
         <p role="status">{teamCodeMessage}</p>
       </section>
 
-      <button type="button" className="start-button" data-kbd-primary disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, [], true)}>
-        {team.length === 4 ? <>Take Your Time — Fight!<KeyHint>Enter</KeyHint></> : `Pick ${4 - team.length} more`}
+      <button type="button" className="start-button" data-kbd-primary disabled={team.length === 0} onClick={() => startBattle(mode, 1, undefined, [], true)}>
+        {team.length > 0 ? <>Take Your Time — Fight!<KeyHint>Enter</KeyHint></> : 'Pick at least one'}
       </button>
 
       <section className="howto">

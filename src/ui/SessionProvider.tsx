@@ -1,3 +1,4 @@
+import { PERSONA_BY_ID } from '../game/data'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings, syncMusic } from '../lib/audio'
 import { emptyBestiary } from '../lib/bestiary'
@@ -57,6 +58,7 @@ interface SessionApi extends SessionState {
   equip: (ownerId: string, itemId: string) => void
   unequip: (ownerId: string, slot: EquipSlot) => void
   toggleTeam: (id: string) => void
+  setJokerLoadout: (jokerPersonaId?: string, jokerStockIds?: string[], jokerSkillIds?: string[]) => void
   applyTeamCode: (code: TeamCode) => string | null
   saveTeamPreset: (name: string, code: TeamCode) => void
   deleteTeamPreset: (name: string) => void
@@ -181,7 +183,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!adapter) return
     const progress: SaveProgress = {
       wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
-      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium, teamPresets: state.teamPresets,
+      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium, teamPresets: state.teamPresets, jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
     }
     const settings = packSettings(state)
     setSaveDoc((current) => {
@@ -191,7 +193,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.teamPresets, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.teamPresets, state.jokerPersonaId, state.jokerStockIds, state.jokerSkillIds, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
@@ -349,12 +351,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     equip: (ownerId, itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'equip', ownerId, itemId }); playSfx('select') },
     unequip: (ownerId, slot) => { setAutosaveAt(Date.now()); dispatch({ type: 'unequip', ownerId, slot }); playSfx('select') },
     toggleTeam: (id) => { playSfx('select'); dispatch({ type: 'toggle-team', id }) },
+    setJokerLoadout: (jokerPersonaId, jokerStockIds, jokerSkillIds) => dispatch({type:'set-joker-loadout', jokerPersonaId, jokerStockIds, jokerSkillIds}),
     applyTeamCode: (code) => {
       try {
         const safe = parseTeamCode(JSON.stringify(code))
-        if (safe.jokerPersonaId) return 'Persona assignment is not available yet.'
+        const skills = safe.jokerPersonaId ? stateRef.current.personaXp[safe.jokerPersonaId]?.skills ?? PERSONA_BY_ID[safe.jokerPersonaId]?.skills ?? [] : []
+        if (safe.jokerSkillIds?.some(id => !skills.includes(id))) return 'This team uses a skill you have not learned.'
         const wallet = applyTeamEquipment(stateRef.current.wallet, safe)
-        dispatch({ type: 'set-team-and-wallet', team: safe.team, wallet })
+        dispatch({ type: 'set-team-and-wallet', team: safe.team, wallet, jokerPersonaId: safe.jokerPersonaId, jokerStockIds: safe.jokerStockIds, jokerSkillIds: safe.jokerSkillIds })
         return null
       } catch (error) { return error instanceof Error ? error.message : 'Could not apply team.' }
     },
@@ -386,7 +390,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const progress: SaveProgress = {
         wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
         difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
-        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium, teamPresets: stateRef.current.teamPresets,
+        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium, teamPresets: stateRef.current.teamPresets, jokerPersonaId: stateRef.current.jokerPersonaId, jokerStockIds: stateRef.current.jokerStockIds, jokerSkillIds: stateRef.current.jokerSkillIds,
       }
       const settings = packSettings(stateRef.current)
       setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings, stateRef.current.bestiary), index, Date.now()) : current))
