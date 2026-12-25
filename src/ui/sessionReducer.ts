@@ -199,7 +199,7 @@ function commitAction(state: SessionState, action: Action): ReduceResult {
   return { state: afterEvents(cleared, events), events }
 }
 
-function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number): string[] {
+export function enemyIdsFor(state: SessionState, mode: Mode, wave: number, seed: number): string[] {
   if (mode === 'boss') return [state.bossId]
   if (mode === 'waves') {
     const tier = WAVE_TIERS[Math.min(WAVE_TIERS.length - 1, wave - 1)]

@@ -10,8 +10,9 @@ import { hashState, type Action, type AutoConfig, type BattleState } from '../en
 import { configureTelemetry, recordEvent, setDebugContext } from '../lib/telemetry'
 import { CONTENT_VERSION, type EquipSlot } from '../game/data'
 import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
-import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
+import { initialSession, sessionReducer, enemyIdsFor, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
+import { nextWaveArtUrls, preloadImages } from '../lib/artPreload'
 import { useBattleFx } from './useBattleFx'
 
 function packSettings(state: SessionState): SaveSettings {
@@ -48,6 +49,7 @@ interface SessionApi extends SessionState {
   /** Take over: stops auto at once. */
   stopAuto: () => void
   setAutoConfig: (config: Partial<AutoConfig>) => void
+  nextWaveArtReady: boolean
   startBattle: StartBattle
   doAction: (action: Action) => void
   buy: (itemId: string) => void
@@ -99,6 +101,8 @@ const SessionContext = createContext<SessionApi | null>(null)
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(initialSession)
   const stateRef = useRef(state)
+  const wavePrep = useRef<{ battleId: string; wave: number; seed: number } | null>(null)
+  const [preparedFor, setPreparedFor] = useState<string | null>(null)
   const creditedRef = useRef<{ battleId: string; yen: number }>({ battleId: '', yen: 0 })
   const telemetryBattleRef = useRef('')
   const telemetryFinishedRef = useRef('')
@@ -277,12 +281,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [state.battle, state.record, state.mode, state.difficulty])
 
+  // Choose the actual next wave's seed once, while playing the current wave.
+  // The same seed is consumed on Next Wave; never prefetch an arbitrary roster.
+  const currentBattleId = state.battle?.battleId
+  useEffect(() => {
+    if (state.mode !== 'waves' || state.screen !== 'battle' || !currentBattleId) return
+    const current = stateRef.current
+    let prep = wavePrep.current
+    if (!prep || prep.battleId !== currentBattleId || prep.wave !== state.wave + 1) {
+      prep = { battleId: currentBattleId, wave: state.wave + 1, seed: Math.floor(Math.random() * 2 ** 31) }
+      wavePrep.current = prep
+    }
+    let active = true
+    const selectedId = prep.battleId
+    void preloadImages(nextWaveArtUrls(enemyIdsFor(current, 'waves', prep.wave, prep.seed)), undefined, 1, true)
+      .then(() => { if (active) setPreparedFor(selectedId) })
+    return () => { active = false }
+  }, [currentBattleId, state.mode, state.screen, state.wave])
+
   const startBattle = useCallback<StartBattle>((nextMode, nextWave, carry, recruited = [], preview = false) => {
+    const prep = wavePrep.current
+    const usePrepared = nextMode === 'waves' && prep && prep.battleId === stateRef.current.battle?.battleId && prep.wave === nextWave
     dispatch({
       type: 'start-battle',
       mode: nextMode,
       wave: nextWave,
-      seed: Math.floor(Math.random() * 2 ** 31),
+      seed: usePrepared ? prep.seed : Math.floor(Math.random() * 2 ** 31),
       carry,
       recruited,
       preview,
@@ -305,6 +329,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     cycleSpeed: () => dispatch({ type: 'set-speed', speed: nextSpeed(stateRef.current.speeds[stateRef.current.mode]) }),
     skipFx,
     startBattle,
+    nextWaveArtReady: state.mode !== 'waves' || preparedFor === currentBattleId,
     doAction: (action) => {
       if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
       dispatch({ type: 'apply', action })
@@ -413,7 +438,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return message
       }
     },
-  }), [state, popups, banner, anim, juice, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice])
+  }), [state, popups, banner, anim, juice, skipFx, startBattle, preparedFor, currentBattleId, dispatch, saveDoc, saveReady, saveNotice])
 
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }
