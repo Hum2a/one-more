@@ -15,8 +15,8 @@
   padding: 6px 8px; font-size: 0.72rem;
 }
 .affinity-cell em { font-style: normal; font-weight: 900; letter-spacing: 0.06em; }
-.aff-weak em { color: #ff5252; } .aff-resist em { color: var(--cyan); }
-.aff-null em, .aff-drain em, .aff-repel em { color: var(--highlight); }
+.aff-weak em { color: var(--aff-weak, #ff5252); } .aff-resist em { color: var(--aff-resist, var(--cyan)); }
+.aff-null em, .aff-drain em, .aff-repel em { color: var(--aff-guard, var(--highlight)); }
 .aff-neutral em { color: var(--muted); } .aff-unknown em { color: #666; }
 .analyze-btn { width: 100%; margin-top: 10px; }
 .inspect-skills { color: var(--muted); font-size: 0.85rem; line-height: 1.5; margin: 10px 0 0; }

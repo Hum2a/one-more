@@ -339,11 +339,15 @@ describe('expansion systems', () => {
 describe('persona 5 mechanics completion', () => {
   it('Joker Wild Card switches Persona once per turn without consuming it', () => {
     const state = battle(['slime'], 42)
-    expect(state.party[0].personaStock?.length).toBeGreaterThanOrEqual(5)
-    const switched = applyAction(state, { type: 'switch', personaId: 'mothman' })
+    expect(state.party[0].personaStock?.map((persona) => persona.id)).toEqual(['arsene'])
+    expect(applyAction(state, { type: 'switch', personaId: 'mothman' }).state.party[0].persona).not.toBe('Mothman')
+    const stocked = createBattle({ partyIds: party, enemyIds: ['slime'], seed: 42, recruited: [{ shadowId: 'mothman', shadowName: 'Mothman', skillId: 'zionga', ownerDefId: 'joker' }] })
+    stocked.activeUid = stocked.party[0].uid
+    stocked.phase = 'player'
+    const switched = applyAction(stocked, { type: 'switch', personaId: 'mothman' })
     expect(switched.state.party[0].persona).toBe('Mothman')
     expect(switched.state.party[0].skills).toContain('zionga')
-    expect(switched.state.party[0].affinities.elec).toBe('resist')
+    expect(switched.state.party[0].affinities).toEqual(stocked.party[0].personaStock?.find((persona) => persona.id === 'mothman')?.affinities)
     expect(switched.state.phase).toBe('player')
     expect(activeCombatant(switched.state).uid).toBe(switched.state.party[0].uid)
     const again = applyAction(switched.state, { type: 'switch', personaId: 'loki' })

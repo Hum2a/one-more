@@ -70,6 +70,9 @@ jobs:
           npx tsc -b
           npx vite build
 
+      - name: 3D bundle budget
+        run: npm run check:3d-budget
+
       - name: Bundle size report
         run: |
           {

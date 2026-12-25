@@ -4,7 +4,7 @@ import { BATTLE_EVENT_KINDS, EVENT_CUES, cueCooldownMs, cuesForEvents, primaryCu
 
 describe('sfx cue table', () => {
   it('defines a cue or an explicit silent entry for every engine event kind', () => {
-    expect(BATTLE_EVENT_KINDS).toHaveLength(31)
+    expect(BATTLE_EVENT_KINDS).toHaveLength(32)
     for (const kind of BATTLE_EVENT_KINDS) {
       expect(EVENT_CUES[kind], kind).toBeTruthy()
       expect(EVENT_CUES[kind].cue === 'silent' || EVENT_CUES[kind].cue.startsWith('sfx.')).toBe(true)

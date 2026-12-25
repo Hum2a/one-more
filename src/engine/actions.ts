@@ -1,4 +1,7 @@
+import { canGuard, canUseItem } from './difficulty'
+import { executeShowtime } from './showtime'
 import { CONSUMABLES, ITEM_BY_ID, ITEMS, SKILLS, UNIT_BY_ID, type Skill } from '../game/data'
+import { wildcardSlots } from './bonds'
 import { TALK_PROMPTS } from '../game/talk'
 import { ailmentBlocksSkills, forcedAilmentAction } from './ailments'
 import { analyzeTarget } from './affinity'
@@ -28,7 +31,7 @@ function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combata
   const owner = state.party.find((member) => member.defId === 'joker' && member.hp > 0) ?? actor
   const candidates = target.skills.filter((skillId) => !owner.skills.includes(skillId) && SKILLS[skillId]?.kind !== 'charge')
   const joker = state.party.find((member) => member.defId === 'joker')
-  if (joker?.personaStock && !joker.personaStock.some((persona) => persona.id === target.defId) && !state.recruited.some((card) => card.shadowId === target.defId)) {
+  if (joker?.personaStock && joker.personaStock.length < wildcardSlots(state.bondRanks?.joker ?? 0) && !joker.personaStock.some((persona) => persona.id === target.defId) && !state.recruited.some((card) => card.shadowId === target.defId)) {
     const skillId = candidates[0] ?? target.skills[0]
     joker.personaStock.push(personaFromShadow(UNIT_BY_ID[target.defId]))
     state.recruited.push({ shadowId: target.defId, shadowName: target.name, skillId, ownerDefId: 'joker' })
@@ -36,7 +39,7 @@ function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combata
     pushLog(state, events, { kind: 'negotiate', text: `${target.name} joins Joker's Persona stock! Switch to it from the Persona menu.`, targetUid: target.uid })
     return
   }
-  if (candidates.length && !state.recruited.some((card) => card.shadowId === target.defId)) {
+  if (owner.defId !== 'joker' && candidates.length && !state.recruited.some((card) => card.shadowId === target.defId)) {
     const skillId = candidates[Math.floor(rng(state) * candidates.length)]
     owner.skills.push(skillId)
     owner.bonusSkills.push(skillId)
@@ -47,7 +50,7 @@ function recruitShadow(state: BattleState, events: BattleEvent[], actor: Combata
   }
   const yen = demandYen(state, target)
   state.stats.yenEarned += yen
-  pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power, so it leaves ¥${formatYen(yen)} instead.`, targetUid: target.uid, amount: yen })
+  pushLog(state, events, { kind: 'negotiate', text: `${target.name} already lent its power or the stock is full, so it leaves ¥${formatYen(yen)} instead.`, targetUid: target.uid, amount: yen })
 }
 
 export function applyAction(input: BattleState, action: Action): { state: BattleState; events: BattleEvent[] } {
@@ -165,12 +168,20 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
     switchPersona(state, events, actor, action.personaId)
     return { state, events }
   }
+  if (action.type === 'guard' && !canGuard(state)) return { state, events }
+  if (action.type === 'item' && !canUseItem(state, !ITEM_BY_ID[action.itemId]?.reload)) return { state, events }
+  if (action.type === 'showtime') {
+    if (!executeShowtime(state, events, action.pairId)) return { state, events }
+    state.stats.turnsTaken++
+    afterAction(state, events, actor, false)
+    return { state, events }
+  }
   state.stats.turnsTaken++
   if (forcedAilmentAction(state, events, actor)) return { state, events }
   if (action.type === 'escape') {
     const chance = escapeChance(state)
     if (chance <= 0) {
-      pushLog(state, events, { kind: 'info', text: 'There is no escaping a boss!' })
+      pushLog(state, events, { kind: 'info', text: state.difficultyRules?.escape === 'disabled' ? 'Escape is disabled by the challenge rules.' : 'There is no escaping a boss!' })
       state.stats.turnsTaken--
       return { state, events }
     }
@@ -227,6 +238,7 @@ export function applyAction(input: BattleState, action: Action): { state: Battle
     const target = findCombatant(state, action.targetUid)
     if (!target) return { state, events }
     state.items[action.itemId]--
+    if (!def.reload && state.difficultyRules?.healingLimit !== undefined) state.healingItemsUsed = (state.healingItemsUsed ?? 0) + 1
     if (def.reload) {
       const amount = Math.min(def.reload, target.maxAmmo - target.ammo)
       target.ammo += amount

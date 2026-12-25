@@ -2,16 +2,16 @@ import { JOKER_PERSONAS, SKILLS, type PersonaDef, type UnitDef } from '../game/d
 import { applyLoadout } from './equipment'
 import type { Combatant, Difficulty, EquipmentLoadout, PersonaProgress, Side, ThiefProgress } from './types'
 
-const DIFF_SCALE: Record<Difficulty, number> = { easy: 0.85, normal: 1, hard: 1.18 }
+const DIFF_SCALE: Record<Difficulty, number> = { story: 0.7, easy: 0.85, normal: 1, hard: 1.18, merciless: 1.35 }
 
 export function makeCombatant(
   def: UnitDef,
   side: Side,
   index: number,
   difficulty: Difficulty,
-  opts: { loadout?: EquipmentLoadout; thiefXp?: ThiefProgress; personaXp?: Record<string, PersonaProgress> } = {},
+  opts: { loadout?: EquipmentLoadout; thiefXp?: ThiefProgress; personaXp?: Record<string, PersonaProgress>; enemyScale?: number } = {},
 ): Combatant {
-  const scale = side === 'enemy' ? DIFF_SCALE[difficulty] : 1
+  const scale = side === 'enemy' ? (opts.enemyScale ?? DIFF_SCALE[difficulty]) : 1
   const thiefLevel = opts.thiefXp?.level ?? 1
   const maxHp = Math.round(def.hp * scale)
   const unit: Combatant = {
@@ -27,7 +27,7 @@ export function makeCombatant(
     gunPower: def.gunPower ?? 52, discovered: {}, bonusSkills: [],
     level: thiefLevel, xp: opts.thiefXp?.xp ?? 0,
     ...(def.id === 'joker' ? {
-      personaStock: structuredClone(JOKER_PERSONAS), activePersonaId: 'arsene',
+      personaStock: structuredClone(JOKER_PERSONAS.filter((persona) => persona.id === 'arsene')), activePersonaId: 'arsene',
       personaAccent: JOKER_PERSONAS[0].accent, personaGlyph: JOKER_PERSONAS[0].glyph,
     } : {}),
   }

@@ -76,6 +76,7 @@ a:focus-visible, [tabindex]:focus-visible {
       "mode team"
       "theme team"
       "shop save"
+      "team-code team-code"
       "howto howto"
       "foot foot";
     gap: 4px 28px;
@@ -89,6 +90,7 @@ a:focus-visible, [tabindex]:focus-visible {
       "boss team"
       "theme team"
       "shop save"
+      "team-code team-code"
       "howto howto"
       "foot foot";
   }
@@ -106,6 +108,7 @@ a:focus-visible, [tabindex]:focus-visible {
   .app.home .shop { grid-area: shop; }
   .app.home .home-save { grid-area: save; }
   .app.home .home-team { grid-area: team; position: sticky; top: 16px; }
+  .app.home .home-team-code { grid-area: team-code; min-width: 0; }
   .app.home .howto { grid-area: howto; max-width: 72ch; }
   .app.home footer { grid-area: foot; }
   .app.home h2 { margin: 14px 0 8px; }

@@ -131,6 +131,16 @@ test('no serious or critical axe violations on home and battle', async ({ page }
   expect(battle.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([])
 })
 
+test('team presets and roster occupy separate layout regions', async ({ page }) => {
+  await gotoHome(page)
+  const result = await page.evaluate(() => {
+    const roster = document.querySelector('.home-team')!.getBoundingClientRect()
+    const presets = document.querySelector('.home-team-code')!.getBoundingClientRect()
+    return { rosterBottom: roster.bottom, presetsTop: presets.top }
+  })
+  expect(result.presetsTop).toBeGreaterThanOrEqual(result.rosterBottom - 1)
+})
+
 test('screenshots: home, preview and battle (empty-frame build)', async ({ page }, testInfo) => {
   test.skip(!['phone', 'desktop'].includes(testInfo.project.name), 'baselines at phone and desktop only')
   await gotoHome(page)

@@ -1,3 +1,7 @@
+import { journalPrefs, recoverPrefs, settlePrefs, clearPendingPrefs } from '../lib/pendingPrefs'
+import { PERSONA_BY_ID } from '../game/data'
+import type { FusionRequest } from '../engine/fusion'
+import { observeAutoQuality, qualityFromQuery } from '../lib/quality'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { applyAudioSettings, getAudioSettings, installAudioUnlock, playSfx, setAudioTheme, setMuted, startMusic, stopMusic, subscribeAudioSettings, syncMusic } from '../lib/audio'
 import { emptyBestiary } from '../lib/bestiary'
@@ -9,10 +13,15 @@ import {
 import { hashState, type Action, type AutoConfig, type BattleState } from '../engine'
 import { configureTelemetry, recordEvent, setDebugContext } from '../lib/telemetry'
 import { CONTENT_VERSION, type EquipSlot } from '../game/data'
-import { nextSpeed, scaleMs, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
-import { initialSession, sessionReducer, type SessionState } from './sessionReducer'
+import { applyTeamEquipment } from '../lib/teamPresets'
+import { parseTeamCode, type TeamCode } from '../lib/teamCode'
+import { nextSpeed, writeSpeeds, type BattleSpeed } from '../lib/battleSpeed'
+import { initialSession, sessionReducer, enemyIdsFor, type SessionState } from './sessionReducer'
 import type { Mode, Pending } from './types'
+import { nextWaveArtUrls, preloadImages } from '../lib/artPreload'
 import { useBattleFx } from './useBattleFx'
+import { captureSoloReplay } from '../lib/soloReplayLibrary'
+import { isFlagOn } from '../lib/flags'
 
 function packSettings(state: SessionState): SaveSettings {
   return {
@@ -23,6 +32,14 @@ function packSettings(state: SessionState): SaveSettings {
     telemetryOptIn: state.telemetryOptIn,
     ...state.prefs,
   }
+}
+
+/** Use the same complete progress schema for autosave, manual slots and cloud sync. */
+function packProgress(state: SessionState): SaveProgress {
+  return {
+      profile: state.profile, bonds:state.bonds, seenPersonas:state.seenPersonas, recruited:state.recruited, palace: state.palace,mementos:state.mementos,mementosMeta:state.mementosMeta,challenge:state.challenge,challengeBests:state.challengeBests, wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, difficultyRules: state.difficultyRules, bossId: state.bossId, wave: state.wave,
+      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium, teamPresets: state.teamPresets, jokerPersonaId: state.jokerPersonaId, jokerStockIds: state.jokerStockIds, jokerSkillIds: state.jokerSkillIds,
+    }
 }
 
 type StartBattle = (
@@ -48,14 +65,40 @@ interface SessionApi extends SessionState {
   /** Take over: stops auto at once. */
   stopAuto: () => void
   setAutoConfig: (config: Partial<AutoConfig>) => void
+  startChallenge:(kind:import('../modes/challenges').ChallengeKind)=>void
+  openChallenge:()=>void
+  resumeChallenge:()=>void
+  startMementos: (persona?:string) => void
+  openMementos:()=>void
+  mementosEnter:()=>void
+  mementosComplete:()=>void
+  mementosRest:()=>void
+  mementosBuy:(itemId:string)=>void
+  mementosDepth:(relicId:import('../modes/mementos').MementosRelicId,exit?:boolean)=>void
+  startPalace: () => void
+  openPalace: () => void
+  palaceEnter: () => void
+  palaceRoom: (choice:'rest'|'press'|'treasure') => void
+  palacePersona: (personaId:string) => void
+  palaceBuy: (itemId:string) => void
+  palaceComplete: () => void
+  nextWaveArtReady: boolean
   startBattle: StartBattle
   doAction: (action: Action) => void
   buy: (itemId: string) => void
   sell: (itemId: string) => void
   equip: (ownerId: string, itemId: string) => void
   unequip: (ownerId: string, slot: EquipSlot) => void
+  recallPersona: (shadowId: string) => void
+  fusePersonas: (request: FusionRequest) => void
+  retirePersona: (id: string) => void
   toggleTeam: (id: string) => void
+  setJokerLoadout: (jokerPersonaId?: string, jokerStockIds?: string[], jokerSkillIds?: string[]) => void
+  applyTeamCode: (code: TeamCode) => string | null
+  saveTeamPreset: (name: string, code: TeamCode) => void
+  deleteTeamPreset: (name: string) => void
   setMode: (mode: Mode) => void
+  setDifficultyRules: (rules: SessionState['difficultyRules']) => void
   setDifficulty: (difficulty: SessionState['difficulty']) => void
   setBossId: (bossId: SessionState['bossId']) => void
   setTheme: (theme: SessionState['theme']) => void
@@ -73,6 +116,10 @@ interface SessionApi extends SessionState {
   closeInspect: () => void
   setNegotiateTargetUid: (uid: string) => void
   setShareNote: (note: string) => void
+  setProfileTitle: (title?: import('../lib/achievements').AchievementId) => void
+  setProfileAccent: (accent?: 'violet') => void
+  setProfileBackdrop: (backdrop?: 'title') => void
+  dismissAchievements: () => void
   setScreen: (screen: SessionState['screen']) => void
   setPrefs: (prefs: Partial<GamePrefs>) => void
   forgetSpecies: (defId: string) => void
@@ -92,6 +139,8 @@ interface SessionApi extends SessionState {
   deleteSlot: (index: number) => void
   downloadSave: () => void
   importSaveText: (text: string) => string | null
+  getSyncDocument: () => SaveDocument | null
+  applySyncedSave: (document: SaveDocument) => boolean
 }
 
 const SessionContext = createContext<SessionApi | null>(null)
@@ -99,6 +148,8 @@ const SessionContext = createContext<SessionApi | null>(null)
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(initialSession)
   const stateRef = useRef(state)
+  const wavePrep = useRef<{ battleId: string; wave: number; seed: number } | null>(null)
+  const [preparedFor, setPreparedFor] = useState<string | null>(null)
   const creditedRef = useRef<{ battleId: string; yen: number }>({ battleId: '', yen: 0 })
   const telemetryBattleRef = useRef('')
   const telemetryFinishedRef = useRef('')
@@ -113,23 +164,52 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const getSpeed = useCallback((): BattleSpeed => stateRef.current.speeds[stateRef.current.mode], [])
   const getBattle = useCallback(() => stateRef.current.battle, [])
   const getEffectsOn = useCallback(() => stateRef.current.prefs.effectsOn, [])
-  const { popups, banner, anim, juice, showEvents, clearAnim, skip: clearFx } = useBattleFx(getSpeed, getBattle, getEffectsOn)
+  const { popups, banner, anim, juice, showEvents, clearAnim, skip: clearFx, scheduleTurn, setPlaybackSpeed } = useBattleFx(getSpeed, getBattle, getEffectsOn)
 
   const dispatch = useCallback((action: Parameters<typeof sessionReducer>[1]) => {
-    const next = sessionReducer(stateRef.current, action)
+    const previous = stateRef.current
+    const next = sessionReducer(previous, action)
+    // Capture completed runs, or an intentional exit/new battle, without
+    // changing results or saving over another account's cloud data.
+    const leaving = next.state.record !== previous.record && ['start-battle', 'start-seeded', 'start-tutorial'].includes(action.type)
+      || next.state.screen === 'home' && previous.screen !== 'home'
+    if (isFlagOn('multiplayer') && leaving && previous.record && previous.battle && previous.record.steps.length) {
+      try { captureSoloReplay(localStorage, previous.record, previous.battle) } catch { /* offline storage unavailable */ }
+    }
+    if (isFlagOn('multiplayer') && next.state.record !== previous.record && next.state.record && next.state.battle && ['won', 'lost', 'escaped'].includes(next.state.battle.phase)) {
+      try { captureSoloReplay(localStorage, next.state.record, next.state.battle) } catch { /* offline storage unavailable */ }
+    }
+    if (action.type === 'set-prefs') journalPrefs(action.prefs, next.state.prefs)
     stateRef.current = next.state
     setState(next.state)
     if (action.type === 'start-battle') clearAnim()
     if (next.events.length) showEvents(next.events)
   }, [showEvents, clearAnim])
 
+  useEffect(() => {
+    if (!saveReady) return
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') dispatch({ type: 'profile-time', seconds: 15 })
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [saveReady, dispatch])
+  useEffect(() => { document.documentElement.dataset.profileAccent = state.profile.accent ?? '' }, [state.profile.accent])
   useEffect(() => { setMuted(state.muted) }, [state.muted])
-  useEffect(() => { writeSpeeds(state.speeds) }, [state.speeds])
+  useEffect(() => { writeSpeeds(state.speeds); setPlaybackSpeed(state.speeds[state.mode]) }, [state.speeds, state.mode, setPlaybackSpeed])
   useEffect(() => {
     document.documentElement.dataset.textSize = state.prefs.textSize
-    document.documentElement.dataset.quality = state.prefs.quality
+    document.documentElement.dataset.motion = state.prefs.motion
+    document.documentElement.dataset.contrast = state.prefs.highContrast ? 'high' : 'normal'
+    document.documentElement.dataset.readingFont = state.prefs.readingFont ? 'on' : 'off'
+    document.documentElement.dataset.colourPalette = state.prefs.colourPalette
     document.documentElement.dataset.fx = state.prefs.effectsOn ? 'on' : 'off'
-  }, [state.prefs.textSize, state.prefs.quality, state.prefs.effectsOn])
+  }, [state.prefs.textSize, state.prefs.motion, state.prefs.highContrast, state.prefs.readingFont, state.prefs.colourPalette, state.prefs.effectsOn])
+  useEffect(() => {
+    const choice = qualityFromQuery(window.location.search) ?? state.prefs.quality
+    const apply = (tier: string) => { document.documentElement.dataset.quality = tier }
+    if (choice !== 'auto') { apply(choice); return }
+    return observeAutoQuality(apply, state.screen === 'battle')
+  }, [state.prefs.quality, state.prefs.motion, state.screen])
   useEffect(() => installAudioUnlock(), [])
   useEffect(() => subscribeAudioSettings(() => setAudioTick((tick) => tick + 1)), [])
   useEffect(() => {
@@ -139,8 +219,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [state.theme])
   useEffect(() => { if (state.musicOn) startMusic(); else stopMusic() }, [state.musicOn])
   useEffect(() => {
-    syncMusic({ screen: state.screen, mode: state.mode, battle: state.battle })
-  }, [state.screen, state.mode, state.battle, state.musicOn])
+    syncMusic({ screen: state.screen === 'shop' ? state.shopReturn : state.screen, mode: state.mode, battle: state.battle })
+  }, [state.screen, state.shopReturn, state.mode, state.battle, state.musicOn])
   useEffect(() => () => stopMusic(), [])
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -153,11 +233,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const legacy = typeof localStorage === 'undefined' ? null : localStorage
       const result = await loadGame(adapter, legacy)
       if (cancel) return
-      applyAudioSettings(result.document.settings.audio)
-      configureTelemetry({ optedIn: result.document.settings.telemetryOptIn })
-      dispatch({ type: 'hydrate', progress: result.document.progress, settings: result.document.settings, bestiary: result.document.bestiary })
+      const recoveredSettings = { ...result.document.settings, ...recoverPrefs(result.document.settings) }
+      const recovered = withLiveState(result.document, result.document.progress, recoveredSettings, result.document.bestiary)
+      applyAudioSettings(recovered.settings.audio)
+      configureTelemetry({ optedIn: recovered.settings.telemetryOptIn })
+      dispatch({ type: 'hydrate', progress: recovered.progress, settings: recovered.settings, bestiary: recovered.bestiary })
       recordEvent({ name: 'session_boot' })
-      setSaveDoc(result.document)
+      setSaveDoc(recovered)
       setSaveNotice(result.notice)
       setSaveReady(true)
     })()
@@ -174,10 +256,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!saveReady) return
     const adapter = adapterRef.current
     if (!adapter) return
-    const progress: SaveProgress = {
-      wallet: state.wallet, team: state.team, mode: state.mode, difficulty: state.difficulty, bossId: state.bossId, wave: state.wave,
-      personaXp: state.personaXp, thiefXp: state.thiefXp, compendium: state.compendium,
-    }
+    const progress = packProgress(state)
     const settings = packSettings(state)
     setSaveDoc((current) => {
       if (!current) return current
@@ -186,12 +265,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (exportSave(next) === exportSave(current)) return current
       return next
     })
-  }, [saveReady, state.wallet, state.team, state.mode, state.difficulty, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
+  }, [saveReady, state.wallet, state.team, state.teamPresets, state.jokerPersonaId, state.jokerStockIds, state.jokerSkillIds, state.palace,state.bonds,state.seenPersonas,state.recruited,state.mementos,state.mementosMeta,state.challenge,state.challengeBests,state.mode, state.difficulty, state.difficultyRules, state.bossId, state.wave, state.personaXp, state.thiefXp, state.compendium, state.profile, state.theme, state.muted, state.musicOn, state.telemetryOptIn, state.prefs, state.bestiary, autosaveAt, audioTick])
   useEffect(() => {
     const adapter = adapterRef.current
     if (!saveReady || !saveDoc || !adapter) return
     const doc = saveDoc
-    writeChain.current = writeChain.current.then(() => writeSave(adapter, doc))
+    writeChain.current = writeChain.current.then(async () => { await writeSave(adapter, doc); settlePrefs(doc.settings) }).catch(() => { /* retain the preference journal for retry/reload */ })
   }, [saveReady, saveDoc])
 
   // `?perf=<seed>` starts one seeded quick battle for the headless harness.
@@ -205,10 +284,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const battle = state.battle
-    if (!battle || battle.phase !== 'enemy') return
-    const timer = window.setTimeout(() => dispatch({ type: 'enemy-turn' }), scaleMs(1250, state.speeds[state.mode]))
-    return () => window.clearTimeout(timer)
-  }, [state.battle, state.speeds, state.mode, dispatch])
+    if (!battle || battle.phase !== 'enemy' || state.screen !== 'battle') return
+    return scheduleTurn('enemy-turn', 1250, () => dispatch({ type: 'enemy-turn' }))
+  }, [state.battle, state.speeds, state.mode, state.screen, dispatch, scheduleTurn])
 
   // Auto-battle: one party move per tick. Enemy turns keep their own timer above.
   useEffect(() => {
@@ -219,19 +297,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return
     }
     if (battle.phase !== 'player' && battle.phase !== 'holdup') return
-    const timer = window.setTimeout(() => dispatch({ type: 'auto-step' }), scaleMs(700, state.speeds[state.mode]))
-    return () => window.clearTimeout(timer)
-  }, [state.battle, state.auto.enabled, state.screen, state.speeds, state.mode, dispatch])
+    return scheduleTurn('auto-step', 700, () => dispatch({ type: 'auto-step' }))
+  }, [state.battle, state.auto.enabled, state.screen, state.speeds, state.mode, dispatch, scheduleTurn])
 
   useEffect(() => {
     const battle = state.battle
-    if (!battle) return
+    if (!battle || (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')) return
     dispatch({ type: 'sync-items', items: battle.items })
   }, [state.battle?.items, dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const battle = state.battle
-    if (!battle) return
+    if (!battle || (state.mode==='palace'||state.mode==='mementos'||state.mode==='challenge')) return
     if (creditedRef.current.battleId !== battle.battleId) creditedRef.current = { battleId: battle.battleId, yen: 0 }
     const delta = battle.stats.yenEarned - creditedRef.current.yen
     if (delta > 0) {
@@ -277,12 +354,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [state.battle, state.record, state.mode, state.difficulty])
 
-  const startBattle = useCallback<StartBattle>((nextMode, nextWave, carry, recruited = [], preview = false) => {
+  // Choose the actual next wave's seed once, while playing the current wave.
+  // The same seed is consumed on Next Wave; never prefetch an arbitrary roster.
+  const currentBattleId = state.battle?.battleId
+  useEffect(() => {
+    if (state.mode !== 'waves' || state.screen !== 'battle' || !currentBattleId) return
+    const current = stateRef.current
+    let prep = wavePrep.current
+    if (!prep || prep.battleId !== currentBattleId || prep.wave !== state.wave + 1) {
+      prep = { battleId: currentBattleId, wave: state.wave + 1, seed: Math.floor(Math.random() * 2 ** 31) }
+      wavePrep.current = prep
+    }
+    let active = true
+    const selectedId = prep.battleId
+    void preloadImages(nextWaveArtUrls(enemyIdsFor(current, 'waves', prep.wave, prep.seed)), undefined, 1, true)
+      .then(() => { if (active) setPreparedFor(selectedId) })
+    return () => { active = false }
+  }, [currentBattleId, state.mode, state.screen, state.wave])
+
+  const startBattle = useCallback<StartBattle>((nextMode, nextWave, carry, recruited, preview = false) => {
+    const prep = wavePrep.current
+    const usePrepared = nextMode === 'waves' && prep && prep.battleId === stateRef.current.battle?.battleId && prep.wave === nextWave
     dispatch({
       type: 'start-battle',
       mode: nextMode,
       wave: nextWave,
-      seed: Math.floor(Math.random() * 2 ** 31),
+      seed: usePrepared ? prep.seed : Math.floor(Math.random() * 2 ** 31),
       carry,
       recruited,
       preview,
@@ -290,9 +387,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [dispatch])
 
   const skipFx = useCallback(() => {
+    clearFx()
     if (stateRef.current.battle?.phase === 'enemy') dispatch({ type: 'enemy-turn' })
     clearFx()
   }, [dispatch, clearFx])
+
+  const doAction = useCallback((action: Action) => {
+    if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
+    dispatch({ type: 'apply', action })
+  }, [dispatch])
+  const requestAction = useCallback((action: Action) => {
+    if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
+    dispatch({ type: 'request-action', action })
+  }, [dispatch])
+  const toggleInspect = useCallback((uid: string) => dispatch({ type: 'toggle-inspect', uid }), [dispatch])
 
   const api = useMemo<SessionApi>(() => ({
     ...state,
@@ -305,14 +413,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     cycleSpeed: () => dispatch({ type: 'set-speed', speed: nextSpeed(stateRef.current.speeds[stateRef.current.mode]) }),
     skipFx,
     startBattle,
-    doAction: (action) => {
-      if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
-      dispatch({ type: 'apply', action })
-    },
-    requestAction: (action) => {
-      if (stateRef.current.auto.enabled) dispatch({ type: 'auto-stop', reason: 'manual' })
-      dispatch({ type: 'request-action', action })
-    },
+    startChallenge:(kind)=>dispatch({type:'start-challenge',kind,date:new Date().toISOString().slice(0,10)}),
+    openChallenge:()=>dispatch({type:'open-challenge'}),
+    resumeChallenge:()=>dispatch({type:'resume-challenge'}),
+    startMementos:(persona)=>dispatch({type:'start-mementos',seed:Date.now()>>>0,persona}),
+    openMementos:()=>dispatch({type:'open-mementos'}),
+    mementosEnter:()=>dispatch({type:'mementos-enter'}),
+    mementosComplete:()=>{dispatch({type:'mementos-complete'});const run=stateRef.current.mementos?.run;if(run?.phase==='lost')recordEvent({name:'mementos_depth',depth:run.depth,outcome:'lost'})},
+    mementosRest:()=>dispatch({type:'mementos-rest'}),
+    mementosBuy:(itemId)=>dispatch({type:'mementos-buy',itemId}),
+    mementosDepth:(relicId,exit)=>{const old=stateRef.current.mementos?.run.deepestCleared??0;dispatch({type:'mementos-depth',relicId,exit});const run=stateRef.current.mementos?.run;if(run&&run.deepestCleared>old)recordEvent({name:'mementos_depth',depth:run.deepestCleared,outcome:run.phase})},
+    startPalace: () => dispatch({type:'start-palace',seed:Date.now()>>>0}),
+    openPalace: () => dispatch({type:'open-palace'}),
+    palaceEnter: () => dispatch({type:'palace-enter'}),
+    palaceRoom: (choice) => dispatch({type:'palace-room',choice}),
+    palacePersona: (personaId) => dispatch({type:'palace-persona',personaId}),
+    palaceBuy: (itemId) => dispatch({type:'palace-buy',itemId}),
+    palaceComplete: () => dispatch({type:'palace-complete'}),
+    nextWaveArtReady: state.mode !== 'waves' || preparedFor === currentBattleId,
+    doAction,
+    requestAction,
     goBack: () => dispatch({ type: 'go-back' }),
     confirmYes: () => dispatch({ type: 'confirm-yes' }),
     confirmNo: () => dispatch({ type: 'confirm-no' }),
@@ -326,6 +446,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     endTutorial: () => dispatch({ type: 'end-tutorial' }),
     resetSaveData: () => {
       const fresh = freshDocument()
+      clearPendingPrefs()
       applyAudioSettings(fresh.settings.audio)
       configureTelemetry({ optedIn: fresh.settings.telemetryOptIn })
       setSaveDoc(fresh)
@@ -344,7 +465,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     equip: (ownerId, itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'equip', ownerId, itemId }); playSfx('select') },
     unequip: (ownerId, slot) => { setAutosaveAt(Date.now()); dispatch({ type: 'unequip', ownerId, slot }); playSfx('select') },
     toggleTeam: (id) => { playSfx('select'); dispatch({ type: 'toggle-team', id }) },
+    setJokerLoadout: (jokerPersonaId, jokerStockIds, jokerSkillIds) => dispatch({type:'set-joker-loadout', jokerPersonaId, jokerStockIds, jokerSkillIds}),
+    applyTeamCode: (code) => {
+      try {
+        const safe = parseTeamCode(JSON.stringify(code))
+        const owned = new Set(['arsene',...stateRef.current.recruited.filter(card=>card.ownerDefId==='joker').map(card=>card.shadowId)])
+        if((safe.jokerPersonaId&&!owned.has(safe.jokerPersonaId))||safe.jokerStockIds?.some(id=>!owned.has(id)))return 'This team uses a Persona not in your stock. Recruit or recall it first.'
+        const skills = safe.jokerPersonaId ? stateRef.current.personaXp[safe.jokerPersonaId]?.skills ?? PERSONA_BY_ID[safe.jokerPersonaId]?.skills ?? [] : []
+        if (safe.jokerSkillIds?.some(id => !skills.includes(id))) return 'This team uses a skill you have not learned.'
+        const wallet = applyTeamEquipment(stateRef.current.wallet, safe)
+        dispatch({ type: 'set-team-and-wallet', team: safe.team, wallet, jokerPersonaId: safe.jokerPersonaId, jokerStockIds: safe.jokerStockIds, jokerSkillIds: safe.jokerSkillIds })
+        return null
+      } catch (error) { return error instanceof Error ? error.message : 'Could not apply team.' }
+    },
+    saveTeamPreset: (name, code) => dispatch({ type: 'save-team-preset', preset: { name, code } }),
+    deleteTeamPreset: (name) => dispatch({ type: 'delete-team-preset', name }),
     setMode: (mode) => dispatch({ type: 'set-mode', mode }),
+    setDifficultyRules: (rules) => dispatch({ type: 'set-difficulty-rules', rules }),
     setDifficulty: (difficulty) => dispatch({ type: 'set-difficulty', difficulty }),
     setBossId: (bossId) => dispatch({ type: 'set-boss', bossId }),
     setTheme: (theme) => dispatch({ type: 'set-theme', theme }),
@@ -356,22 +493,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     setMenu: (menu, clearPending) => dispatch({ type: 'set-menu', menu, clearPending }),
     setPending: (pending) => dispatch({ type: 'set-pending', pending }),
-    toggleInspect: (uid) => dispatch({ type: 'toggle-inspect', uid }),
+    toggleInspect,
     closeInspect: () => dispatch({ type: 'close-inspect' }),
     setNegotiateTargetUid: (uid) => dispatch({ type: 'set-negotiate-target', uid }),
     setShareNote: (note) => dispatch({ type: 'set-share-note', note }),
+    setProfileTitle: (title) => dispatch({ type: 'profile-title', title }),
+    setProfileAccent: (accent) => dispatch({ type: 'profile-accent', accent }),
+    setProfileBackdrop: (backdrop) => dispatch({ type: 'profile-backdrop', backdrop }),
+    dismissAchievements: () => dispatch({ type: 'dismiss-achievements' }),
     setScreen: (screen) => dispatch({ type: 'set-screen', screen }),
+    recallPersona: (shadowId) => dispatch({ type: 'recall-persona', shadowId }),
+    fusePersonas: (request) => dispatch({ type: 'fuse-personas', request }),
+    retirePersona: (id) => dispatch({ type: 'retire-persona', id }),
     saveDoc,
     saveReady,
     saveNotice,
     setSaveNotice,
     markAutosave: () => setAutosaveAt(Date.now()),
     saveSlot: (index) => {
-      const progress: SaveProgress = {
-        wallet: stateRef.current.wallet, team: stateRef.current.team, mode: stateRef.current.mode,
-        difficulty: stateRef.current.difficulty, bossId: stateRef.current.bossId, wave: stateRef.current.wave,
-        personaXp: stateRef.current.personaXp, thiefXp: stateRef.current.thiefXp, compendium: stateRef.current.compendium,
-      }
+      const progress = packProgress(stateRef.current)
       const settings = packSettings(stateRef.current)
       setSaveDoc((current) => (current ? writeSlot(withLiveState(current, progress, settings, stateRef.current.bestiary), index, Date.now()) : current))
       setSaveNotice(`Saved slot ${index + 1}.`)
@@ -398,9 +538,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       link.click()
       URL.revokeObjectURL(url)
     },
+    getSyncDocument: () => {
+      if (!saveReady || !saveDoc) return null
+      const live = stateRef.current
+      const progress = packProgress(live)
+      const next = withLiveState(saveDoc, progress, packSettings(live), live.bestiary)
+      return autosaveAt > 0 && next.autosave?.savedAt !== autosaveAt ? stampAutosave(next, autosaveAt) : next
+    },
+    applySyncedSave: (document) => {
+      if (!saveReady || ['battle', 'preview', 'hotseat', 'lobby', 'online', 'raid'].includes(stateRef.current.screen)) return false
+      setAutosaveAt(0)
+      clearPendingPrefs()
+      applyAudioSettings(document.settings.audio)
+      configureTelemetry({ optedIn: document.settings.telemetryOptIn })
+      setSaveDoc(document)
+      dispatch({ type: 'hydrate', progress: document.progress, settings: document.settings, bestiary: document.bestiary })
+      return true
+    },
     importSaveText: (text) => {
       try {
         const imported = importSave(text)
+        clearPendingPrefs()
         applyAudioSettings(imported.settings.audio)
         configureTelemetry({ optedIn: imported.settings.telemetryOptIn })
         setSaveDoc(imported)
@@ -413,7 +571,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         return message
       }
     },
-  }), [state, popups, banner, anim, juice, skipFx, startBattle, dispatch, saveDoc, saveReady, saveNotice])
+  }), [state, popups, banner, anim, juice, skipFx, startBattle, preparedFor, currentBattleId, dispatch, doAction, requestAction, toggleInspect, saveDoc, saveReady, saveNotice, autosaveAt])
 
   return <SessionContext.Provider value={api}>{children}</SessionContext.Provider>
 }

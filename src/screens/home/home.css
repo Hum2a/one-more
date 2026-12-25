@@ -55,7 +55,7 @@
 .save-slot button, .save-actions button {
   min-height: 44px; padding: 0 10px; background: var(--panel); border: 2px solid #2c2c3a; border-radius: 4px; cursor: pointer; font-weight: 800;
 }
-.save-slot button:disabled, .save-actions button:disabled { opacity: 0.4; cursor: not-allowed; }
+.save-slot button:disabled, .save-actions button:disabled { color: var(--muted); border-style: dashed; cursor: not-allowed; }
 .save-actions { display: flex; gap: 8px; margin-top: 4px; }
 .save-actions button { flex: 1; }
 .speed-heading { margin: 14px 0 6px; font-size: 0.9rem; letter-spacing: 0.08em; text-transform: uppercase; }

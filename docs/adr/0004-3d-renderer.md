@@ -93,6 +93,22 @@ Four candidate stacks were evaluated across the six criteria required by `#77`:
 - **Strict asset provenance:** The 3D renderer strictly consumes `@hum2a/persona5-assets` extracted at build time into gitignored `public/p5/` (`scripts/p5-assets.mjs`), or original generic geometry, procedural shaders, and synthesis.
 - **Keyless / empty-frame parity:** In keyless builds (`--allow-missing` in CI and fork PRs), billboarded unit quads (`#80`) render the same neutral empty-frame fallback as the 2D arena — never drawn, traced, or recreated characters, and never printed licence keys.
 
+## Foundation spike measurements (headless proxy, partial #77 evidence)
+
+A keyless production build of the #78 foundation branch (`0f723f3`) was measured in headless Chromium at 390×844. Its canvas renders one original lit plane behind the existing DOM arena. It does **not** render a package still because no licence key was available, and it is not the complete #77 reference-device spike.
+
+| Metric | Observed |
+| --- | --- |
+| Initial `index` JS | 461.81 kB raw / 140.02 kB gzip |
+| Lazy `BattleScene3D` wrapper | 0.51 kB raw / 0.36 kB gzip |
+| Lazy `sceneController` + three.js | 537.75 kB raw / 132.82 kB gzip |
+| Scene chunk requests with `?renderer=2d` | 0 |
+| Scene chunk requests with `?renderer=3d` | 1; WebGL2 context created |
+| Idle rAF, 2D (5 s) | 295 samples, 16.9 ms mean, 16.7 ms p95 |
+| Idle rAF, 3D (5 s) | 297 samples, 16.8 ms mean, 16.7 ms p95 |
+
+The rAF figures are browser frame pacing, not GPU time or a phone FPS result. They cannot establish the #88 mobile budget. The initial JS comparison to the ADR's old 94.7 kB baseline is invalid because `main` has gained unrelated features since that measurement. The split is verified by actual network requests; the 3D chunk is not fetched in the 2D route. The #78 scene has no idle animation loop; the measurement's rAF probe itself runs continuously.
+
 ## Pending spike benchmark (not yet measured)
 
 To avoid fabricating performance data, this ADR records **no estimated or synthetic benchmark numbers**. The architectural decision above is settled, but `#77`'s branch-only throwaway spike still needs to run and record:

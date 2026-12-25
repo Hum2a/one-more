@@ -13,7 +13,7 @@ export interface AiBehaviour {
   /** Charge skills are considered after this round number. */
   chargeAfterRound: number
   chargeChance: number
-  weaknessHunt: { easy: number; normal: number; hard: number }
+  weaknessHunt: { story: number; easy: number; normal: number; hard: number; merciless: number }
   randomSkillChance: number
 }
 
@@ -27,7 +27,7 @@ export const DEFAULT_AI: AiBehaviour = {
   barrierChance: 0.25,
   chargeAfterRound: 1,
   chargeChance: 0.22,
-  weaknessHunt: { easy: 0.25, normal: 0.55, hard: 0.8 },
+  weaknessHunt: { story: 0.1, easy: 0.25, normal: 0.55, hard: 0.8, merciless: 0.95 },
   randomSkillChance: 0.85,
 }
 

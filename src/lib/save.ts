@@ -1,13 +1,25 @@
+import {normalizeChallengeSession} from '../modes/challengeSession'
+import {normalizeChallengeBests,type ChallengeSession,type ChallengeBests} from '../modes/challenges'
+import {normalizeMementosSession,normalizeMementosMeta,type MementosSession,type MementosMeta} from '../modes/mementosSession'
+import { normalizeBonds, bondRank, wildcardSlots, type BondState } from '../engine/bonds'
+import { normalizePalaceSession, type PalaceSession } from '../modes/palaceSession'
+import { normalizeDifficultyRules } from '../engine/difficulty'
+import { PERSONA_BY_ID, SKILLS } from '../game/data'
+import { normalizeProfile, type Profile } from './profile'
 import { normalizeWallet, type Wallet } from '../engine'
 import type { PersonaProgress, ThiefProgress } from '../engine/types'
 import { PARTY } from '../game/data'
 import { defaultAudioSettings, normalizeAudioSettings, type AudioBusSettings } from './audioSettings'
 import { emptyBestiary, normalizeBestiary, type Bestiary } from './bestiary'
+import { normalizeCompendium } from './compendium'
+import { SHADOW_BY_ID } from '../game/data'
+import type { BattleState } from '../engine'
 import { defaultPrefs, normalizePrefs, type GamePrefs } from './prefs'
 import { normalizeTheme, type ThemeId } from './theme'
+import { normalizeTeamPresets, type TeamPreset } from './teamPresets'
 
 /** Current on-disk save schema. Bump only with a migration in `MIGRATIONS`. */
-export const SAVE_SCHEMA_VERSION = 5
+export const SAVE_SCHEMA_VERSION = 6
 export type SaveSchemaVersion = typeof SAVE_SCHEMA_VERSION
 
 export const SAVE_KEY = 'one-more:save'
@@ -18,8 +30,8 @@ export const LEGACY_MUTED_KEY = 'one-more:muted'
 export const SLOT_COUNT = 3
 
 const PARTY_IDS = new Set(PARTY.map((unit) => unit.id))
-const MODES = ['quick', 'waves', 'boss'] as const
-const DIFFICULTIES = ['easy', 'normal', 'hard'] as const
+const MODES = ['quick', 'waves', 'boss', 'palace', 'mementos', 'challenge'] as const
+const DIFFICULTIES = ['story', 'easy', 'normal', 'hard', 'merciless'] as const
 const BOSSES = ['satan', 'satanael'] as const
 
 export type GameMode = (typeof MODES)[number]
@@ -41,11 +53,25 @@ export interface SaveProgress {
   team: string[]
   mode: GameMode
   difficulty: GameDifficulty
+  difficultyRules?: import('../engine/difficulty').DifficultyRules
   bossId: BossId
   wave: number
   personaXp: Record<string, PersonaProgress>
   thiefXp: Record<string, ThiefProgress>
   compendium: string[]
+  palace?: PalaceSession
+  mementos?: MementosSession
+  mementosMeta?: MementosMeta
+  challenge?: ChallengeSession
+  challengeBests?: ChallengeBests
+  teamPresets: TeamPreset[]
+  jokerPersonaId?: string
+  jokerStockIds?: string[]
+  jokerSkillIds?: string[]
+  profile?: Profile
+  bonds?: BondState
+  seenPersonas: string[]
+  recruited: BattleState['recruited']
 }
 
 export interface SaveSlot {
@@ -138,6 +164,8 @@ const MIGRATIONS: Record<number, (raw: Loose) => Loose> = {
       },
     }
   },
+  // Schema 6 adds named, validated team presets to progress and save slots.
+  5: (raw) => ({ ...raw, schemaVersion: 6 }),
 }
 
 export function defaultProgress(): SaveProgress {
@@ -151,6 +179,9 @@ export function defaultProgress(): SaveProgress {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    teamPresets: [],
+    seenPersonas: [],
+    recruited: [],
   }
 }
 
@@ -177,6 +208,16 @@ function cloneProgress(progress: SaveProgress): SaveProgress {
     personaXp: structuredClone(progress.personaXp ?? {}),
     thiefXp: structuredClone(progress.thiefXp ?? {}),
     compendium: [...progress.compendium],
+    ...(progress.challenge ? {challenge:structuredClone(progress.challenge)}:{}),
+    ...(progress.challengeBests ? {challengeBests:structuredClone(progress.challengeBests)}:{}),
+    ...(progress.mementos ? {mementos:structuredClone(progress.mementos)}:{}),
+    ...(progress.mementosMeta ? {mementosMeta:structuredClone(progress.mementosMeta)}:{}),
+    ...(progress.palace ? { palace: structuredClone(progress.palace) } : {}),
+    teamPresets: structuredClone(progress.teamPresets ?? []),
+    ...(progress.profile ? { profile: structuredClone(progress.profile) } : {}),
+    ...(progress.bonds ? { bonds: { ...progress.bonds } } : {}),
+    seenPersonas: [...progress.seenPersonas],
+    recruited: structuredClone(progress.recruited),
   }
 }
 
@@ -189,15 +230,45 @@ export function normalizeProgress(value: unknown): SaveProgress {
     : fallback.team
   return {
     wallet: normalizeWallet(raw.wallet),
-    team: team.length === 4 ? team : fallback.team,
+    team: team.length >= 1 ? [...new Set(team)] : fallback.team,
+    ...(team.includes('joker') && typeof raw.jokerPersonaId === 'string' && Object.hasOwn(PERSONA_BY_ID, raw.jokerPersonaId) ? { jokerPersonaId: raw.jokerPersonaId } : {}),
+    ...(team.includes('joker') && Array.isArray(raw.jokerStockIds) && raw.jokerStockIds.length > 0 && raw.jokerStockIds.every(id=>typeof id==='string' && Object.hasOwn(PERSONA_BY_ID,id)) ? { jokerStockIds: [...new Set(raw.jokerStockIds)] } : {}),
+    ...(team.includes('joker') && raw.jokerPersonaId && Array.isArray(raw.jokerSkillIds) && raw.jokerSkillIds.length >= 1 && raw.jokerSkillIds.length <= 8 && raw.jokerSkillIds.every(id=>typeof id==='string' && Object.hasOwn(SKILLS,id)) ? { jokerSkillIds: [...new Set(raw.jokerSkillIds)] } : {}),
     mode: MODES.includes(raw.mode as GameMode) ? raw.mode as GameMode : fallback.mode,
+    ...(raw.difficultyRules ? { difficultyRules: normalizeDifficultyRules(raw.difficultyRules) } : {}),
     difficulty: DIFFICULTIES.includes(raw.difficulty as GameDifficulty) ? raw.difficulty as GameDifficulty : fallback.difficulty,
     bossId: BOSSES.includes(raw.bossId as BossId) ? raw.bossId as BossId : fallback.bossId,
     wave: typeof raw.wave === 'number' && Number.isFinite(raw.wave) ? Math.max(1, Math.floor(raw.wave)) : 1,
     personaXp: normalizePersonaXp(raw.personaXp),
     thiefXp: normalizeThiefXp(raw.thiefXp),
-    compendium: Array.isArray(raw.compendium) ? raw.compendium.filter((id): id is string => typeof id === 'string') : [],
+    ...(raw.challenge ? {challenge:normalizeChallengeSession(raw.challenge)}:{}),
+    ...(raw.challengeBests ? {challengeBests:normalizeChallengeBests(raw.challengeBests)}:{}),
+    ...(raw.mementos ? {mementos:normalizeMementosSession(raw.mementos)}:{}),
+    ...(raw.mementosMeta ? {mementosMeta:normalizeMementosMeta(raw.mementosMeta)}:{}),
+    ...(raw.palace ? { palace: normalizePalaceSession(raw.palace) } : {}),
+    ...(raw.profile ? { profile: normalizeProfile(raw.profile) } : {}),
+    teamPresets: normalizeTeamPresets(raw.teamPresets),
+    ...(raw.bonds ? { bonds: normalizeBonds(raw.bonds) } : {}),
+    compendium: normalizeCompendium(raw.compendium),
+    seenPersonas: normalizeCompendium(raw.seenPersonas),
+    recruited: normalizeRecruited(raw.recruited, bondRank(normalizeBonds(raw.bonds).joker ?? 0)),
   }
+}
+
+function normalizeRecruited(value: unknown, rank = 0): BattleState['recruited'] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  let jokerCards = 0
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return []
+    const card = entry as Partial<BattleState['recruited'][number]>
+    const shadow = typeof card.shadowId === 'string' ? SHADOW_BY_ID[card.shadowId] : null
+    if (!shadow || shadow.boss || seen.has(shadow.id) || !card.ownerDefId || !PARTY_IDS.has(card.ownerDefId) || typeof card.skillId !== 'string' || !shadow.skills.includes(card.skillId)) return []
+    if (card.ownerDefId === 'joker' && jokerCards >= wildcardSlots(rank) - 1) return []
+    if (card.ownerDefId === 'joker') jokerCards++
+    seen.add(shadow.id)
+    return [{ shadowId: shadow.id, shadowName: shadow.name, skillId: card.skillId, ownerDefId: card.ownerDefId }]
+  })
 }
 
 function normalizePersonaXp(value: unknown): Record<string, PersonaProgress> {
@@ -345,8 +416,46 @@ export function parseDocument(value: unknown): SaveDocument {
 function verifyChecksum(raw: Loose, version: number) {
   const checksum = raw.checksum
   if (typeof checksum !== 'string' || !/^[0-9a-f]{8}$/.test(checksum)) throw new SaveError('Save checksum is missing.')
+  // Older releases sealed the exact persisted body before new optional settings
+  // existed. Verify that representation before filling new defaults; otherwise
+  // adding keybindings (or any optional preference) invalidates existing saves.
+  const { checksum: _checksum, ...storedBody } = raw
+  if (fnv1a(canonicalize(storedBody)) === checksum) return
   const body = version === SAVE_SCHEMA_VERSION ? documentBody(raw) : legacyChecksumBody(raw, version)
-  if (fnv1a(canonicalize(body)) !== checksum) throw new SaveError('Save checksum does not match.')
+  if (fnv1a(canonicalize(body)) === checksum) return
+  // Older exports did not have the teamPresets field in any progress snapshot.
+  if (version < SAVE_SCHEMA_VERSION && fnv1a(canonicalize(stripTeamPresets(body))) === checksum) return
+  const compatible=structuredClone(body) as Loose
+  const trimAbsent=(normalized:unknown,source:unknown)=>{
+    const target=asLoose(normalized), original=asLoose(source)
+    if(!target||!original)return
+    for(const key of ['teamPresets','recruited','seenPersonas'])if(!Object.hasOwn(original,key))delete target[key]
+  }
+  trimAbsent(compatible.progress,raw.progress)
+  const originalSlots=Array.isArray(raw.slots)?raw.slots:[]
+  if(Array.isArray(compatible.slots))compatible.slots.forEach((slot,i)=>trimAbsent(asLoose(slot)?.progress,asLoose(originalSlots[i])?.progress))
+  trimAbsent(asLoose(compatible.autosave)?.progress,asLoose(raw.autosave)?.progress)
+  if(fnv1a(canonicalize(compatible))===checksum)return
+  // Schema 5 and the two additive schema-6 predecessors used different default
+  // progress fields. A checksum over the exact saved body still authenticates
+  // its corruption-detection checksum; the migration normalizes it afterward.
+  if(version>=5){
+    const original={schemaVersion:raw.schemaVersion,settings:raw.settings,progress:raw.progress,slots:raw.slots,autosave:raw.autosave,bestiary:raw.bestiary}
+    if(fnv1a(canonicalize(original))===checksum)return
+  }
+  throw new SaveError('Save checksum does not match.')
+}
+
+function stripTeamPresets<T>(body: T): T {
+  const copy = structuredClone(body) as Loose
+  const strip = (slot: unknown) => {
+    const progress = asLoose(asLoose(slot)?.progress)
+    if (progress) delete progress.teamPresets
+  }
+  strip({ progress: copy.progress })
+  if (Array.isArray(copy.slots)) copy.slots.forEach(strip)
+  strip(copy.autosave)
+  return copy as T
 }
 
 /** Body hashed by an older schema before `MIGRATIONS` runs. */
@@ -374,6 +483,21 @@ function legacyChecksumBody(raw: Loose, version: number) {
       wave: progress.wave,
     }
     return { schemaVersion: 4, settings: normalizeSettings(raw.settings), progress: p4, slots, autosave, bestiary: normalizeBestiary(raw.bestiary) }
+  }
+  if (version === 5) {
+    const withoutRecruited = (value: SaveProgress) => {
+      const { recruited: _recruited, seenPersonas: _seenPersonas, ...rest } = value
+      void _recruited
+      void _seenPersonas
+      return rest
+    }
+    return stripTeamPresets({
+      schemaVersion: 5, settings: normalizeSettings(raw.settings),
+      progress: withoutRecruited(progress),
+      slots: slots.map((slot) => slot && { ...slot, progress: withoutRecruited(slot.progress) }),
+      autosave: autosave && { ...autosave, progress: withoutRecruited(autosave.progress) },
+      bestiary: normalizeBestiary(raw.bestiary),
+    })
   }
   throw new SaveError(`No checksum rules for save schema ${version}.`)
 }

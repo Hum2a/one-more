@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
@@ -10,7 +12,15 @@ function basePath(): string {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'version-p5-runtime-cache',
+    closeBundle() {
+      const index = readFileSync('src/game/p5AssetIndex.generated.ts')
+      const hash = createHash('sha256').update(index).digest('hex').slice(0, 12)
+      const sw = readFileSync('dist/sw.js', 'utf8')
+      writeFileSync('dist/sw.js', sw.replace('__P5_INDEX_HASH__', hash))
+    },
+  }],
   base: basePath(),
   test: {
     // Playwright specs under e2e/ run via `npm run test:e2e`, not Vitest.

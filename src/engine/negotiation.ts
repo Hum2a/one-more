@@ -25,7 +25,7 @@ export function negotiationChance(state: BattleState, target: Combatant, demand:
   if (demand === 'talk') return 1
   const personality = target.personality ?? 'gloomy'
   const woundedBonus = (1 - target.hp / target.maxHp) * 0.15
-  const difficulty = state.difficulty === 'easy' ? 0.1 : state.difficulty === 'hard' ? -0.1 : 0
+  const difficulty = state.difficulty === 'story' ? 0.15 : state.difficulty === 'easy' ? 0.1 : state.difficulty === 'merciless' ? -0.15 : state.difficulty === 'hard' ? -0.1 : 0
   const mood = MOOD_CHANCE[moodOf(state, target)]
   const talk = state.talkBonus[target.uid] ?? 0
   const history = state.negotiationHistory[target.defId]

@@ -28,6 +28,11 @@ describe('feature flags', () => {
     })
   })
 
+  it('supports an explicit renderer override', () => {
+    expect(resolveFlags({ search: '?renderer=3d' }).renderer3d).toBe(true)
+    expect(resolveFlags({ env: { VITE_FLAG_RENDERER3D: 'true' }, search: '?renderer=2d' }).renderer3d).toBe(false)
+  })
+
   it('parses a flags list and localStorage writes', () => {
     const storage = memoryStorage()
     writeFlagOverride('cloudSync', true, storage)

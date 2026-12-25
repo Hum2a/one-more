@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createBattle, normalizeWallet } from '../engine'
+import { SHADOW_BY_ID } from '../game/data'
 import { defaultAudioSettings } from '../lib/audioSettings'
 import { emptyBestiary } from '../lib/bestiary'
 import { TUTORIAL_ENEMIES, TUTORIAL_SEED } from '../lib/codex'
@@ -11,10 +12,13 @@ import type { BattleEvent } from '../engine'
 
 function session(partial: Partial<SessionState> = {}): SessionState {
   return {
+    profile: initialSession().profile, achievementNotices: [],
     screen: 'home',
+    shopReturn: 'home',
     mode: 'quick',
     difficulty: 'normal',
     team: ['joker', 'skull', 'panther', 'mona'],
+    teamPresets: [],
     battle: null,
     wave: 1,
     menu: 'skills',
@@ -30,10 +34,12 @@ function session(partial: Partial<SessionState> = {}): SessionState {
     personaXp: {},
     thiefXp: {},
     compendium: [],
+    seenPersonas: [],
+    recruited: [],
     negotiateTargetUid: null,
     shareNote: '',
     inspectUid: 'x',
-    speeds: { quick: '1x', waves: '1x', boss: '1x' },
+    speeds: { quick: '1x', waves: '1x', boss: '1x', palace: '1x', mementos: '1x', challenge: '1x' },
     record: null,
     auto: initialAuto(),
     prefs: defaultPrefs(),
@@ -45,6 +51,46 @@ function session(partial: Partial<SessionState> = {}): SessionState {
 }
 
 describe('session reducer', () => {
+  it('recalls only owned entries when there is room and enough yen', () => {
+    const owned = session({ compendium: ['slime'] })
+    const recalled = sessionReducer(owned, { type: 'recall-persona', shadowId: 'slime' }).state
+    expect(recalled.recruited.map((card) => card.shadowId)).toEqual(['slime'])
+    expect(recalled.wallet.yen).toBe(3800)
+    expect(sessionReducer(recalled, { type: 'recall-persona', shadowId: 'slime' }).state).toBe(recalled)
+    expect(sessionReducer(owned, { type: 'recall-persona', shadowId: 'jack-frost' }).state).toBe(owned)
+    expect(sessionReducer(session({ ...owned, wallet: normalizeWallet({ yen: 0 }) }), { type: 'recall-persona', shadowId: 'slime' }).state.wallet.yen).toBe(0)
+  })
+  it('counts Arsene towards the eight-slot limit, not cards lent to other thieves', () => {
+    const ids = ['slime', 'jack-frost', 'mothman', 'diego', 'black-frost', 'lucy', 'cendrillon']
+    const recruited = ids.map((id) => ({ shadowId: id, shadowName: SHADOW_BY_ID[id].name, skillId: SHADOW_BY_ID[id].skills[0], ownerDefId: 'joker' }))
+    const full = session({ compendium: ['quetzalcoatl'], recruited, wallet: normalizeWallet({ yen: 99999 }) })
+    expect(sessionReducer(full, { type: 'recall-persona', shadowId: 'quetzalcoatl' }).state).toBe(full)
+    const withLentCard = session({ ...full, recruited: recruited.map((card, index) => index === 0 ? { ...card, ownerDefId: 'skull' } : card) })
+    const recalled = sessionReducer(withLentCard, { type: 'recall-persona', shadowId: 'quetzalcoatl' }).state
+    expect(recalled.recruited.filter((card) => card.ownerDefId === 'joker')).toHaveLength(7)
+    expect(recalled.recruited.find((card) => card.shadowId === 'slime')?.ownerDefId).toBe('skull')
+  })
+  it('records encountered Persona species and carries recalled stock into battle', () => {
+    const owned = session({ compendium: ['slime'], seenPersonas: [] })
+    const recalled = sessionReducer(owned, { type: 'recall-persona', shadowId: 'slime' }).state
+    const started = sessionReducer(recalled, { type: 'start-battle', seed: 42, mode: 'quick', wave: 1 }).state
+    expect(started.battle?.party[0].personaStock?.some((persona) => persona.id === 'slime')).toBe(true)
+    expect(started.seenPersonas).toContain(started.battle?.enemies[0].defId)
+  })
+  it('fuses only from the Velvet Room and persists the preview skill list into the next fight', () => {
+    const ids = ['slime', 'jack-frost']
+    const recruited = ids.map((id) => ({ shadowId: id, shadowName: SHADOW_BY_ID[id].name, skillId: SHADOW_BY_ID[id].skills[0], ownerDefId: 'joker' }))
+    const state = session({ screen: 'compendium', recruited, compendium: ids, thiefXp: { joker: { id: 'joker', level: 99, xp: 0 } } })
+    const action = { type: 'fuse-personas' as const, request: { first: 'slime', second: 'jack-frost', inherit: [] } }
+    expect(sessionReducer({ ...state, screen: 'battle' }, action).state.recruited).toEqual(recruited)
+    const fused = sessionReducer(state, action).state
+    expect(fused.recruited.map((card) => card.shadowId)).toEqual(['black-frost'])
+    const started = sessionReducer(fused, { type: 'start-battle', seed: 42, mode: 'quick', wave: 1 }).state
+    expect(started.battle?.party.find((member) => member.defId === 'joker')?.personaStock?.find((persona) => persona.id === 'black-frost')?.skills).toEqual(fused.personaXp['black-frost'].skills)
+    const retired = sessionReducer(fused, { type: 'retire-persona', id: 'black-frost' }).state
+    expect(retired.recruited).toHaveLength(0)
+    expect(retired.compendium).toContain('black-frost')
+  })
   it('caps the party at four thieves', () => {
     const full = session()
     expect(sessionReducer(full, { type: 'toggle-team', id: 'fox' }).state.team).toEqual(full.team)
@@ -66,6 +112,9 @@ describe('session reducer', () => {
         personaXp: {},
         thiefXp: {},
         compendium: [],
+        teamPresets: [],
+        seenPersonas: [],
+        recruited: [],
       },
       settings: { ...defaultSettings(), theme: 'persona-4', muted: true, musicOn: true, audio: defaultAudioSettings(), telemetryOptIn: true },
     }).state
@@ -167,9 +216,9 @@ describe('initial session', () => {
 describe('battle speed', () => {
   it('sets speed for the current mode only', () => {
     const next = sessionReducer(session({ mode: 'boss' }), { type: 'set-speed', speed: '4x' }).state
-    expect(next.speeds).toEqual({ quick: '1x', waves: '1x', boss: '4x' })
+    expect(next.speeds).toEqual({ quick: '1x', waves: '1x', boss: '4x', palace: '1x', mementos: '1x', challenge: '1x' })
     const other = sessionReducer(next, { type: 'set-speed', speed: 'instant', mode: 'waves' }).state
-    expect(other.speeds).toEqual({ quick: '1x', waves: 'instant', boss: '4x' })
+    expect(other.speeds).toEqual({ quick: '1x', waves: 'instant', boss: '4x', palace: '1x', mementos: '1x', challenge: '1x' })
   })
 
   it('keeps the same state object when the speed does not change', () => {
@@ -180,7 +229,7 @@ describe('battle speed', () => {
   it('never changes engine outcomes', () => {
     const start = createBattle({ partyIds: ['joker', 'skull', 'panther', 'mona'], enemyIds: ['slime', 'jack-frost'], seed: 7, id: 'fixed' })
     const run = (speed: '1x' | 'instant') => {
-      let state = session({ battle: start, screen: 'battle', speeds: { quick: speed, waves: '1x', boss: '1x' } })
+      let state = session({ battle: start, screen: 'battle', speeds: { quick: speed, waves: '1x', boss: '1x', palace: '1x', mementos: '1x', challenge: '1x' } })
       const events: BattleEvent[] = []
       for (let i = 0; i < 12 && state.battle && !['won', 'lost'].includes(state.battle.phase); i++) {
         const battle = state.battle
@@ -324,5 +373,56 @@ describe('bestiary and tutorial in the session', () => {
     expect(dismissed.activeTip).toBeNull()
     const reset = sessionReducer(dismissed, { type: 'reset-tips' }).state
     expect(reset.prefs.tipsSeen).toEqual([])
+  })
+})
+
+it('presents Showtime events as neutral text instead of All-Out art', () => {
+  const events: BattleEvent[] = [{ kind: 'showtime', text: 'Skull & Panther — Crossfire!', actorUid: 'a', participantUids: ['a', 'b'] }]
+  expect(bannerFromEvents(events)).toBe('SKULL & PANTHER — CROSSFIRE!')
+  expect(animFromEvents(events, () => 1)?.kind).toBe('showtime')
+  expect(sfxForEvents(events)).toBeNull()
+})
+
+it('awards Palace encounter bond XP once, persists the next battle ranks and rank cards', () => {
+  let state=session({bonds:{joker:15}})
+  state=sessionReducer(state,{type:'start-palace',seed:42}).state
+  state=sessionReducer(state,{type:'palace-enter'}).state
+  state.palace!.battle!.phase='won'
+  const after=sessionReducer(state,{type:'palace-complete'}).state
+  expect(after.bonds?.joker).toBe(25)
+  expect(after.bondEvents).toMatchObject([{thiefId:'joker',rank:1}])
+  expect(sessionReducer(after,{type:'palace-complete'}).state.bonds).toEqual(after.bonds)
+  const next=sessionReducer(after,{type:'start-battle',seed:42,mode:'quick',wave:1}).state
+  expect(next.battle?.bondRanks?.joker).toBe(1)
+})
+
+it('allows the max bond rank extra stock slot in the Compendium and carries it into a new battle', () => {
+  const ids=['slime','jack-frost','mothman','diego','black-frost','lucy','cendrillon']
+  const recruited=ids.map(id=>({shadowId:id,shadowName:SHADOW_BY_ID[id].name,skillId:SHADOW_BY_ID[id].skills[0],ownerDefId:'joker'}))
+  const state=session({screen:'compendium',compendium:[...ids,'quetzalcoatl'],recruited,bonds:{joker:880},wallet:normalizeWallet({yen:99999})})
+  const recalled=sessionReducer(state,{type:'recall-persona',shadowId:'quetzalcoatl'}).state
+  expect(recalled.recruited).toHaveLength(8)
+  const started=sessionReducer(recalled,{type:'start-battle',seed:42,mode:'quick',wave:1}).state
+  expect(started.battle?.party[0].personaStock).toHaveLength(9)
+})
+
+describe('shop screen navigation', () => {
+  it('returns to the opening home screen without changing the wallet', () => {
+    const start = initialSession()
+    const shop = sessionReducer(start, { type: 'set-screen', screen: 'shop' }).state
+    expect(shop.screen).toBe('shop')
+    const back = sessionReducer(shop, { type: 'go-back' }).state
+    expect(back.screen).toBe('home')
+    expect(back.wallet).toBe(start.wallet)
+  })
+  it('opens from results and rejects shop navigation during an active turn', () => {
+    const active = session({ screen: 'battle', battle: createBattle({ partyIds: ['joker'], enemyIds: ['slime'], seed: 42 }) })
+    expect(sessionReducer(active, { type: 'set-screen', screen: 'shop' }).state).toBe(active)
+    const results = session({ ...active, battle: { ...active.battle!, phase: 'won' } })
+    const shop = sessionReducer(results, { type: 'set-screen', screen: 'shop' }).state
+    expect(shop.screen).toBe('shop')
+    const back = sessionReducer(shop, { type: 'go-back' }).state
+    expect(back.screen).toBe('battle')
+    expect(back.battle).toBe(results.battle)
   })
 })

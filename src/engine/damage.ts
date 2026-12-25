@@ -1,4 +1,5 @@
 import { AILMENT_ELEMENT, AILMENT_RULES, TECHNICAL_AGAINST, type Ailment, type Skill } from '../game/data'
+import { bondFollowUp, perkValues } from './bonds'
 import { affinityOf, discover } from './affinity'
 import { batonDamageMultiplier } from './baton'
 import { applyBossThresholds } from './boss'
@@ -43,7 +44,7 @@ export function dealDamage(state: BattleState, events: BattleEvent[], attacker: 
   let damage = power * (0.75 + atkStat / 60) * (50 / (50 + target.stats.en))
   damage *= 1 + 0.4 * attacker.buffs.atk.stage
   damage *= 1 - 0.3 * target.buffs.def.stage
-  if (attacker.side === 'party') damage *= batonDamageMultiplier(state.batonRank)
+  if (attacker.side === 'party') damage *= batonDamageMultiplier(state.batonRank) * (state.batonRank > 0 && state.bondRanks?.[attacker.defId] ? perkValues(state.bondRanks[attacker.defId]).batonMultiplier : 1)
   if (attacker.status) {
     const dealt = AILMENT_RULES[attacker.status.kind].damageDealtMod
     if (dealt && (attacker.status.kind !== 'rage' || isPhysical)) damage *= dealt
@@ -64,7 +65,7 @@ export function dealDamage(state: BattleState, events: BattleEvent[], attacker: 
   if (attacker.status?.kind === 'rage' && isPhysical) critChance += 0.1
   result.crit = rng(state) < critChance
   if (result.crit) damage *= 1.5
-  if (target.guarding) damage *= 0.5
+  if (target.guarding) damage *= 0.5 * (target.side === 'party' && state.bondRanks?.[target.defId] ? perkValues(state.bondRanks[target.defId]).guardMultiplier : 1)
   const amount = Math.max(1, Math.round(damage))
   result.amount = amount
 
@@ -119,6 +120,16 @@ export function dealDamage(state: BattleState, events: BattleEvent[], attacker: 
     target.down = true
     result.downed = true
     pushLog(state, events, { kind: 'down', text: `${target.name} is knocked down!`, targetUid: target.uid, actorUid: attacker.uid })
+  }
+  // A qualifying knockdown can earn one allied, cost-free follow-up. No extra RNG
+  // draws for rank-zero parties; the counter option prevents recursive riders.
+  if (state.bondRanks && !opts.counter && attacker.side === 'party' && result.downed && target.hp > 0 && attacker.hp > 0) {
+    const partner = state.party.find((unit) => unit.uid !== attacker.uid && unit.hp > 0 && !unit.fled && !unit.down && !unit.status && perkValues(state.bondRanks?.[unit.defId] ?? 0).followUpChance > 0)
+    if (partner && bondFollowUp(state.bondRanks?.[partner.defId] ?? 0, rng(state))) {
+      const followup: Skill = { id: 'bond-follow-up', name: 'Bond follow-up', kind: 'damage', element: 'phys', power: 36, spCost: 0, accuracy: 100, target: 'enemy', blurb: '' }
+      pushLog(state, events, { kind: 'info', text: `${partner.name} makes a bond follow-up!`, actorUid: partner.uid, targetUid: target.uid })
+      dealDamage(state, events, partner, target, followup, 1, { counter: true })
+    }
   }
   // Counter passives answer physical/gun hits.
   if (!opts.counter && isPhysical && target.hp > 0 && attacker.hp > 0 && !target.down) {

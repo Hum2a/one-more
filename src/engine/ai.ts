@@ -39,7 +39,7 @@ export function chooseEnemyAction(state: BattleState, enemy: Combatant): Action 
   const barrierSkill = usable.find((s) => s.kind === 'barrier' && !enemy.barrier)
   if (barrierSkill && state.round <= policy.barrierEarlyRounds && rng(state) < policy.barrierChance) return { type: 'skill', skillId: barrierSkill.id, targetUid: enemy.uid }
   const damageSkills = usable.filter((s) => s.kind === 'damage' || s.kind === 'status' || s.kind === 'instant')
-  const weaknessSeek = policy.weaknessHunt[state.difficulty]
+  const weaknessSeek = state.difficultyRules?.aggression ?? policy.weaknessHunt[state.difficulty]
   if (damageSkills.length && rng(state) < weaknessSeek) {
     for (const skill of damageSkills) {
       if (!skill.element) continue

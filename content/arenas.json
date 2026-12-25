@@ -2,16 +2,205 @@
   {
     "id": "persona-5",
     "theme": "persona-5",
-    "name": "Shibuya night"
+    "name": "Shibuya night",
+    "scene3d": {
+      "sky": "#190c15",
+      "ground": "#57202a",
+      "fog": {
+        "color": "#cc5544",
+        "near": 7,
+        "far": 20
+      },
+      "light": {
+        "color": "#ffb397",
+        "intensity": 1.8
+      },
+      "props": [
+        {
+          "kind": "pillar",
+          "x": -4.5,
+          "z": -3.5,
+          "color": "#ba694f"
+        },
+        {
+          "kind": "pillar",
+          "x": -4.5,
+          "z": 3.5,
+          "color": "#ba694f"
+        },
+        {
+          "kind": "pillar",
+          "x": -3,
+          "z": -3.5,
+          "color": "#ba694f"
+        },
+        {
+          "kind": "pillar",
+          "x": -3,
+          "z": 3.5,
+          "color": "#ba694f"
+        },
+        {
+          "kind": "pillar",
+          "x": 3,
+          "z": -3.5,
+          "color": "#ba694f"
+        },
+        {
+          "kind": "pillar",
+          "x": 3,
+          "z": 3.5,
+          "color": "#ba694f"
+        },
+        {
+          "kind": "pillar",
+          "x": 4.5,
+          "z": -3.5,
+          "color": "#ba694f"
+        },
+        {
+          "kind": "pillar",
+          "x": 4.5,
+          "z": 3.5,
+          "color": "#ba694f"
+        }
+      ]
+    }
   },
   {
     "id": "persona-3",
     "theme": "persona-3",
-    "name": "Moonlit dark hour"
+    "name": "Moonlit dark hour",
+    "scene3d": {
+      "sky": "#0d1529",
+      "ground": "#143c5b",
+      "fog": {
+        "color": "#125482",
+        "near": 7,
+        "far": 20
+      },
+      "light": {
+        "color": "#82c8ff",
+        "intensity": 1.6
+      },
+      "props": [
+        {
+          "kind": "panel",
+          "x": -4.5,
+          "z": -3.5,
+          "color": "#2777a3"
+        },
+        {
+          "kind": "panel",
+          "x": -4.5,
+          "z": 3.5,
+          "color": "#2777a3"
+        },
+        {
+          "kind": "panel",
+          "x": -3,
+          "z": -3.5,
+          "color": "#2777a3"
+        },
+        {
+          "kind": "panel",
+          "x": -3,
+          "z": 3.5,
+          "color": "#2777a3"
+        },
+        {
+          "kind": "panel",
+          "x": 3,
+          "z": -3.5,
+          "color": "#2777a3"
+        },
+        {
+          "kind": "panel",
+          "x": 3,
+          "z": 3.5,
+          "color": "#2777a3"
+        },
+        {
+          "kind": "panel",
+          "x": 4.5,
+          "z": -3.5,
+          "color": "#2777a3"
+        },
+        {
+          "kind": "panel",
+          "x": 4.5,
+          "z": 3.5,
+          "color": "#2777a3"
+        }
+      ]
+    }
   },
   {
     "id": "persona-4",
     "theme": "persona-4",
-    "name": "TV world static"
+    "name": "TV world static",
+    "scene3d": {
+      "sky": "#272009",
+      "ground": "#67510e",
+      "fog": {
+        "color": "#735e1b",
+        "near": 7,
+        "far": 20
+      },
+      "light": {
+        "color": "#ffe48f",
+        "intensity": 1.7
+      },
+      "props": [
+        {
+          "kind": "pillar",
+          "x": -4.5,
+          "z": -3.5,
+          "color": "#a88d38"
+        },
+        {
+          "kind": "pillar",
+          "x": -4.5,
+          "z": 3.5,
+          "color": "#a88d38"
+        },
+        {
+          "kind": "pillar",
+          "x": -3,
+          "z": -3.5,
+          "color": "#a88d38"
+        },
+        {
+          "kind": "pillar",
+          "x": -3,
+          "z": 3.5,
+          "color": "#a88d38"
+        },
+        {
+          "kind": "pillar",
+          "x": 3,
+          "z": -3.5,
+          "color": "#a88d38"
+        },
+        {
+          "kind": "pillar",
+          "x": 3,
+          "z": 3.5,
+          "color": "#a88d38"
+        },
+        {
+          "kind": "pillar",
+          "x": 4.5,
+          "z": -3.5,
+          "color": "#a88d38"
+        },
+        {
+          "kind": "pillar",
+          "x": 4.5,
+          "z": 3.5,
+          "color": "#a88d38"
+        }
+      ]
+    }
   }
 ]

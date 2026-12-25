@@ -155,3 +155,8 @@
 }
 .team-sprite { width: 52px; display: block; }
 .team-sprite .sprite-img, .team-sprite .art-frame { width: 100%; }
+
+/* The optional 3D foundation sits behind the existing playable DOM arena. */
+.battle-scene-3d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: auto; z-index: 2; opacity: 0.7; }
+
+.arena:has(.battle-scene-3d) .arena-row { z-index: 3; }

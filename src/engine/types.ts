@@ -4,7 +4,9 @@ import type {
 import type { ShadowMood } from '../game/talk'
 
 export type Side = 'party' | 'enemy'
-export type Difficulty = 'easy' | 'normal' | 'hard'
+import type { DifficultyRules } from './difficulty'
+
+export type Difficulty = 'story' | 'easy' | 'normal' | 'hard' | 'merciless'
 export type DemandKind = 'money' | 'item' | 'recruit' | 'group' | 'talk'
 export type Phase = 'player' | 'enemy' | 'holdup' | 'won' | 'lost' | 'escaped'
 
@@ -80,7 +82,7 @@ export interface Combatant {
 }
 
 export interface BattleEvent {
-  kind: 'damage' | 'heal' | 'miss' | 'weak' | 'crit' | 'resist' | 'null' | 'drain' | 'repel' | 'down' | 'one-more' | 'baton' | 'holdup' | 'all-out' | 'buff' | 'status' | 'guard' | 'item' | 'info' | 'win' | 'lose' | 'technical' | 'negotiate' | 'charge' | 'summon' | 'switch' | 'escape' | 'instant' | 'barrier' | 'counter' | 'gun' | 'telegraph' | 'level-up' | 'learn'
+  kind: 'damage' | 'heal' | 'miss' | 'weak' | 'crit' | 'resist' | 'null' | 'drain' | 'repel' | 'down' | 'one-more' | 'baton' | 'holdup' | 'all-out' | 'showtime' | 'buff' | 'status' | 'guard' | 'item' | 'info' | 'win' | 'lose' | 'technical' | 'negotiate' | 'charge' | 'summon' | 'switch' | 'escape' | 'instant' | 'barrier' | 'counter' | 'gun' | 'telegraph' | 'level-up' | 'learn'
   text: string
   targetUid?: string
   amount?: number
@@ -118,6 +120,9 @@ export interface BattleState {
   actedUids: string[]
   items: Record<string, number>
   difficulty: Difficulty
+  difficultyRules?: DifficultyRules
+  healingItemsUsed?: number
+  desperationUids?: string[]
   rngState: number
   log: string[]
   stats: { damageDealt: number; allOuts: number; turnsTaken: number; oneMores: number; yenEarned: number; negotiationsWon: number }
@@ -136,6 +141,9 @@ export interface BattleState {
   thiefXp: Record<string, ThiefProgress>
   xpAwarded?: boolean
   pendingLearn?: PendingLearn
+  /** Optional additive fields preserve pre-Showtime replay shape with no use. */
+  showtimeUses?: Record<string, number>
+  bondRanks?: Record<string, number>
 }
 
 export type Action =
@@ -146,6 +154,7 @@ export type Action =
   | { type: 'guard' }
   | { type: 'baton'; targetUid: string }
   | { type: 'all-out' }
+  | { type: 'showtime'; pairId: string }
   | { type: 'spare' }
   | { type: 'negotiate'; demand: DemandKind; targetUid: string; answerId?: string }
   | { type: 'learn-skill'; forgetSkillId?: string }
@@ -162,14 +171,20 @@ export interface CreateOptions {
   partyIds: string[]
   enemyIds: string[]
   difficulty?: Difficulty
+  difficultyRules?: DifficultyRules
   seed?: number
   carry?: Record<string, { hp: number; sp: number }>
+  allowFallenCarry?: boolean
   items?: Record<string, number>
   recruited?: BattleState['recruited']
   loadouts?: Record<string, EquipmentLoadout>
+  jokerPersonaId?: string
+  jokerStockIds?: string[]
+  jokerSkillIds?: string[]
   personaXp?: Record<string, PersonaProgress>
   thiefXp?: Record<string, ThiefProgress>
   compendium?: string[]
+  bondRanks?: Record<string, number>
   /** When set, this string is the battle id. Otherwise the id is derived from the seed and roster. */
   id?: string
 }

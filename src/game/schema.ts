@@ -109,7 +109,16 @@ export interface Encounters {
   bosses: string[]
 }
 
+export interface ArenaSceneDef {
+  sky: string
+  ground: string
+  fog: { color: string; near: number; far: number }
+  light: { color: string; intensity: number }
+  props: { kind: 'pillar' | 'panel'; x: number; z: number; color: string }[]
+}
+
 export interface ArenaDef {
+  scene3d: ArenaSceneDef
   id: string
   theme: ThemeId
   name: string
@@ -427,12 +436,43 @@ export function parseEncounters(file: string, value: unknown): Encounters {
   }
 }
 
+function color(file: string, field: string, value: unknown): string {
+  const text = str(file, field, value)
+  if (!/^#[0-9a-fA-F]{6}$/.test(text)) fail(file, field, 'expected a six-digit hex colour')
+  return text
+}
+
 export function parseArena(file: string, field: string, value: unknown): ArenaDef {
   if (!isObject(value)) fail(file, field, 'expected an object')
+  if (!isObject(value.scene3d)) fail(file, `${field}.scene3d`, 'expected an object')
+  const visual = value.scene3d
+  if (!isObject(visual.fog)) fail(file, `${field}.scene3d.fog`, 'expected an object')
+  if (!isObject(visual.light)) fail(file, `${field}.scene3d.light`, 'expected an object')
+  const near = num(file, `${field}.scene3d.fog.near`, visual.fog.near)
+  const far = num(file, `${field}.scene3d.fog.far`, visual.fog.far)
+  if (near < 0 || far <= near) fail(file, `${field}.scene3d.fog`, 'fog range must be positive and increasing')
+  const intensity = num(file, `${field}.scene3d.light.intensity`, visual.light.intensity)
+  if (intensity < 0 || intensity > 5) fail(file, `${field}.scene3d.light.intensity`, 'light intensity must be 0–5')
+  const props = asArray(file, `${field}.scene3d.props`, visual.props)
+  if (props.length > 24) fail(file, `${field}.scene3d.props`, 'maximum 24 props')
   return {
     id: id(file, `${field}.id`, value.id),
     theme: oneOf(file, `${field}.theme`, value.theme, THEME_IDS),
     name: str(file, `${field}.name`, value.name),
+    scene3d: {
+      sky: color(file, `${field}.scene3d.sky`, visual.sky),
+      ground: color(file, `${field}.scene3d.ground`, visual.ground),
+      fog: { color: color(file, `${field}.scene3d.fog.color`, visual.fog.color), near, far },
+      light: { color: color(file, `${field}.scene3d.light.color`, visual.light.color), intensity },
+      props: props.map((prop, i) => {
+        const path = `${field}.scene3d.props[${i}]`
+        if (!isObject(prop)) fail(file, path, 'expected an object')
+        const x = num(file, `${path}.x`, prop.x)
+        const z = num(file, `${path}.z`, prop.z)
+        if (Math.abs(x) > 20 || Math.abs(z) > 20) fail(file, path, 'prop must be within 20 units of centre')
+        return { kind: oneOf(file, `${path}.kind`, prop.kind, ['pillar', 'panel'] as const), x, z, color: color(file, `${path}.color`, prop.color) }
+      }),
+    },
   }
 }
 

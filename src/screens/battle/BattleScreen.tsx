@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ELEMENT_LABEL, SKILLS } from '../../game/data'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { ARENAS, ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { activeCombatant, bossScriptOf, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
-import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
-import { resolveAllOutArt } from '../../lib/p5Art'
+import { rendererName } from '../../lib/flags'
+import { prefersReducedMotion, readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
+import { resolveAllOutArt, resolvePersonaArt, resolvePartySprite, resolveShadowArt } from '../../lib/p5Art'
 import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
-import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
+import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel, unitAnimation } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
-import { cssScale } from '../../lib/battleSpeed'
+import { cssScale, speedFactor } from '../../lib/battleSpeed'
 import { useLayout } from '../../lib/useLayout'
 import { BattleLog } from './BattleLog'
 import { HoldupPanel } from './HoldupPanel'
@@ -15,16 +16,23 @@ import { SkipButton, SpeedControl } from './SpeedControl'
 import { AutoControls, AutoHud } from './AutoControls'
 import { CommandMenu } from './CommandMenu'
 import { isTargetable } from './targeting'
+import type { ScenePresentation } from '../../scene3d/presentation'
+import { ARENA_VARIANTS, encounterArenaContext, selectArena } from '../../scene3d/arenaCatalog'
+import { canUseScene3D } from '../../scene3d/capabilities'
 import { ResultsPanel } from '../results/ResultsPanel'
 import { TipToast, TutorialCoach } from '../meta/TutorialCoach'
+
+const BattleScene3D = lazy(() => import('../../scene3d/BattleScene3D'))
 
 export function BattleScreen() {
   const session = useSession()
   const kbd = useKeyboardUi()
-  const { battle, theme, mode, wave, difficulty, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, juice, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
+  const { profile, battle, theme, mode, wave, difficulty, palace, mementos, bossId, wallet, muted, speed, setMutedUi, musicOn, toggleMusic, banner, anim, juice, popups, pending, menu, inspectUid, setScreen, doAction, requestAction, toggleInspect, closeInspect, goBack, prefs } = session
   const [pageHidden, setPageHidden] = useState(false)
   const [juiceOn, setJuiceOn] = useState(() => readJuiceSettings().enabled)
   const [logOpen, setLogOpen] = useState(false)
+  const [arenaPreview, setArenaPreview] = useState('')
+  const showArenaGallery = import.meta.env.DEV && new URLSearchParams(window.location.search).has('arenaGallery')
   const layout = useLayout()
   const sideLog = layout === 'desktop' || layout === 'wide'
   const logRef = useRef<HTMLElement | null>(null)
@@ -45,6 +53,22 @@ export function BattleScreen() {
     return battle.queue.slice(battle.queueIndex).map((uid) => [...battle.party, ...battle.enemies].find((c) => c.uid === uid)).filter(Boolean) as Combatant[]
   }, [battle])
 
+  const unitClick = useCallback((unit: Combatant) => {
+    if (!battle || !active) return
+    const canTarget = isTargetable(battle, menu, pending, active, unit)
+    if (menu === 'baton' && canTarget) { doAction({ type: 'baton', targetUid: unit.uid }); return }
+    if (pending && canTarget) {
+      if (pending.action === 'attack') doAction({ type: 'attack', targetUid: unit.uid })
+      else if (pending.action === 'gun') doAction({ type: 'gun', targetUid: unit.uid })
+      else if (pending.action === 'down-shot') requestAction({ type: 'down-shot', targetUid: unit.uid })
+      else if (pending.action === 'skill' && pending.skillId) doAction({ type: 'skill', skillId: pending.skillId, targetUid: unit.uid })
+      else if (pending.action === 'item' && pending.itemId) requestAction({ type: 'item', itemId: pending.itemId, targetUid: unit.uid })
+      return
+    }
+    toggleInspect(unit.uid)
+    playSfx('select')
+  }, [battle, active, menu, pending, doAction, requestAction, toggleInspect])
+
   if (!battle || !active) return null
   const playerTurn = battle.phase === 'player'
   const ended = battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped'
@@ -64,18 +88,36 @@ export function BattleScreen() {
       if (targetable(unit)) kbdIndexByUid.set(unit.uid, cursor++)
     }
   }
-  const unitClick = (unit: Combatant) => {
-    if (menu === 'baton' && targetable(unit)) { doAction({ type: 'baton', targetUid: unit.uid }); return }
-    if (pending && targetable(unit)) {
-      if (pending.action === 'attack') doAction({ type: 'attack', targetUid: unit.uid })
-      else if (pending.action === 'gun') doAction({ type: 'gun', targetUid: unit.uid })
-      else if (pending.action === 'down-shot') requestAction({ type: 'down-shot', targetUid: unit.uid })
-      else if (pending.action === 'skill' && pending.skillId) doAction({ type: 'skill', skillId: pending.skillId, targetUid: unit.uid })
-      else if (pending.action === 'item' && pending.itemId) requestAction({ type: 'item', itemId: pending.itemId, targetUid: unit.uid })
-      return
-    }
-    toggleInspect(unit.uid)
-    playSfx('select')
+  const arenaDef = ARENAS.find((item) => item.theme === theme) ?? ARENAS[0]
+  const presentation: ScenePresentation = {
+    arena: selectArena({ id: arenaDef.id, ...arenaDef.scene3d }, encounterArenaContext({
+      mode, wave, palaceFloorIndex: palace?.run.floorIndex, mementosDepth: mementos?.run.depth, enemies: battle.enemies,
+      override: showArenaGallery ? arenaPreview : undefined, low: prefs.quality === 'low',
+    })),
+    effectsOn: prefs.effectsOn,
+    units: [...battle.enemies, ...battle.party].map((unit, index) => ({
+      uid: unit.uid,
+      side: unit.side,
+      index: unit.side === 'enemy' ? index : index - battle.enemies.length,
+      count: unit.side === 'enemy' ? battle.enemies.length : battle.party.length,
+      alive: unit.hp > 0 && !unit.fled,
+      down: unit.down,
+      active: unit.uid === active.uid,
+      targetable: targetable(unit),
+      accent: unit.accent,
+      artUrl: unit.side === 'party' ? resolvePartySprite(unit.defId) : resolveShadowArt(unit.defId),
+    })),
+    actorUid: anim?.actorUid,
+    participantUids: anim?.participantUids,
+    targetUids: anim?.targetUids ?? [],
+    animationKey: anim?.key,
+    animationKind: anim?.impact ?? anim?.kind,
+    animationSpeed: speedFactor(speed),
+    reducedMotion: prefersReducedMotion() || !prefs.effectsOn,
+    hitStop: juice.hitStop,
+    effectElement: anim?.element,
+    summonArt: anim?.kind === 'skill' ? resolvePersonaArt([...battle.party, ...battle.enemies].find((u) => u.uid === anim.actorUid)?.persona) : null,
+    lowQuality: prefs.quality === 'low',
   }
 
   const toolsEl = (!ended || !sideLog) ? (
@@ -111,7 +153,7 @@ export function BattleScreen() {
       <header className="battle-head">
         <button type="button" className="ghost-btn" onClick={() => setScreen('home')}>← Menu</button>
         <div className="battle-title">
-          <strong>{mode === 'boss' ? (bossId === 'satanael' ? 'BOSS: SATANAEL' : 'BOSS: SATAN') : mode === 'waves' ? `WAVE ${wave}` : 'QUICK BATTLE'}</strong>
+          <strong>{mode === 'boss' ? (bossId === 'satanael' ? 'BOSS: SATANAEL' : 'BOSS: SATAN') : mode === 'waves' ? `WAVE ${wave}` : mode==='palace' ? `PALACE FLOOR ${wave}`  : mode==='mementos'? `MEMENTOS DEPTH ${wave}` : mode==='challenge'?`CHALLENGE STAGE ${wave}`:'QUICK BATTLE'}</strong>
           <span>Round {battle.round} · {difficulty} · ¥{wallet.yen.toLocaleString()}</span>
         </div>
         {sideLog && toolsEl}
@@ -161,18 +203,26 @@ export function BattleScreen() {
           if (!script?.telegraph) return null
           return <p key={enemy.uid} className="boss-note">{script.telegraph.text}</p>
         })}
+        {showArenaGallery && <label>3D arena gallery <select value={arenaPreview} onChange={(event) => setArenaPreview(event.target.value)}>
+          <option value="">Encounter default</option>
+          {ARENA_VARIANTS.map((arena) => <option key={arena.id} value={arena.id}>{arena.name}</option>)}
+        </select></label>}
         <section className={`arena ${pageHidden ? 'paused' : ''} ${battle.phase === 'holdup' ? 'holdup-pose' : ''} ${anim?.kind === 'all-out' ? 'all-out-rush' : ''} ${juice.shake || (anim && ['weak', 'crit'].includes(anim.impact ?? anim.kind)) ? 'shake' : ''} ${juice.hitStop ? 'hit-stop' : ''} ${juice.flash ? 'flash' : ''}`} aria-label="Battle arena" data-kbd-list={keyboardList ? '' : undefined}>
-          <ArenaBackdrop />
+          {rendererName() === '3d' && canUseScene3D() && <Suspense fallback={null}><BattleScene3D presentation={presentation} onPick={(uid) => {
+            const unit = [...battle.enemies, ...battle.party].find((candidate) => candidate.uid === uid)
+            if (unit) unitClick(unit)
+          }} /></Suspense>}
+          <ArenaBackdrop alternate={profile.backdrop === 'title'} />
           <div className="arena-row enemies-row">
             {battle.enemies.map((unit) => {
               const kbdIndex = kbdIndexByUid.get(unit.uid)
-              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
+              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onSelect={unitClick} popup={popups[unit.uid]} anim={unitAnimation(anim, unit.uid)} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
             })}
           </div>
           <div className="arena-row party-row">
             {battle.party.map((unit) => {
               const kbdIndex = kbdIndexByUid.get(unit.uid)
-              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
+              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onSelect={unitClick} popup={popups[unit.uid]} anim={unitAnimation(anim, unit.uid)} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
             })}
           </div>
         </section>
@@ -206,6 +256,9 @@ export function BattleScreen() {
           : battle.phase === 'holdup' ? 'Hold Up. Choose an All-Out Attack, negotiate, or spare them.'
           : battle.pendingOneMore ? `One More. ${active.name} acts again, or pass the baton.`
           : playerTurn ? `${active.name}'s turn.` : `${active.name} is moving.`}
+      </p>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="battle-announcement">
+        {battle.log.slice(-4).join(' ')}
       </p>
       {sideLog ? <BattleLog variant="panel" /> : (
         <section className="log" aria-label="Recent log" tabIndex={0} ref={logRef}>

@@ -1,4 +1,5 @@
 import { SKILLS } from '../game/data'
+import { rewardMultiplier } from './difficulty'
 import { DEFAULT_GROWTH, MAX_LEVEL, MAX_PERSONA_SKILLS, battleXpFor, growthFor, xpToNext } from '../game/growth'
 import { pushLog } from './log'
 import type { BattleEvent, BattleState, Combatant, PendingLearn, PersonaProgress, ThiefProgress } from './types'
@@ -79,7 +80,7 @@ export function awardBattleXp(state: BattleState, events: BattleEvent[]) {
   if (state.xpAwarded || state.phase !== 'won') return
   state.xpAwarded = true
   const defeated = state.enemies.filter((enemy) => !enemy.fled)
-  const total = defeated.reduce((sum, enemy) => sum + battleXpFor(enemy.tier, !!enemy.boss, state.difficulty), 0)
+  const total = Math.round(defeated.reduce((sum, enemy) => sum + battleXpFor(enemy.tier, !!enemy.boss, state.difficulty), 0) * rewardMultiplier(state.difficultyRules))
   if (total <= 0) return
   pushLog(state, events, { kind: 'info', text: `The party earns ${total} EXP.` })
   for (const member of state.party) {

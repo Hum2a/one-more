@@ -1,0 +1,67 @@
+.hotseat.app {
+  max-width: 760px;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 18px;
+}
+
+.hotseat-header,
+.hotseat-result,
+.hotseat-gate,
+.hotseat-picker,
+.hotseat-play > div,
+.hotseat-play > p,
+.hotseat > section[aria-label="Local replays"] {
+  border: 1px solid rgba(255, 255, 255, .23);
+  border-radius: 12px;
+  background: rgba(8, 8, 14, .88);
+  padding: 16px;
+}
+
+.hotseat-header,
+.hotseat-header > div:last-child,
+.hotseat-result > div,
+.hotseat-play > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hotseat h1 { margin: 0; font-size: 1.4rem; }
+.hotseat p { line-height: 1.45; }
+.hotseat h2 { margin-top: 0; }
+.hotseat button,
+.hotseat select {
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, .45);
+  border-radius: 7px;
+  background: #292935;
+  color: #fff;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+.hotseat button:hover { background: #424252; }
+.hotseat button:disabled { cursor: not-allowed; opacity: .5; }
+.hotseat-gate,
+.hotseat-result { text-align: center; }
+.hotseat-gate button,
+.hotseat-result button:first-child { background: #fff; color: #111; font-weight: 700; }
+.hotseat-teams { display: grid; gap: 12px; }
+.hotseat-teams > div { min-width: 0; }
+.hotseat-teams ul { list-style: none; margin: 0; padding: 0; }
+.hotseat-teams li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid rgba(255, 255, 255, .16);
+}
+.hotseat > section[aria-label="Local replays"] { display: grid; gap: 8px; }
+.hotseat-pick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
+.hotseat-pick-grid button[aria-pressed="true"] { background: #fff; color: #111; font-weight: 700; }
+@media (min-width: 600px) {
+  .hotseat-teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
