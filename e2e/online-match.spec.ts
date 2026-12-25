@@ -31,14 +31,15 @@ function harness(){
     const page=sockets.get(f.socketId);if(!page)continue
     const op=new Promise<void>(resolve=>setTimeout(resolve,delay)).then(async()=>{
       if(page.isClosed())return
-      await page.evaluate(f=>{(window as unknown as {receive?: (id:string,message?:string,closeCode?:number)=>void}).receive?.(f.socketId,f.message===undefined?undefined:JSON.stringify(f.message),f.closeCode)},f)
+      await page.evaluate(f=>{(window as unknown as {__fixtureReceive?: (id:string,message?:string,closeCode?:number)=>void}).__fixtureReceive?.(f.socketId,f.message===undefined?undefined:JSON.stringify(f.message),f.closeCode)},f)
     }).catch(()=>{}).finally(()=>deliveries.delete(op));deliveries.add(op)
   }}
   async function prepare(page:Page,account:string){
+    page.on('pageerror',error=>console.error('online fixture error:',error.message))
     await page.route('**/online-fixture**',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div></body></html>'}))
-    await page.exposeFunction('connect',()=>{const result=room.connect(account,Date.now());connections++;sockets.set(result.socketId,page);seats.set(account,result.socketId);send(result.frames);return result.socketId})
-    await page.exposeFunction('send',(id:string,raw:string)=>{setTimeout(()=>send(room.receive(id,raw,Date.now())),delay)})
-    await page.exposeFunction('close',(id:string)=>room.disconnect(id,Date.now()))
+    await page.exposeFunction('__fixtureConnect',()=>{const result=room.connect(account,Date.now());connections++;sockets.set(result.socketId,page);seats.set(account,result.socketId);send(result.frames);return result.socketId})
+    await page.exposeFunction('__fixtureSend',(id:string,raw:string)=>{setTimeout(()=>send(room.receive(id,raw,Date.now())),delay)})
+    await page.exposeFunction('__fixtureClose',(id:string)=>room.disconnect(id,Date.now()))
   }
   async function load(page:Page,on=true){await page.goto(`/online-fixture?enabled=${on?'1':'0'}`);await page.addStyleTag({content:css});await page.addScriptTag({content:bundle})}
   return {room,prepare,load,get connections(){return connections},delay(ms:number){delay=ms},disconnect(account:string){const id=seats.get(account);if(id)room.disconnect(id,Date.now())},async drain(){await Promise.all(deliveries)}}
@@ -82,4 +83,18 @@ test('two isolated synthetic browser clients play and reload a real authoritativ
     else {await expect((winner==='p1'?a:b).getByRole('heading',{name:'You won'})).toBeVisible();await expect((winner==='p1'?b:a).getByRole('heading',{name:'You lost'})).toBeVisible()}
     await a.getByRole('button',{name:'Request rematch'}).click();await expect(a.locator('body')).toHaveAttribute('data-rematch','requested')
   }finally{await Promise.all(contexts.map(context=>context.close()));await host.drain()}
+})
+
+test('forfeit is explicit and resolves only from the server', async({browser},info)=>{
+  test.skip(info.project.name!=='phone','paired context only')
+  const host=harness();const aContext=await browser.newContext({baseURL:'http://127.0.0.1:4173'});const bContext=await browser.newContext({baseURL:'http://127.0.0.1:4173'})
+  try{
+    const a=await aContext.newPage(),b=await bContext.newPage();await host.prepare(a,'browser-a');await host.prepare(b,'browser-b');await Promise.all([host.load(a),host.load(b)])
+    await expect(a.getByRole('button',{name:'Forfeit',exact:true})).toBeEnabled();await a.getByRole('button',{name:'Forfeit',exact:true}).click()
+    expect(host.room.serialize().match.lifecycle).toBe('in-progress')
+    await a.getByRole('button',{name:'Cancel',exact:true}).click();expect(host.room.serialize().match.lifecycle).toBe('in-progress')
+    await a.getByRole('button',{name:'Forfeit',exact:true}).click();await a.getByRole('button',{name:'Confirm forfeit'}).click()
+    await expect(a.getByRole('heading',{name:'You lost'})).toBeVisible();await expect(b.getByRole('heading',{name:'You won'})).toBeVisible()
+    expect(host.room.serialize().match.state.winner).toBe('p2')
+  }finally{await Promise.all([aContext.close(),bContext.close()]);await host.drain()}
 })
