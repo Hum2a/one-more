@@ -116,6 +116,7 @@ export function SettingsScreen() {
             </button>
           </div>
         ))}
+        {capturing && <button type="button" className="ghost-btn" onClick={() => setCapturing(null)}>Cancel key capture</button>}
         <p role="status" aria-live="polite" className="save-note">{bindingNotice}</p>
         <button type="button" className="ghost-btn" onClick={() => { setPrefs({ keybindings: { ...DEFAULT_BINDINGS } }); setCapturing(null); setBindingNotice('Keyboard controls reset.') }}>Reset keyboard controls</button>
       </section>
