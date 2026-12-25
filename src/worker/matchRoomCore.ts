@@ -44,15 +44,32 @@ export interface PersistedMatchRoom {
 
 const MAX_PROCESSED_IDS = 128
 
+/** Hash only shared public information while live. The replay/full state hash
+ * includes RNG and unrevealed affinities and belongs on the server. */
+function publicStateHash(state: HotseatState): string {
+  if (state.winner !== null) return hashHotseatState(state)
+  const units = (player: PlayerId) => state.handedOff ? [] : state.units[player].map(({ uid, hp, maxHp, down, guarding }) => ({ uid, hp, maxHp, down, guarding }))
+  const input = JSON.stringify({ version: state.stateVersion, round: state.round, activePlayer: state.activePlayer,
+    handedOff: state.handedOff, p1: units('p1'), p2: units('p2'), oneMoreUsed: state.oneMoreUsed })
+  let h = 0x811c9dc5
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return (h >>> 0).toString(16).padStart(8, '0')
+}
+
 function toRedactedSnapshot(state: HotseatState, viewer: PlayerId, timerDeadlineMs?: number): RedactedSnapshot {
-  const view = redactHotseatFor(state, viewer)
+  // The local hot-seat battle ID embeds its seed; online room identity comes
+  // from the authenticated transport instead.
+  const view = { ...redactHotseatFor(state, viewer), battleId: 'online-match' }
   const phase = state.winner !== null ? 'won' : 'player'
   return {
     stateVersion: state.stateVersion,
     round: state.round,
     phase,
     activeUid: state.activePlayer,
-    stateHash: hashHotseatState(state),
+    stateHash: publicStateHash(state),
     ...(timerDeadlineMs !== undefined ? { timerDeadlineMs } : {}),
     payload: { view },
   }
@@ -75,7 +92,7 @@ export class MatchRoomCore {
     this.timerDeadlineMs = persisted.timerDeadlineMs
   }
 
-  static create(config: HotseatConfig, nowMs = Date.now()): MatchRoomCore {
+  static create(config: HotseatConfig, _nowMs = Date.now()): MatchRoomCore {
     const state = createHotseatMatch(config)
     return new MatchRoomCore({
       lifecycle: 'ready-check',
@@ -83,7 +100,8 @@ export class MatchRoomCore {
       ready: { p1: false, p2: false },
       processedActionIds: [],
       actionCount: 0,
-      timerDeadlineMs: nowMs + state.turnSeconds * 1000,
+      // The turn clock does not begin until both players are ready.
+      timerDeadlineMs: undefined,
     })
   }
 
@@ -107,6 +125,11 @@ export class MatchRoomCore {
   }
 
   getStateHash(): string {
+    return publicStateHash(this.state)
+  }
+
+  /** Server-only, for persistence and replay verification; never send live. */
+  getAuthoritativeHash(): string {
     return hashHotseatState(this.state)
   }
 
@@ -196,12 +219,20 @@ export class MatchRoomCore {
       ]
     }
 
+    if (action.type !== 'forfeit' && this.timerDeadlineMs !== undefined && nowMs >= this.timerDeadlineMs) {
+      // A delayed platform alarm must not allow a late action to beat the clock.
+      return this.handleTimeoutAlarm(nowMs)
+    }
+
     const prevState = this.state
     // Automatically clear the local handoff gate for online authoritative play.
     const playable = this.state.handedOff && action.type !== 'ready'
       ? applyHotseatAction(this.state, { type: 'ready' })
       : this.state
-    const nextState = applyHotseatAction(playable, action)
+    // A remote player may forfeit out of turn. Hot-seat's forfeit action
+    // otherwise targets activePlayer, so bind this action to the sender.
+    const actionState = action.type === 'forfeit' ? { ...playable, activePlayer: player } : playable
+    const nextState = applyHotseatAction(actionState, action)
     if (nextState === playable && action.type !== 'ready') {
       return [
         {
@@ -227,6 +258,7 @@ export class MatchRoomCore {
       this.timerDeadlineMs = undefined
     } else {
       this.lifecycle = 'in-progress'
+      if (this.state.handedOff) this.state = applyHotseatAction(this.state, { type: 'ready' })
       this.timerDeadlineMs = nowMs + this.state.turnSeconds * 1000
     }
 
@@ -282,6 +314,7 @@ export class MatchRoomCore {
           ]
         }
         this.ready[player] = true
+        const starting = this.ready.p1 && this.ready.p2 && this.lifecycle === 'ready-check'
         if (this.ready.p1 && this.ready.p2 && this.lifecycle === 'ready-check') {
           this.lifecycle = 'in-progress'
           if (this.state.handedOff) {
@@ -303,6 +336,7 @@ export class MatchRoomCore {
               ...(this.timerDeadlineMs !== undefined ? { timerDeadlineMs: this.timerDeadlineMs } : {}),
             },
           },
+          ...(starting ? this.broadcastSnapshots().filter((item) => item.target !== player) : []),
         ]
       }
       case 'ping':
