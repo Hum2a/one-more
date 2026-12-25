@@ -9,6 +9,7 @@
 .hotseat-header,
 .hotseat-result,
 .hotseat-gate,
+.hotseat-picker,
 .hotseat-play > div,
 .hotseat-play > p,
 .hotseat > section[aria-label="Local replays"] {
@@ -59,6 +60,8 @@
   border-top: 1px solid rgba(255, 255, 255, .16);
 }
 .hotseat > section[aria-label="Local replays"] { display: grid; gap: 8px; }
+.hotseat-pick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 16px 0; }
+.hotseat-pick-grid button[aria-pressed="true"] { background: #fff; color: #111; font-weight: 700; }
 @media (min-width: 600px) {
   .hotseat-teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

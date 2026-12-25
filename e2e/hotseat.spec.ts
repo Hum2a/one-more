@@ -1,0 +1,30 @@
+import { expect, test } from 'playwright/test'
+
+test('two people can pick teams and finish an offline match', async ({ page }) => {
+  await page.goto('/?flag.multiplayer=1')
+  await page.getByRole('button', { name: 'Local PvP' }).click()
+  const p1 = page.getByRole('region', { name: 'P1 team selection' })
+  await expect(p1).toBeVisible()
+  for (let i = 0; i < 4; i++) await p1.locator('.hotseat-pick-grid button').nth(i).click()
+  await p1.getByRole('button', { name: 'Lock P1 team and pass device' }).click()
+
+  await expect(page.getByRole('region', { name: 'Pass device for team selection' })).toBeVisible()
+  await expect(page.locator('.hotseat-pick-grid')).toHaveCount(0)
+  await page.getByRole('button', { name: 'P2 Ready' }).click()
+  const p2 = page.getByRole('region', { name: 'P2 team selection' })
+  for (let i = 4; i < 8; i++) await p2.locator('.hotseat-pick-grid button').nth(i).click()
+  await p2.getByRole('button', { name: 'Start match' }).click()
+
+  for (let turn = 0; turn < 150; turn++) {
+    if (await page.getByRole('button', { name: 'Rematch' }).count()) break
+    if (await page.getByRole('button', { name: /P[12] Ready/ }).count()) {
+      await expect(page.locator('.hotseat-teams')).toHaveCount(0)
+      await page.getByRole('button', { name: /P[12] Ready/ }).click()
+    } else {
+      await page.getByRole('button', { name: /^Attack / }).click()
+    }
+  }
+  await expect(page.getByRole('button', { name: 'Rematch' })).toBeVisible()
+  await page.getByRole('button', { name: 'Rematch' }).click()
+  await expect(page.getByRole('region', { name: 'Pass device privacy screen' })).toBeVisible()
+})
