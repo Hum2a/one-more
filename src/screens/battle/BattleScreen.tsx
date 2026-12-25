@@ -4,7 +4,7 @@ import { activeCombatant, bossScriptOf, living, type Combatant } from '../../eng
 import { playSfx } from '../../lib/audio'
 import { rendererName } from '../../lib/flags'
 import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
-import { resolveAllOutArt } from '../../lib/p5Art'
+import { resolveAllOutArt, resolvePartySprite, resolveShadowArt } from '../../lib/p5Art'
 import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
 import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
@@ -79,7 +79,7 @@ export function BattleScreen() {
       active: unit.uid === active.uid,
       targetable: targetable(unit),
       accent: unit.accent,
-      artUrl: null,
+      artUrl: unit.side === 'party' ? resolvePartySprite(unit.defId) : resolveShadowArt(unit.defId),
     })),
     actorUid: anim?.actorUid,
     targetUids: anim?.targetUids ?? [],

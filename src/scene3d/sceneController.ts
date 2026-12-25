@@ -1,4 +1,4 @@
-import { AmbientLight, BoxGeometry, Color, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Vector2, WebGLRenderer } from 'three'
+import { AmbientLight, BoxGeometry, Color, DoubleSide, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
 import { unitPosition, type ScenePresentation } from './presentation'
 
 /** Owns all GPU resources created by the 3D foundation. No battle state lives here. */
@@ -25,7 +25,39 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   ground.position.y = -1.25
   scene.add(ground)
   const unitGeometry = new BoxGeometry(0.7, 1.1, 0.08)
-  const unitMeshes = new Map<string, Mesh<BoxGeometry, MeshStandardMaterial>>()
+  const billboardGeometry = new PlaneGeometry(1, 1)
+  const loader = new TextureLoader()
+  const textures = new Map<string, { texture: Texture; refs: number }>()
+  const unitUrls = new Map<string, string>()
+  const releaseTexture = (url: string) => {
+    const entry = textures.get(url)
+    if (!entry) return
+    entry.refs--
+    if (entry.refs === 0) { entry.texture.dispose(); textures.delete(url) }
+  }
+  const acquireTexture = (url: string): Texture => {
+    const entry = textures.get(url)
+    if (entry) { entry.refs++; return entry.texture }
+    const texture = loader.load(url, (loaded) => {
+      const image = loaded.image as { width?: number; height?: number } | undefined
+      const ratio = image?.width && image?.height ? image.width / image.height : 0.7
+      for (const [uid, current] of unitUrls) if (current === url) {
+        const mesh = unitMeshes.get(uid)
+        if (mesh) mesh.scale.set(Math.min(1.7, Math.max(0.5, ratio * 1.25)), 1.25, 1)
+      }
+      invalidate()
+    }, undefined, () => {
+      for (const [uid, current] of unitUrls) if (current === url) {
+        const mesh = unitMeshes.get(uid)
+        if (mesh) { mesh.material.map = null; mesh.geometry = unitGeometry; mesh.scale.set(1, 1, 1); mesh.material.needsUpdate = true }
+      }
+      invalidate()
+    })
+    texture.colorSpace = 'srgb'
+    textures.set(url, { texture, refs: 1 })
+    return texture
+  }
+  const unitMeshes = new Map<string, Mesh<BoxGeometry | PlaneGeometry, MeshStandardMaterial>>()
   const raycaster = new Raycaster()
   const pointer = new Vector2()
   let frame = 0
@@ -75,10 +107,30 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
       }
       const [x, y, z] = unitPosition(unit)
       mesh.position.set(x, y, z)
-      mesh.material.color.set(unit.accent || '#aaa')
+      mesh.quaternion.copy(camera.quaternion)
+      const oldUrl = unitUrls.get(unit.uid)
+      if (oldUrl !== unit.artUrl) {
+        if (oldUrl) releaseTexture(oldUrl)
+        if (unit.artUrl) {
+          unitUrls.set(unit.uid, unit.artUrl)
+          mesh.material.map = acquireTexture(unit.artUrl)
+          mesh.geometry = billboardGeometry
+        } else {
+          unitUrls.delete(unit.uid)
+          mesh.material.map = null
+          mesh.geometry = unitGeometry
+        }
+        mesh.material.needsUpdate = true
+      }
+      const image = mesh.material.map?.image as { width?: number; height?: number } | undefined
+      const ratio = image?.width && image?.height ? image.width / image.height : 0.7
+      mesh.scale.set(unit.artUrl ? Math.min(1.7, Math.max(0.5, ratio * 1.25)) : 1, unit.artUrl ? 1.25 : 1, 1)
+      mesh.material.color.set(unit.artUrl ? '#ffffff' : unit.accent || '#aaa')
       mesh.material.emissive.set(unit.uid === actorUid || targetUids.includes(unit.uid) ? '#444444' : '#000000')
       mesh.material.opacity = unit.alive ? 0.8 : 0.2
       mesh.material.transparent = true
+      mesh.material.alphaTest = unit.artUrl ? 0.08 : 0
+      mesh.material.side = DoubleSide
       mesh.rotation.z = unit.down ? -Math.PI / 3 : 0
       mesh.userData = { uid: unit.uid, targetable: unit.targetable }
     }
@@ -86,6 +138,9 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
       if (seen.has(uid)) continue
       scene.remove(mesh)
       mesh.material.dispose()
+      const url = unitUrls.get(uid)
+      if (url) releaseTexture(url)
+      unitUrls.delete(uid)
       unitMeshes.delete(uid)
     }
     invalidate()
@@ -107,7 +162,10 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     canvas.removeEventListener('webglcontextrestored', onRestored)
     document.removeEventListener('visibilitychange', onVisibility)
     for (const mesh of unitMeshes.values()) mesh.material.dispose()
+    for (const { texture } of textures.values()) texture.dispose()
+    textures.clear()
     unitGeometry.dispose()
+    billboardGeometry.dispose()
     geometry.dispose()
     material.dispose()
     renderer.dispose()
