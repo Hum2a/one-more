@@ -1,5 +1,5 @@
-import { AmbientLight, BoxGeometry, Color, DoubleSide, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
-import { unitPosition, type ScenePresentation } from './presentation'
+import { AmbientLight, BoxGeometry, Color, DoubleSide, Fog, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Scene, Texture, TextureLoader, Vector2, WebGLRenderer } from 'three'
+import { unitPosition, type SceneArena, type ScenePresentation } from './presentation'
 import { cameraPose } from './cameraRig'
 
 /** Owns all GPU resources created by the 3D foundation. No battle state lives here. */
@@ -15,13 +15,40 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
   }
   const scene = new Scene()
   scene.background = new Color('#150e18')
-  scene.add(new AmbientLight('#fff0e8', 2))
+  const ambient = new AmbientLight('#fff0e8', 2)
+  scene.add(ambient)
   const camera = new PerspectiveCamera(46, 1, 0.1, 100)
   camera.position.set(0, 3, 7)
   camera.lookAt(0, 0, 0)
   const geometry = new PlaneGeometry(12, 8)
   const material = new MeshStandardMaterial({ color: '#38212d', roughness: 1 })
   const ground = new Mesh(geometry, material)
+  let arenaId = ''
+  let arenaProps: Mesh<BoxGeometry, MeshStandardMaterial>[] = []
+  const clearArenaProps = () => {
+    for (const prop of arenaProps) { scene.remove(prop); prop.geometry.dispose(); prop.material.dispose() }
+    arenaProps = []
+  }
+  const setArena = (arena: SceneArena) => {
+    if (arena.id === arenaId) return
+    arenaId = arena.id
+    clearArenaProps()
+    scene.background = new Color(arena.sky)
+    scene.fog = new Fog(arena.fog.color, arena.fog.near, arena.fog.far)
+    material.color.set(arena.ground)
+    ambient.color.set(arena.light.color)
+    ambient.intensity = arena.light.intensity
+    for (const spec of arena.props) {
+      const prop = new Mesh(
+        new BoxGeometry(spec.kind === 'pillar' ? 0.45 : 1.4, spec.kind === 'pillar' ? 3 : 1.5, 0.3),
+        new MeshStandardMaterial({ color: spec.color, roughness: 0.9 }),
+      )
+      prop.position.set(spec.x, spec.kind === 'pillar' ? 0.25 : -0.5, spec.z)
+      scene.add(prop)
+      arenaProps.push(prop)
+    }
+    invalidate()
+  }
   ground.rotation.x = -Math.PI / 2
   ground.position.y = -1.25
   scene.add(ground)
@@ -101,7 +128,8 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     const hit = raycaster.intersectObjects([...unitMeshes.values()])[0]
     if (hit?.object.userData.targetable) onPick(hit.object.userData.uid as string)
   }
-  const update = ({ units, actorUid, targetUids }: ScenePresentation) => {
+  const update = ({ arena, units, actorUid, targetUids }: ScenePresentation) => {
+    setArena(arena)
     const seen = new Set<string>()
     for (const unit of units) {
       seen.add(unit.uid)
@@ -167,6 +195,7 @@ export function createScene(canvas: HTMLCanvasElement, onFailure: () => void, on
     canvas.removeEventListener('webglcontextlost', onLost)
     canvas.removeEventListener('webglcontextrestored', onRestored)
     document.removeEventListener('visibilitychange', onVisibility)
+    clearArenaProps()
     for (const mesh of unitMeshes.values()) mesh.material.dispose()
     for (const { texture } of textures.values()) texture.dispose()
     textures.clear()

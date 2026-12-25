@@ -2,16 +2,58 @@
   {
     "id": "persona-5",
     "theme": "persona-5",
-    "name": "Shibuya night"
+    "name": "Shibuya night",
+    "scene3d": {
+      "sky": "#150e18",
+      "ground": "#38212d",
+      "fog": {
+        "color": "#150e18",
+        "near": 8,
+        "far": 24
+      },
+      "light": {
+        "color": "#fff0e8",
+        "intensity": 2
+      },
+      "props": []
+    }
   },
   {
     "id": "persona-3",
     "theme": "persona-3",
-    "name": "Moonlit dark hour"
+    "name": "Moonlit dark hour",
+    "scene3d": {
+      "sky": "#150e18",
+      "ground": "#38212d",
+      "fog": {
+        "color": "#150e18",
+        "near": 8,
+        "far": 24
+      },
+      "light": {
+        "color": "#fff0e8",
+        "intensity": 2
+      },
+      "props": []
+    }
   },
   {
     "id": "persona-4",
     "theme": "persona-4",
-    "name": "TV world static"
+    "name": "TV world static",
+    "scene3d": {
+      "sky": "#150e18",
+      "ground": "#38212d",
+      "fog": {
+        "color": "#150e18",
+        "near": 8,
+        "far": 24
+      },
+      "light": {
+        "color": "#fff0e8",
+        "intensity": 2
+      },
+      "props": []
+    }
   }
 ]

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ELEMENT_LABEL, SKILLS } from '../../game/data'
+import { ARENAS, ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { activeCombatant, bossScriptOf, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { rendererName } from '../../lib/flags'
@@ -68,7 +68,9 @@ export function BattleScreen() {
       if (targetable(unit)) kbdIndexByUid.set(unit.uid, cursor++)
     }
   }
+  const arenaDef = ARENAS.find((item) => item.theme === theme) ?? ARENAS[0]
   const presentation: ScenePresentation = {
+    arena: { id: arenaDef.id, ...arenaDef.scene3d },
     units: [...battle.enemies, ...battle.party].map((unit, index) => ({
       uid: unit.uid,
       side: unit.side,

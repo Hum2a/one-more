@@ -12,7 +12,17 @@ export interface SceneUnit {
   artUrl: string | null
 }
 
+export interface SceneArena {
+  id: string
+  sky: string
+  ground: string
+  fog: { color: string; near: number; far: number }
+  light: { color: string; intensity: number }
+  props: { kind: 'pillar' | 'panel'; x: number; z: number; color: string }[]
+}
+
 export interface ScenePresentation {
+  arena: SceneArena
   units: SceneUnit[]
   actorUid?: string
   targetUids: string[]
