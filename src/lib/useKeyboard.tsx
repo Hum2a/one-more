@@ -144,7 +144,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         composing: event.isComposing,
         activatable: isActivatableTarget(event.target),
         onListItem: event.target instanceof Element && event.target.closest('[data-kbd-item]') != null,
-        blocked: foreignModalOpen(),
+        blocked: foreignModalOpen() || document.querySelector('.scene-content[inert]') !== null,
         screen: api.screen,
         phase: battleNow?.phase ?? null,
         menu: api.menu,
@@ -243,7 +243,8 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
           break
         }
         case 'menu':
-          api.setScreen('home')
+          if (api.screen === 'shop') api.goBack()
+          else api.setScreen('home')
           break
         case 'speed-cycle':
           api.cycleSpeed()
@@ -294,6 +295,9 @@ export function KeyboardProvider({ children }: { children: ReactNode }) {
         const moving = input === 'up' || input === 'down' || input === 'left' || input === 'right'
         if (last != null && (!moving || now - last < 170)) continue
         held.set(input, now)
+        // Keep controller input behind the same inert scene gate as the
+        // keyboard. Do not activate an underlying button programmatically.
+        if (document.querySelector('.scene-content[inert]')) continue
         const inList = document.querySelector('[data-kbd-list]') != null && api.screen !== 'settings' && document.querySelector('[aria-modal="true"]') == null
         if (moving && !inList) {
           const focused = document.activeElement

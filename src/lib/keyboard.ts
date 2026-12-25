@@ -53,7 +53,7 @@ export function listShape(input: {
   pending: boolean
 }): ListShape {
   const none: ListShape = { hasList: false, cols: 1, tabCycles: false, wasd: false }
-  if (input.screen === 'home' || input.screen === 'settings' || input.screen === 'codex' || input.screen === 'bestiary' || input.phase == null) return none
+  if (input.screen === 'home' || input.screen === 'settings' || input.screen === 'codex' || input.screen === 'bestiary' || input.screen === 'shop' || input.phase == null) return none
   if (input.screen === 'preview') return { hasList: true, cols: 1, tabCycles: false, wasd: true }
   if (input.phase === 'won' || input.phase === 'lost' || input.phase === 'escaped') return none
   if (input.phase === 'enemy') return none
@@ -218,7 +218,7 @@ function goBack(input: ShortcutInput, key: string): ShortcutIntent {
 function intentFor(input: ShortcutInput, key: string): ShortcutIntent {
   if (input.blocked || input.mod || input.composing) return { type: 'none' }
   if (input.typing) {
-    const meta = input.screen === 'settings' || input.screen === 'codex' || input.screen === 'bestiary'
+    const meta = input.screen === 'settings' || input.screen === 'codex' || input.screen === 'bestiary' || input.screen === 'shop'
     if (!(meta && (key === 'Escape'))) return { type: 'none' }
   }
 
@@ -245,6 +245,10 @@ function intentFor(input: ShortcutInput, key: string): ShortcutIntent {
     if (key === 'f') return { type: 'speed-cycle' }
     if (key === 'k') return { type: 'skip' }
     if (key === 't') return { type: 'auto-toggle' }
+  }
+  if (input.screen === 'shop') {
+    if (key === 'Escape' || key === 'Backspace') return { type: 'menu' }
+    return { type: 'none' }
   }
   if (input.phase === 'enemy') return { type: 'none' }
 

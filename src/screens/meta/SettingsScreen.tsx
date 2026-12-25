@@ -13,6 +13,7 @@ import { SaveSlots } from '../home/SaveSlots'
 import { BINDING_ACTIONS, DEFAULT_BINDINGS, bindingError, type BindingAction } from '../../lib/keybindings'
 import { DEFAULT_GAMEPAD_BINDINGS, GAMEPAD_PROMPTS, gamepadBindingError } from '../../lib/gamepad'
 import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
+import { CloudSyncSettings } from './CloudSyncSettings'
 
 const BUS_LABEL: Record<AudioBus, string> = {
   master: 'Master',
@@ -172,7 +173,7 @@ export function SettingsScreen() {
             {QUALITY_TIERS.map((tier) => <option key={tier} value={tier}>{tier[0].toUpperCase() + tier.slice(1)}</option>)}
           </select>
         </label>
-        <p className="save-note">Quality is a placeholder for later art and effect budgets. It is stored now.</p>
+        <p className="save-note">Auto picks a tier from device capabilities. Your selection takes effect immediately.</p>
         <label className="setting-row">
           Language
           <select value={prefs.language} disabled aria-disabled="true">
@@ -208,6 +209,8 @@ export function SettingsScreen() {
           <button type="button" className="command" onClick={() => forgetBestiary()}>Forget affinities</button>
         </div>
       </section>
+
+      <CloudSyncSettings />
 
       <section aria-labelledby="data-heading">
         <h2 id="data-heading">Data</h2>

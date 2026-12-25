@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { AILMENT_LABEL, AILMENT_RULES, ELEMENT_LABEL, SKILLS, type BuffStat, type Element } from '../game/data'
 import { effectiveAffinity, type BattleState, type Combatant } from '../engine'
 import { AFFINITY_MARK, isKnownAffinity } from '../lib/bestiary'
@@ -47,7 +47,7 @@ function ArtFrame({ src, className, imgClass }: { src: string | null; className:
   )
 }
 
-export function ArenaBackdrop() {
+export const ArenaBackdrop = memo(function ArenaBackdrop() {
   const src = resolveUiArt('battleBg')
   const [show, setShow] = useState(!!src)
   useEffect(() => { setShow(!!src) }, [src])
@@ -64,7 +64,7 @@ export function ArenaBackdrop() {
       onError={() => setShow(false)}
     />
   )
-}
+})
 
 export function HomeBackdrop() {
   const src = resolveUiArt('titleBg') ?? resolveUiArt('menuBg')
@@ -83,15 +83,15 @@ export function VictoryArt() {
   return <ArtFrame src={resolveUiArt('victory')} className="victory-art" imgClass="victory-art-img" />
 }
 
-export function Bar({ value, max, kind }: { value: number; max: number; kind: 'hp' | 'sp' }) {
+export const Bar = memo(function Bar({ value, max, kind }: { value: number; max: number; kind: 'hp' | 'sp' }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100))
   return (
     <div className={`bar ${kind}`} aria-label={`${kind.toUpperCase()} ${value} of ${max}`}>
-      <div className="bar-fill" style={{ width: `${pct}%` }} />
+      <div className="bar-fill" style={{ transform: `scaleX(${pct / 100})` }} />
       <span>{value}</span>
     </div>
   )
-}
+})
 
 function knownEnemyAffinities(unit: Combatant): [Element, string][] {
   if (unit.side !== 'enemy') return []
@@ -100,23 +100,39 @@ function knownEnemyAffinities(unit: Combatant): [Element, string][] {
     .map((element) => [element, String(unit.discovered[element])])
 }
 
-export function ArenaUnit({ unit, active, targetable, recommended, onClick, popup, anim, kbd }: {
+export interface ArenaUnitProps {
   unit: Combatant
   active: boolean
   targetable: boolean
   recommended?: boolean
   onClick?: () => void
+  onSelect?: (unit: Combatant) => void
   popup?: Popup
   anim?: Anim | null
   kbd?: { index: number; current: boolean } | null
-}) {
+}
+
+/** Compare only visible inputs, including keyboard position, preserving fresh callbacks. */
+export function arenaUnitPropsEqual(a: ArenaUnitProps, b: ArenaUnitProps): boolean {
+  return a.unit === b.unit && a.active === b.active && a.targetable === b.targetable
+    && a.recommended === b.recommended && a.onClick === b.onClick && a.onSelect === b.onSelect
+    && a.popup === b.popup && a.anim === b.anim
+    && a.kbd?.index === b.kbd?.index && a.kbd?.current === b.kbd?.current
+}
+
+export function unitAnimation(anim: Anim | null, uid: string): Anim | null {
+  return anim && (anim.actorUid === uid || anim.targetUids.includes(uid)) ? anim : null
+}
+
+export const ArenaUnit = memo(function ArenaUnit({ unit, active, targetable, recommended, onClick, onSelect, popup, anim, kbd }: ArenaUnitProps) {
+  const activate = onSelect ? () => onSelect(unit) : onClick
   const finePointer = useFinePointer()
   const isActor = anim?.actorUid === unit.uid
   const isTarget = !!anim?.targetUids.includes(unit.uid)
   const showApparition = isActor && unit.side === 'party' && !!unit.persona && ['skill', 'switch', 'charge'].includes(anim?.kind ?? '')
-  const inspects = !!onClick && !targetable
+  const inspects = !!activate && !targetable
   const known = knownEnemyAffinities(unit)
-  const action = !onClick ? '' : targetable ? ' Select to target.' : ` ${pointLabel(finePointer)} to inspect.`
+  const action = !activate ? '' : targetable ? ' Select to target.' : ` ${pointLabel(finePointer)} to inspect.`
   const classes = [
     'arena-unit', unit.side, active ? 'active' : '', unit.down ? 'down' : '', unit.hp <= 0 ? 'dead' : '',
     unit.fled ? 'fled' : '', targetable ? 'targetable' : '', inspects ? 'inspectable' : '',
@@ -125,7 +141,7 @@ export function ArenaUnit({ unit, active, targetable, recommended, onClick, popu
   ].join(' ')
   return (
     <button
-      type="button" className={classes} onClick={onClick} disabled={!onClick}
+      type="button" className={classes} onClick={activate} disabled={!activate}
       data-unit-uid={unit.uid}
       data-kbd-item={kbd ? '' : undefined}
       data-kbd-index={kbd?.index}
@@ -169,7 +185,7 @@ export function ArenaUnit({ unit, active, targetable, recommended, onClick, popu
       </span>
     </button>
   )
-}
+}, arenaUnitPropsEqual)
 
 export function InspectPanel({ battle, unit, onClose, onAnalyze }: {
   battle: BattleState; unit: Combatant; onClose: () => void; onAnalyze: () => void

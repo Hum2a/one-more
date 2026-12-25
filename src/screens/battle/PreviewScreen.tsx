@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { activeCombatant, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
+import { battleArtUrls, preloadImages } from '../../lib/artPreload'
 import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
 import { pointLabel, useFinePointer } from '../../lib/useLayout'
 import { ArenaUnit, InspectPanel } from '../../components/combat'
@@ -11,6 +12,14 @@ export function PreviewScreen() {
   const kbd = useKeyboardUi()
   const finePointer = useFinePointer()
   const [pageHidden, setPageHidden] = useState(false)
+  const [artReady, setArtReady] = useState(false)
+  useEffect(() => {
+    let active = true
+    setArtReady(false)
+    if (!battle) return
+    void preloadImages(battleArtUrls(battle)).then(() => { if (active) setArtReady(true) })
+    return () => { active = false }
+  }, [battle?.battleId]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onVisibility = () => setPageHidden(document.hidden)
     document.addEventListener('visibilitychange', onVisibility)
@@ -47,8 +56,8 @@ export function PreviewScreen() {
         <InspectPanel battle={battle} unit={inspectUnit} onClose={closeInspect}
           onAnalyze={() => doAction({ type: 'analyze', targetUid: inspectUnit.uid })} />
       )}
-      <button type="button" className="start-button" data-kbd-primary onClick={() => { setScreen('battle'); playSfx('summon') }}>
-        Begin Battle!<KeyHint>Enter</KeyHint>
+      <button type="button" className="start-button" data-kbd-primary disabled={!artReady} onClick={() => { setScreen('battle'); playSfx('summon') }}>
+        {artReady ? 'Begin Battle!' : 'Preparing battle…'}<KeyHint>Enter</KeyHint>
       </button>
       <footer>Unofficial fan project, not affiliated with Atlus.</footer>
     </main>

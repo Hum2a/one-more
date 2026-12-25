@@ -12,6 +12,7 @@ import type { BattleEvent } from '../engine'
 function session(partial: Partial<SessionState> = {}): SessionState {
   return {
     screen: 'home',
+    shopReturn: 'home',
     mode: 'quick',
     difficulty: 'normal',
     team: ['joker', 'skull', 'panther', 'mona'],
@@ -324,5 +325,27 @@ describe('bestiary and tutorial in the session', () => {
     expect(dismissed.activeTip).toBeNull()
     const reset = sessionReducer(dismissed, { type: 'reset-tips' }).state
     expect(reset.prefs.tipsSeen).toEqual([])
+  })
+})
+
+
+describe('shop screen navigation', () => {
+  it('returns to the opening home screen without changing the wallet', () => {
+    const start = initialSession()
+    const shop = sessionReducer(start, { type: 'set-screen', screen: 'shop' }).state
+    expect(shop.screen).toBe('shop')
+    const back = sessionReducer(shop, { type: 'go-back' }).state
+    expect(back.screen).toBe('home')
+    expect(back.wallet).toBe(start.wallet)
+  })
+  it('opens from results and rejects shop navigation during an active turn', () => {
+    const active = session({ screen: 'battle', battle: createBattle({ partyIds: ['joker'], enemyIds: ['slime'], seed: 42 }) })
+    expect(sessionReducer(active, { type: 'set-screen', screen: 'shop' }).state).toBe(active)
+    const results = session({ ...active, battle: { ...active.battle!, phase: 'won' } })
+    const shop = sessionReducer(results, { type: 'set-screen', screen: 'shop' }).state
+    expect(shop.screen).toBe('shop')
+    const back = sessionReducer(shop, { type: 'go-back' }).state
+    expect(back.screen).toBe('battle')
+    expect(back.battle).toBe(results.battle)
   })
 })

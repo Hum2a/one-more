@@ -68,3 +68,13 @@ export function bannerFromEvents(events: BattleEvent[]): string | null {
   if (big.kind === 'summon') return 'REINFORCEMENTS!'
   return 'ALL-OUT ATTACK!'
 }
+
+
+/** Action-relative presentation offsets. Engine result has already been committed.
+ * A short lead-in lets motion read before contact sound, popups and VFX.
+ * Text-only outcomes remain immediate; reduced motion removes the lead-in.
+ */
+export function presentationLeadMs(events: BattleEvent[], reducedMotion: boolean): number {
+  if (reducedMotion) return 0
+  return events.some((event) => event.actorUid && MAIN_KINDS.includes(event.kind)) ? 90 : 0
+}

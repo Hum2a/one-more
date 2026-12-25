@@ -5,7 +5,7 @@ import { useSession } from '../../ui/SessionProvider'
 import { Shop } from '../shop/Shop'
 
 export function ResultsPanel() {
-  const { battle, mode, wave, bossId, theme, wallet, buy, sell, equip, unequip, team, startBattle, setScreen, shareNote, setShareNote, markAutosave, doAction } = useSession()
+  const { battle, mode, wave, bossId, theme, wallet, buy, sell, equip, unequip, team, startBattle, setScreen, shareNote, setShareNote, markAutosave, doAction, nextWaveArtReady } = useSession()
   if (!battle) return null
   const nextWave = () => {
     markAutosave()
@@ -38,8 +38,9 @@ export function ResultsPanel() {
         </div>
       )}
       <div className="command-row">
-        {battle.phase === 'won' && mode === 'waves' && <button type="button" className="command primary" data-kbd-primary onClick={nextWave}>Wave {wave + 1} →<KeyHint>Enter</KeyHint></button>}
+        {battle.phase === 'won' && mode === 'waves' && <button type="button" className="command primary" data-kbd-primary disabled={!nextWaveArtReady} onClick={nextWave}>{nextWaveArtReady ? `Wave ${wave + 1} →` : 'Preparing next wave…'}<KeyHint>Enter</KeyHint></button>}
         <button type="button" className="command primary" data-kbd-primary={battle.phase === 'won' && mode === 'waves' ? undefined : ''} onClick={() => startBattle(mode, mode === 'waves' ? 1 : wave)}>Rematch{battle.phase === 'won' && mode === 'waves' ? null : <KeyHint>Enter</KeyHint>}</button>
+        <button type="button" className="command" onClick={() => setScreen('shop')}>Shop</button>
         <button type="button" className="command" onClick={() => setScreen('home')}>Menu<KeyHint>Esc</KeyHint></button>
         <button type="button" className="command" onClick={async () => {
           try {

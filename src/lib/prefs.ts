@@ -11,7 +11,7 @@ export type MotionSetting = (typeof MOTION_SETTINGS)[number]
 export const COLOUR_PALETTES = ['standard', 'blue-amber', 'rose-green'] as const
 export type ColourPalette = (typeof COLOUR_PALETTES)[number]
 
-export const QUALITY_TIERS = ['auto', 'high', 'low'] as const
+export const QUALITY_TIERS = ['auto', 'low', 'medium', 'high'] as const
 export type QualityTier = (typeof QUALITY_TIERS)[number]
 
 export const LANGUAGES = ['en'] as const

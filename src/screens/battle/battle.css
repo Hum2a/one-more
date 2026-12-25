@@ -42,7 +42,7 @@
 .c-name { font-weight: 900; font-style: italic; font-size: 0.92rem; line-height: 1.1; }
 .c-persona { color: var(--muted); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .bar { position: relative; width: 100%; height: 15px; background: #000; border: 1px solid #3a3a48; border-radius: 3px; overflow: hidden; }
-.bar-fill { height: 100%; transition: width calc(450ms * var(--fx-scale, 1)) ease; }
+.bar-fill { width: 100%; height: 100%; transform-origin: left; transition: transform calc(450ms * var(--fx-scale, 1)) ease; }
 .bar.hp .bar-fill { background: linear-gradient(90deg, #2ee66b, #9dff57); }
 .bar.sp .bar-fill { background: linear-gradient(90deg, #2477ff, var(--cyan)); }
 .bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 0.66rem; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; }
@@ -196,3 +196,25 @@
   }
   .app.battle:not(.preview-screen) footer { display: none; }
 }
+
+/* Runtime 2D budgets; the renderer reads QUALITY_BUDGETS for 3D equivalents. */
+:root[data-quality='low'] .app.battle .battle-banner,
+:root[data-quality='low'] .app.battle .damage-popup {
+  text-shadow: none;
+  filter: none;
+}
+:root[data-quality='low'] .app.battle .arena-unit,
+:root[data-quality='low'] .app.battle .arena-unit * {
+  box-shadow: none !important;
+  filter: none !important;
+}
+:root[data-quality='low'] .app.battle .arena-unit::before,
+:root[data-quality='low'] .app.battle .arena-unit::after {
+  animation: none !important;
+}
+:root[data-quality='medium'] .app.battle .arena-unit {
+  filter: none;
+}
+/* Preserve native, cancellable button activation (including keyboard use) while
+   eliminating touch double-tap delay. Panning and pinch zoom remain enabled. */
+.battle button { touch-action: manipulation; }

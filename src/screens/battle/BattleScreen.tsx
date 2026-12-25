@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ELEMENT_LABEL, SKILLS } from '../../game/data'
 import { activeCombatant, bossScriptOf, living, type Combatant } from '../../engine'
 import { playSfx } from '../../lib/audio'
 import { readJuiceSettings, writeJuiceSettings } from '../../lib/juice'
 import { resolveAllOutArt } from '../../lib/p5Art'
 import { HelpButton, KeyHint, useKeyboardUi } from '../../lib/useKeyboard'
-import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel } from '../../components/combat'
+import { ArenaBackdrop, ArenaUnit, Bar, InspectPanel, unitAnimation } from '../../components/combat'
 import { useSession } from '../../ui/SessionProvider'
 import { cssScale } from '../../lib/battleSpeed'
 import { useLayout } from '../../lib/useLayout'
@@ -45,6 +45,22 @@ export function BattleScreen() {
     return battle.queue.slice(battle.queueIndex).map((uid) => [...battle.party, ...battle.enemies].find((c) => c.uid === uid)).filter(Boolean) as Combatant[]
   }, [battle])
 
+  const unitClick = useCallback((unit: Combatant) => {
+    if (!battle || !active) return
+    const canTarget = isTargetable(battle, menu, pending, active, unit)
+    if (menu === 'baton' && canTarget) { doAction({ type: 'baton', targetUid: unit.uid }); return }
+    if (pending && canTarget) {
+      if (pending.action === 'attack') doAction({ type: 'attack', targetUid: unit.uid })
+      else if (pending.action === 'gun') doAction({ type: 'gun', targetUid: unit.uid })
+      else if (pending.action === 'down-shot') requestAction({ type: 'down-shot', targetUid: unit.uid })
+      else if (pending.action === 'skill' && pending.skillId) doAction({ type: 'skill', skillId: pending.skillId, targetUid: unit.uid })
+      else if (pending.action === 'item' && pending.itemId) requestAction({ type: 'item', itemId: pending.itemId, targetUid: unit.uid })
+      return
+    }
+    toggleInspect(unit.uid)
+    playSfx('select')
+  }, [battle, active, menu, pending, doAction, requestAction, toggleInspect])
+
   if (!battle || !active) return null
   const playerTurn = battle.phase === 'player'
   const ended = battle.phase === 'won' || battle.phase === 'lost' || battle.phase === 'escaped'
@@ -63,19 +79,6 @@ export function BattleScreen() {
     for (const unit of [...battle.enemies, ...battle.party]) {
       if (targetable(unit)) kbdIndexByUid.set(unit.uid, cursor++)
     }
-  }
-  const unitClick = (unit: Combatant) => {
-    if (menu === 'baton' && targetable(unit)) { doAction({ type: 'baton', targetUid: unit.uid }); return }
-    if (pending && targetable(unit)) {
-      if (pending.action === 'attack') doAction({ type: 'attack', targetUid: unit.uid })
-      else if (pending.action === 'gun') doAction({ type: 'gun', targetUid: unit.uid })
-      else if (pending.action === 'down-shot') requestAction({ type: 'down-shot', targetUid: unit.uid })
-      else if (pending.action === 'skill' && pending.skillId) doAction({ type: 'skill', skillId: pending.skillId, targetUid: unit.uid })
-      else if (pending.action === 'item' && pending.itemId) requestAction({ type: 'item', itemId: pending.itemId, targetUid: unit.uid })
-      return
-    }
-    toggleInspect(unit.uid)
-    playSfx('select')
   }
 
   const toolsEl = (!ended || !sideLog) ? (
@@ -166,13 +169,13 @@ export function BattleScreen() {
           <div className="arena-row enemies-row">
             {battle.enemies.map((unit) => {
               const kbdIndex = kbdIndexByUid.get(unit.uid)
-              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
+              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onSelect={unitClick} popup={popups[unit.uid]} anim={unitAnimation(anim, unit.uid)} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
             })}
           </div>
           <div className="arena-row party-row">
             {battle.party.map((unit) => {
               const kbdIndex = kbdIndexByUid.get(unit.uid)
-              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onClick={() => unitClick(unit)} popup={popups[unit.uid]} anim={anim} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
+              return <ArenaUnit key={unit.uid} unit={unit} active={unit.uid === active.uid && !ended} targetable={targetable(unit)} recommended={recommended(unit)} onSelect={unitClick} popup={popups[unit.uid]} anim={unitAnimation(anim, unit.uid)} kbd={kbdIndex == null ? null : { index: kbdIndex, current: kbd.current(kbdIndex) }} />
             })}
           </div>
         </section>
