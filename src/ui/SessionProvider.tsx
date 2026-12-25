@@ -55,6 +55,7 @@ interface SessionApi extends SessionState {
   equip: (ownerId: string, itemId: string) => void
   unequip: (ownerId: string, slot: EquipSlot) => void
   toggleTeam: (id: string) => void
+  setTeam: (team: string[]) => void
   setMode: (mode: Mode) => void
   setDifficulty: (difficulty: SessionState['difficulty']) => void
   setBossId: (bossId: SessionState['bossId']) => void
@@ -344,6 +345,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     equip: (ownerId, itemId) => { setAutosaveAt(Date.now()); dispatch({ type: 'equip', ownerId, itemId }); playSfx('select') },
     unequip: (ownerId, slot) => { setAutosaveAt(Date.now()); dispatch({ type: 'unequip', ownerId, slot }); playSfx('select') },
     toggleTeam: (id) => { playSfx('select'); dispatch({ type: 'toggle-team', id }) },
+    setTeam: (team) => dispatch({ type: 'set-team', team }),
     setMode: (mode) => dispatch({ type: 'set-mode', mode }),
     setDifficulty: (difficulty) => dispatch({ type: 'set-difficulty', difficulty }),
     setBossId: (bossId) => dispatch({ type: 'set-boss', bossId }),

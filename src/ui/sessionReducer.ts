@@ -67,6 +67,7 @@ export type SessionAction =
   | { type: 'set-mode'; mode: Mode }
   | { type: 'set-difficulty'; difficulty: Difficulty }
   | { type: 'toggle-team'; id: string }
+  | { type: 'set-team'; team: string[] }
   | { type: 'set-boss'; bossId: 'satan' | 'satanael' }
   | { type: 'set-theme'; theme: ThemeId }
   | { type: 'set-muted'; muted: boolean }
@@ -264,6 +265,8 @@ export function sessionReducer(state: SessionState, action: SessionAction): Redu
         : state.team.length < 4 ? [...state.team, action.id] : state.team
       return { state: { ...state, team }, events: [] }
     }
+    case 'set-team':
+      return { state: { ...state, team: [...action.team] }, events: [] }
     case 'set-boss':
       return { state: { ...state, bossId: action.bossId }, events: [] }
     case 'set-theme':

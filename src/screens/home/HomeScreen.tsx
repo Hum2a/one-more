@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ELEMENT_LABEL, PARTY } from '../../game/data'
 import type { Difficulty } from '../../engine'
 import { playSfx } from '../../lib/audio'
@@ -12,13 +13,28 @@ import { Shop } from '../shop/Shop'
 import { SpeedControl } from '../battle/SpeedControl'
 import { SaveSlots } from './SaveSlots'
 import { InstallButton } from './InstallButton'
+import { encodeTeamCode, parseTeamCode } from '../../lib/teamCode'
 
 export function HomeScreen() {
   const {
-    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, startBattle, wave,
+    theme, setTheme, mode, setMode, difficulty, setDifficulty, bossId, setBossId, wallet, buy, sell, equip, unequip, team, toggleTeam, setTeam, startBattle, wave,
     setScreen, startTutorial, prefs,
   } = useSession()
   const finePointer = useFinePointer()
+  const [teamCode, setTeamCode] = useState('')
+  const [teamCodeMessage, setTeamCodeMessage] = useState('')
+
+  function importTeam() {
+    try {
+      const code = parseTeamCode(teamCode)
+      if (Object.values(code.loadouts).some((loadout) => Object.keys(loadout).length)) {
+        setTeamCodeMessage('This code includes equipment. Import a party-only code here; equipment presets are coming next.')
+        return
+      }
+      setTeam(code.team)
+      setTeamCodeMessage('Party imported. Your saved equipment is unchanged.')
+    } catch (error) { setTeamCodeMessage(error instanceof Error ? error.message : 'Invalid team code.') }
+  }
 
   return (
     <main className="app home" data-theme={theme}>
@@ -105,6 +121,18 @@ export function HomeScreen() {
             )
           })}
         </div>
+      </section>
+
+      <section className="home-team" aria-label="Team code">
+        <h2>Party code</h2>
+        <p>Share four roster IDs. Equipment and earned progress stay in your save.</p>
+        <label htmlFor="team-code">Code</label>
+        <textarea id="team-code" value={teamCode} onChange={(event) => setTeamCode(event.target.value)} rows={3} />
+        <div>
+          <button type="button" className="ghost-btn" disabled={team.length !== 4} onClick={() => { setTeamCode(encodeTeamCode(team)); setTeamCodeMessage('Party code ready to copy.') }}>Create code</button>
+          <button type="button" className="ghost-btn" onClick={importTeam}>Import code</button>
+        </div>
+        <p role="status">{teamCodeMessage}</p>
       </section>
 
       <button type="button" className="start-button" data-kbd-primary disabled={team.length !== 4} onClick={() => startBattle(mode, 1, undefined, [], true)}>
